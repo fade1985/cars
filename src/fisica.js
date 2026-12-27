@@ -3,6 +3,7 @@
 import { ANCHO } from './mundo.js';
 
 export const COCHE = { masa: 1010, inercia: 1500, a: 1.16, b: 1.24, cg: .47, via: 1.42, potencia: 125000, marchas: [3.4, 2.05, 1.43, 1.1, .88], grupo: 4.1, rueda: .3, giroMax: .58 };
+export const TECLA = { extra: .07, entra: 1.6, vuelve: 3.4, calma: .05, estable: 6 }; // respuesta del volante con teclado
 const G = 9.81, DT = 1 / 240;
 const tope = (v, a, b) => Math.min(b, Math.max(a, v));
 const neumatico = (a) => Math.sin(1.45 * Math.atan(9.5 * a)); // curva tipo Pacejka: pico en ~9° y caída suave
@@ -42,10 +43,12 @@ export class Fisica {
     const mu = this.firme === 'asfalto' ? 1.08 : this.firme === 'grava' ? .74 : .62;
 
     // volante: el tope baja con la velocidad y se añade algo de contravolante automático
-    const limite = Math.min(C.giroMax, Math.atan((C.a + C.b) * 9.5 / Math.max(vl * vl, 1)) + .11);
+    const limite = Math.min(C.giroMax, Math.atan((C.a + C.b) * 9.5 / Math.max(vl * vl, 1)) + (o.fino ? .11 : TECLA.extra));
     let deseo = o.giro * limite;
     if (vl > 6) deseo -= tope(Math.atan2(vt, vl), -.5, .5) * .55;
-    this.volante += tope(deseo - this.volante, -(o.fino ? 9 : 3.4) * DT, (o.fino ? 9 : 3.4) * DT);
+    // con teclas (todo o nada) el volante entra poco a poco, más despacio cuanto más corre, y vuelve rápido al soltar
+    const ritmo = o.fino ? 9 : o.giro * this.volante > 0 || Math.abs(this.volante) < .01 ? TECLA.entra / (1 + Math.max(0, vl) * TECLA.calma) : TECLA.vuelve / (1 + Math.max(0, vl) * TECLA.calma * .5);
+    this.volante += tope(deseo - this.volante, -ritmo * DT, ritmo * DT);
 
     // motor y cambio automático
     let gas = o.gas, freno = o.freno, atras = false;
@@ -91,6 +94,10 @@ export class Fisica {
     this.vx += (al * fx + ar * rx) * DT; this.vz += (al * fz + ar * rz) * DT;
     this.giro += (-C.a * (Yd * cd - Fd * sd) + C.b * Yt) / C.inercia * DT;
     this.giro *= 1 - DT * (.35 + 3 / (1 + v));
+    if (!o.fino && !o.mano && vl > 5) { // control de estabilidad con teclado: frena el giro que sobra antes del trompo
+      const agarre = mu * G * .95 / vl, quiere = tope(-vl * Math.tan(-this.volante) / L, -agarre, agarre), desliza = Math.min(1, Math.max(0, Math.abs(Math.atan2(vt, vl)) - .03) * 12);
+      if (Math.abs(this.giro) > Math.abs(quiere) || this.giro * quiere < 0) this.giro += (quiere - this.giro) * Math.min(1, DT * TECLA.estable * (.25 + desliza));
+    }
     if (v < .25 && !gas && Math.abs(this.pend) < .2) { this.vx *= .96; this.vz *= .96; this.giro *= .9; }
 
     this.x += this.vx * DT; this.z += this.vz * DT; this.rumbo += this.giro * DT;

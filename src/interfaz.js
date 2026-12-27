@@ -5,9 +5,19 @@ export const crono = (t) => { const d = Math.floor(t * 10 + 1e-6), m = Math.floo
 const traza = (r, tol = 8) => { const v = r.via, l = []; for (let i = Math.round(r.ini / v.paso); i < r.fin / v.paso; i += tol) l.push(`${v.x[i].toFixed(0)} ${v.z[i].toFixed(0)}`); return 'M' + l.join('L'); };
 const alturas = (r, n = 120) => Array.from({ length: n + 1 }, (_, i) => r.via.y[Math.min(r.via.n - 1, Math.round((r.ini + (r.fin - r.ini) * i / n) / r.via.paso))]);
 
+// Quién gira: 'yo' o 'piloto'. Cada modo guarda sus propios tiempos.
+export const volante = {
+  get modo() { try { return localStorage.getItem('sanabria.volante') === 'piloto' ? 'piloto' : 'yo'; } catch { return this.m || 'yo'; } },
+  set modo(v) { this.m = v; try { localStorage.setItem('sanabria.volante', v); } catch {} },
+};
+const clave = (id) => 'sanabria.mejor.' + id + (volante.modo === 'piloto' ? '.piloto' : '.yo');
+const AYUDA = {
+  yo: 'Flechas o WASD para conducir, espacio para el freno de mano. La señal junto al coche te dice a cuánto pasar la curva. R te devuelve a la carretera, C cambia la vista y arrastrar la gira. También funciona con mando.',
+  piloto: 'El piloto gira y tú pones la velocidad: flecha arriba acelera, flecha abajo frena. Si entras pasado en una curva, te sales. C cambia la vista y arrastrar la gira. También funciona con mando.',
+};
 export const marcas = {
-  leer(id) { try { return +localStorage.getItem('sanabria.mejor.' + id) || 0; } catch { return 0; } },
-  poner(id, t) { try { localStorage.setItem('sanabria.mejor.' + id, t); } catch {} },
+  leer(id) { try { return +localStorage.getItem(clave(id)) || 0; } catch { return 0; } },
+  poner(id, t) { try { localStorage.setItem(clave(id), t); } catch {} },
 };
 
 export function crearMenu(mundo, mapa, conducir) {
@@ -27,8 +37,11 @@ export function crearMenu(mundo, mapa, conducir) {
   };
   mundo.rutas.forEach((r, i) => { const b = document.createElement('button'); b.className = 'flecha'; b.setAttribute('role', 'radio'); b.innerHTML = `<span><b>${r.nombre}</b><em>${km(r.fin - r.ini)} km</em></span>`; b.onclick = () => { sel = i; pintar(); }; $('postes').append(b); });
   $('postes').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); sel = (sel + d + mundo.rutas.length) % mundo.rutas.length; pintar(); $('postes').children[sel].focus(); });
+  const modos = [...$('volante').children], elegir = (v) => { volante.modo = v; $('teclas').textContent = AYUDA[volante.modo]; for (const b of modos) { const on = b.dataset.v === volante.modo; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } pintar(); };
+  for (const b of modos) b.onclick = () => elegir(b.dataset.v);
+  $('volante').addEventListener('keydown', (e) => { if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); elegir(volante.modo === 'yo' ? 'piloto' : 'yo'); modos.find(b => b.tabIndex === 0).focus(); });
   $('salir').onclick = () => conducir(mundo.rutas[sel]);
-  addEventListener('resize', () => { if (!$('menu').hidden) pintar(); }); pintar();
+  addEventListener('resize', () => { if (!$('menu').hidden) pintar(); }); elegir(volante.modo);
   return { mostrar(v) { $('menu').hidden = !v; if (v) pintar(); } };
 }
 

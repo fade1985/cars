@@ -10,6 +10,7 @@ export const VISTAS = [
   { nombre: 'Maqueta', dist: 84, alza: .66, fov: 24 },
   { nombre: 'Desde lejos', dist: 170, alza: .74, fov: 24 },
 ];
+const HOLGURA = .65; // la cámara se queda quieta mientras el coche gira hasta este ángulo (rad): así se ve girar
 const LADEO = 1.0; // la cámara mira desde la derecha y algo por detrás: el coche avanza hacia la derecha
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -64,7 +65,8 @@ export class Maqueta {
     const { m, cam, foco, arrastre } = this, V = VISTAS[vista], a = m.punto(via, s - 25), b = m.punto(via, s + 85), v = Math.max(0, fis.velocidad), ya = this.reinicia;
     const quiere = Math.atan2(-(b.x - a.x), -(b.z - a.z)) + LADEO, k = (r) => ya ? 1 : 1 - Math.exp(-dt * r);
     if (ya) { this.rumbo = quiere; this.alza = V.alza; this.dist = V.dist; arrastre.giro = arrastre.alza = 0; }
-    const tope = .5 * dt; this.rumbo += ya ? 0 : Math.max(-tope, Math.min(tope, ang(quiere - this.rumbo) * k(.8)));
+    const tope = .5 * dt, e = ang(quiere - this.rumbo), sobra = Math.sign(e) * Math.max(0, Math.abs(e) - HOLGURA);
+    this.rumbo += ya ? 0 : Math.max(-tope, Math.min(tope, sobra * k(1.4)));
     if (!arrastre.activo && v > 3) { arrastre.giro = ang(arrastre.giro) * Math.exp(-dt * .5); arrastre.alza *= Math.exp(-dt * .5); }
     // vista adelantada: a más velocidad, más carretera por delante
     const p = m.punto(via, s + Math.min(V.dist * .3, v * .85)); const t = k(3);

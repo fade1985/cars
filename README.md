@@ -1,6 +1,6 @@
 # Rutas de Sanabria
 
-Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. El piloto lleva el volante y tú pones la velocidad: si entras pasado en una curva, te sales. Contrarreloj, un coche y tres rutas:
+Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. Puedes girar tú o dejar el volante al piloto y poner solo la velocidad: si entras pasado en una curva, te sales. Se elige en el menú y cada modo guarda sus tiempos. Contrarreloj, un coche y tres rutas:
 
 | Ruta | Carretera | Longitud |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ npm run dev
 
 ## Controles
 
-Flecha arriba o W (gas), flecha abajo, S o espacio (freno), C (vista), arrastrar (girar la vista), R (volver a la carretera), M (sonido), Esc (pausa). También mando y pantalla táctil.
+Flechas o WASD, espacio (freno de mano; con piloto, freno), C (vista), arrastrar (girar la vista), R (volver a la carretera), M (sonido), Esc (pausa). También mando y pantalla táctil.
 
 ## Cómo está hecho
 

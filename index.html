@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rutas de Sanabria</title>
-<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales del Lago de Sanabria. Se elige una de tres rutas de unos 5 km sobre un mapa topográfico y se recorre a contrarreloj como una maqueta: el piloto gira y tú mides el gas y el freno. Teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales del Lago de Sanabria. Se elige una de tres rutas de unos 5 km sobre un mapa topográfico y se recorre a contrarreloj como una maqueta: giras tú o dejas el volante al piloto y mides el gas y el freno. Teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="icon" href="data:,">
 </head>
@@ -18,9 +18,10 @@
     <div id="ficha">
       <svg id="perfil" aria-hidden="true"></svg>
       <p id="datos"></p>
+      <div id="volante" role="radiogroup" aria-label="Quién lleva el volante"><button role="radio" data-v="yo">Giro yo</button><button role="radio" data-v="piloto">Gira el piloto</button></div>
       <button id="salir">Conducir</button>
     </div>
-    <p id="teclas">El piloto lleva el volante. Tú pones la velocidad: flecha arriba acelera, flecha abajo frena. Si entras pasado en una curva, te sales. C cambia la vista y arrastrar la gira. También funciona con mando.</p>
+    <p id="teclas"></p>
     <details><summary>Datos y licencias</summary><p>Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps. Suelo: contiene datos modificados de Copernicus Sentinel 2026. Relieve: Terrain Tiles de Mapzen en AWS, con datos EU-DEM producidos con financiación de la Unión Europea, SRTM y otras fuentes. El coche es un diseño propio.</p></details>
   </section>
 </main>
@@ -37,6 +38,7 @@
   <p id="aviso" role="status"></p>
 </div>
 <div id="tactil" hidden>
+  <button data-t="izq" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-t="der" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <button data-t="freno">Freno</button><button data-t="gas">Gas</button>
 </div>
 <div id="cuenta" hidden></div>

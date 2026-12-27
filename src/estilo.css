@@ -37,6 +37,7 @@ h1 { font-weight: 800; font-size: clamp(34px, 4.4vw, 52px); line-height: 1.02; l
 #datos { margin: 8px 0 12px; font-size: 15px; line-height: 1.4; }
 #salir, .botones button { min-height: 48px; padding: 6px 22px 2px; border-radius: 5px; background: var(--tinta); color: var(--senal); font-weight: 700; font-size: 18px; }
 #salir { width: 100%; }
+#volante { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 10px; padding: 3px; border-radius: 6px; background: #d5dbd4; } #volante button { min-height: 42px; padding: 5px 8px 2px; border-radius: 4px; color: var(--tinta); font-weight: 700; font-size: 16px; } #volante [aria-checked=true] { background: var(--senal); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 #salir:hover, .botones button:hover { background: #2f383c; }
 #teclas, details { position: relative; font-size: 14px; line-height: 1.45; width: 94%; background: var(--monte); }
 #teclas { margin: 16px 0 6px; padding-top: 4px; } details p { margin: 6px 0 0; } summary { cursor: pointer; padding: 6px 0; }
@@ -64,7 +65,9 @@ h1 { font-weight: 800; font-size: clamp(34px, 4.4vw, 52px); line-height: 1.02; l
 #cartel h2 { margin: 0; font-size: 38px; line-height: 1.1; font-weight: 800; } #cartel p { margin: 10px 0 20px; font-size: 18px; white-space: pre-line; } .botones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; } .botones button + button { background: #dfe4de; color: var(--tinta); } .botones button + button:hover { background: #cdd4cd; }
 #carga { position: fixed; inset: 0; background: var(--monte); display: grid; place-content: center; gap: 12px; font-weight: 700; font-size: 22px; text-align: center; padding: 20px; } #carga p { margin: 0; } #carga > div { width: 260px; max-width: 80vw; height: 10px; background: var(--curva); border-radius: 5px; overflow: hidden; margin: auto; } #carga > div > div { height: 100%; background: var(--via); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
 #tactil { position: fixed; inset: 0; pointer-events: none; } #tactil button { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); width: 78px; height: 78px; border-radius: 50%; background: rgba(20,24,26,.42); border: 2px solid rgba(251,251,247,.55); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; font-weight: 700; font-size: 15px; } #tactil button.on { background: var(--via); color: var(--tinta); } #tactil svg { width: 34px; }
-#tactil [data-t=gas] { right: 18px; } #tactil [data-t=freno] { left: 18px; }
+#tactil [data-t=gas] { right: 18px; } #tactil [data-t=freno] { left: 18px; } #tactil [data-t=izq], #tactil [data-t=der] { display: none; }
+.manual #tactil [data-t=izq] { display: block; left: 18px; } .manual #tactil [data-t=der] { display: block; left: 104px; } .manual #tactil [data-t=freno] { left: auto; right: 18px; bottom: calc(110px + env(safe-area-inset-bottom)); }
+.manual.tactil #cuadro { bottom: 112px; }
 .tactil #mini { bottom: auto; top: 76px; left: auto; right: 18px; width: 84px; height: 84px; } .tactil #cuadro { right: 50%; transform: translateX(50%); bottom: 40px; width: min(210px, 42vw); }
 @media (max-width: 760px) {
   #menu::before { display: none; } #mapa { position: relative; display: block; height: 40vh; } #panel { min-height: 0; padding: 14px 16px 24px; width: 100%; } h1 { font-size: 32px; margin-bottom: 12px; } #postes::before { bottom: -20px; } #ficha, #teclas, details { width: 100%; }

@@ -56,3 +56,21 @@ for (const r of mundo.rutas) test(`a fondo y sin frenar te sales en ${r.nombre},
   }
   assert.ok(fuera, 'no se salió'); assert.ok(avisado, 'no hubo aviso');
 });
+
+for (const r of mundo.rutas) test(`se puede conducir a mano con teclas en ${r.nombre}`, () => {
+  const f = new Fisica(mundo), p = mundo.punto(r.via, r.ini, 1.6);
+  f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz));
+  let s = r.ini, t = 0, lejos = 0, o = {};
+  for (let i = 0; s < r.fin && t < 600; i++, t += 1 / 60) {
+    if (i % 9 === 0) { // reflejos de persona: decide cada 0,15 s y las teclas son todo o nada
+      const v = Math.max(0, f.velocidad), q = mundo.punto(r.via, s + 5 + v * .6, 1.2), marcha = v > 3 ? Math.atan2(-f.vx, -f.vz) : f.rumbo;
+      const a = Math.atan2(-(q.x - f.x), -(q.z - f.z)) - marcha, falta = 2 * v * Math.sin(a) / (5 + v * .6) - f.giro, e = proximaFrenada(mundo, r.via, s, v).exige;
+      o = { giro: Math.abs(falta) < .05 ? 0 : Math.sign(falta), gas: e < 2.5 ? 1 : 0, freno: e > 3.6 ? 1 : 0, mano: false, fino: false };
+    }
+    f.avanzar(1 / 60, o);
+    const q = mundo.cerca(f.x, f.z).filter(c => c.v === r.via && Math.abs(c.s - s) < 45).sort((a, b) => a.d - b.d)[0];
+    if (!q) { lejos = 99; break; } s = q.s; lejos = Math.max(lejos, q.d);
+  }
+  console.log(`${r.nombre} a mano: ${t.toFixed(0)} s, desvío máx ${lejos.toFixed(1)} m`);
+  assert.ok(s >= r.fin, `se quedó en ${s.toFixed(0)}`); assert.ok(lejos < 9);
+});

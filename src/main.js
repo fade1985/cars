@@ -13,7 +13,7 @@ import { Sonido } from './sonido.js';
 import { ruido, hojas } from './texturas.js';
 import { Maqueta, VISTAS } from './maqueta.js';
 import { guiar, proximaFrenada } from './piloto.js';
-import { crearMenu, crearHud, cartel, carga, crono, marcas, km } from './interfaz.js';
+import { crearMenu, crearHud, cartel, carga, crono, marcas, km, volante } from './interfaz.js';
 
 const $ = (i) => document.getElementById(i);
 const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 1, lado: 1.6 }; // lado: carril derecho
@@ -57,7 +57,7 @@ async function arrancar() {
   let camReinicia = true;
 
   async function conducir(r) {
-    son.iniciar(); J.ruta = r; J.t = 0; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
+    son.iniciar(); J.ruta = r; J.manual = volante.modo === 'yo'; document.documentElement.classList.toggle('manual', J.manual); J.t = 0; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
     colocar(r.ini); maq.reinicia = true; J.salida = 0; J.salidas = 0; J.freno = null; hud.senal(null); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
     let max = 1; for (;;) { const t0 = performance.now(); let q; do q = terreno.actualizar(ojo, 4) + veg.actualizar(ojo, 0, 4) + hierba.actualizar(ojo, 8); while (q && performance.now() - t0 < 40); max = Math.max(max, q); if (!q) break; carga(Math.min(.98, 1 - q / max)); await espera(); }
@@ -89,7 +89,8 @@ async function arrancar() {
     if (J.salida > 0) { if ((J.salida -= dt) <= 0) { hud.aviso(''); colocar(J.s); } return; }
     for (const p of mundo.cerca(fis.x, fis.z)) if (p.v === v && Math.abs(p.s - J.s) < 45 && (!mejor || p.d < mejor.d)) mejor = p;
     if (mejor) J.s = Math.max(J.s, mejor.s);
-    if (!mejor || mejor.d > 6.2 || fis.golpe > .55 || fis.y < mundo.nivel - .5) { // se ha salido
+    // girando tú hay margen para volver a la carretera por tu cuenta
+    if (!mejor || mejor.d > (J.manual ? 13 : 6.2) || fis.golpe > (J.manual ? .8 : .55) || fis.y < mundo.nivel - .5) { // se ha salido
       J.salida = 1.9; J.salidas++; hud.senal(J.freno = null); hud.aviso(`Te has salido en el km ${km(J.s - J.ruta.ini)}`); return;
     }
     if (J.s >= J.ruta.fin) llegada();
@@ -112,10 +113,12 @@ async function arrancar() {
   }
   const medir = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(pr); gl.setSize(w, h, false); maq.medir(w, h, pr); cam.aspect = w / h; cam.updateProjectionMatrix(); }; addEventListener('resize', medir); medir();
 
-  // El piloto gira; de quien juega solo llegan gas y freno. Parado, el freno no mete marcha atrás.
+  // Con piloto solo cuentan gas y freno, y parado el freno no mete marcha atrás. En manual, todo.
   const conPiloto = (dt, o) => {
+    if (J.manual && J.estado === 'marcha' && !(J.salida > 0)) { fis.avanzar(dt, o); return; }
+    if (o.mano) o = { ...o, freno: 1 };
     if (o.freno && Math.abs(fis.velocidad) <= .9) fis.vx = fis.vz = fis.giro = 0; // frenado no rueda cuesta abajo
-    fis.avanzar(dt, { giro: J.salida > 0 ? 0 : guiar(fis, mundo, J.ruta.via, J.s), gas: o.freno ? 0 : o.gas, freno: fis.velocidad > .9 ? o.freno : 0, mano: false, fino: true });
+    fis.avanzar(dt, { giro: guiar(fis, mundo, J.ruta.via, J.s), gas: o.freno ? 0 : o.gas, freno: fis.velocidad > .9 ? o.freno : 0, mano: false, fino: true });
   };
   function avisar() {
     const f = proximaFrenada(mundo, J.ruta.via, J.s, Math.max(0, fis.velocidad + Math.max(0, fis.axLargo) * .7)); // cuenta con lo que aún va a acelerar
