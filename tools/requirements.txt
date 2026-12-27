@@ -1,0 +1,10 @@
+numpy
+scipy
+requests
+pyarrow
+shapely
+pyproj
+rasterio
+pillow
+networkx
+contourpy

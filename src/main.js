@@ -1,0 +1,154 @@
+import '@fontsource/overpass/latin-400.css'; import '@fontsource/overpass/latin-600.css'; import '@fontsource/overpass/latin-700.css'; import '@fontsource/overpass/latin-800.css';
+import './estilo.css';
+import * as THREE from 'three';
+import { cargarMundo } from './mundo.js';
+import { Fisica } from './fisica.js';
+import { Terreno, crearHorizonte } from './terreno.js';
+import { Vegetacion, Hierba } from './vegetacion.js';
+import { crearCielo, crearLago, SOL, BRUMA } from './cielo.js';
+import { crearVias, crearPueblos, arco, letrero, chocarVia } from './via.js';
+import { crearCoche } from './coche.js';
+import { crearControles } from './controles.js';
+import { Sonido } from './sonido.js';
+import { ruido, hojas } from './texturas.js';
+import { crearMenu, crearHud, cartel, carga, crono, marcas } from './interfaz.js';
+
+const $ = (i) => document.getElementById(i);
+const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 0, lado: 1.6 }; // lado: carril derecho
+const espera = () => new Promise(r => setTimeout(r));
+
+async function arrancar() {
+  const gl = new THREE.WebGLRenderer({ canvas: $('lienzo'), antialias: true, powerPreference: 'high-performance' });
+  const movil = matchMedia('(pointer: coarse)').matches; let pr = Math.min(devicePixelRatio, movil ? 1.4 : 1.75);
+  gl.setPixelRatio(pr); gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap;
+
+  let hechos = 0; const suma = () => carga(++hechos / 9);
+  const cargador = new THREE.TextureLoader(), tex = async (f) => { const t = await cargador.loadAsync('./datos/' + f); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; suma(); return t; };
+  const [mundo, mapa, tSuelo, tLejos] = await Promise.all([cargarMundo(suma), fetch('./datos/mapa.json').then(r => r.json()), tex('suelo.webp'), tex('horizonte.webp'), document.fonts.load('800 84px Overpass').catch(() => {}), document.fonts.load('700 84px Overpass').catch(() => {})]);
+
+  const esc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .25, 26000);
+  esc.fog = new THREE.FogExp2(BRUMA, .00013);
+  const cielo = crearCielo(); esc.add(cielo);
+  { // reflejos del cielo para la pintura y las lunas
+    const e = new THREE.Scene(), c = crearCielo(); c.material.uniforms.disco.value = 0; e.add(c); const s = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: 0x39422a, side: THREE.BackSide })); e.add(s);
+    const p = new THREE.PMREMGenerator(gl); esc.environment = p.fromScene(e, .01).texture; esc.environmentIntensity = .7;
+  }
+  esc.add(new THREE.HemisphereLight(0xb9d3ec, 0x7a6f4e, 1.35));
+  const sol = new THREE.DirectionalLight(0xffe2b8, 3.7); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .05;
+  Object.assign(sol.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 10, far: 420 }); esc.add(sol, sol.target);
+  const nz = ruido(), g = new THREE.Group(); esc.add(g); await espera();
+  crearPueblos(mundo, g); await espera();
+  g.add(crearHorizonte(mundo, tLejos)); const lago = crearLago(mundo, nz); g.add(lago);
+  const terreno = new Terreno(mundo, g, tSuelo, nz), veg = new Vegetacion(mundo, g, gl, hojas(), movil ? .6 : 1), hierba = new Hierba(mundo, g);
+  crearVias(mundo, g, terreno.mat); suma();
+  const [, sm, pe] = mundo.rutas;
+  g.add(letrero(mundo, mundo.rutas[0].via, mundo.rutas[0].fin - 1000, 'Ribadelago'), letrero(mundo, sm.via, sm.fin - 330, 'San Martín de Castañeda'));
+  const coche = crearCoche(); esc.add(coche.raiz); suma();
+
+  const fis = new Fisica(mundo); fis.obstaculos = (x, z, r, f) => { chocarVia(mundo, x, z, r, f); veg.chocar(x, z, r, f); };
+  const son = new Sonido(), hud = crearHud(mundo, mapa), arcos = new THREE.Group(); esc.add(arcos);
+  const polvo = crearPolvo(esc), huellas = crearHuellas(esc);
+
+  const estado = (e) => { J.estado = e; menu.mostrar(e === 'menu'); hud.mostrar(e !== 'menu' && e !== 'cargando'); $('tactil').hidden = !(ctl.tactil && (e === 'marcha' || e === 'cuenta')); };
+  const colocar = (s) => { const p = mundo.punto(J.ruta.via, s, J.lado); fis.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); J.s = s; camReinicia = true; };
+  let camReinicia = true;
+
+  async function conducir(r) {
+    son.iniciar(); J.ruta = r; J.t = 0; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
+    arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
+    colocar(r.ini); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
+    let max = 1; for (;;) { const t0 = performance.now(); let q; do q = terreno.actualizar(ojo, 4) + veg.actualizar(ojo, 0, 4) + hierba.actualizar(ojo, 8); while (q && performance.now() - t0 < 40); max = Math.max(max, q); if (!q) break; carga(Math.min(.98, 1 - q / max)); await espera(); }
+    hud.ruta(r); hud.aviso(''); huellas.limpiar(); encuadrar(0); gl.compile(esc, cam); carga(1); estado('cuenta'); J.cuenta = 3.6; pitido = 4;
+  }
+  let pitido = 4;
+  const accion = (a) => {
+    const vivo = J.estado === 'marcha' || J.estado === 'cuenta';
+    if (a === 'jugando') return vivo;
+    if (a === 'volver' && J.estado === 'marcha') colocar(J.s);
+    if (a === 'camara' && vivo) { J.camara = (J.camara + 1) % 3; camReinicia = true; }
+    if (a === 'sonido') son.mudo = !son.mudo;
+    if (a === 'pausa') { if (vivo) { const antes = J.estado; estado('pausa'); J.seguir = () => { cartel(); estado(antes); }; cartel('Pausa', `${J.ruta.nombre}, ${crono(J.t)}`, [['Seguir', J.seguir], ['Empezar de nuevo', () => conducir(J.ruta)], ['Cambiar de ruta', () => estado('menu')]]); } else if (J.estado === 'pausa') J.seguir(); }
+  };
+  const ctl = crearControles(accion); $('pausa').onclick = () => { accion('pausa'); };
+  const menu = crearMenu(mundo, mapa, conducir);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && J.estado === 'marcha') accion('pausa'); });
+
+  function llegada() {
+    const id = J.ruta.id, antes = marcas.leer(id), mejor = !antes || J.t < antes; if (mejor) marcas.poner(id, J.t); son.pita(true); estado('meta');
+    const med = ((J.ruta.fin - J.ruta.ini) / J.t * 3.6).toFixed(0);
+    const txt = !antes ? `Media de ${med} km/h.\nEs tu primer tiempo en esta ruta.` : mejor ? `Media de ${med} km/h.\nMejoras tu tiempo en ${crono(antes - J.t)}.` : `Media de ${med} km/h.\nTe quedas a ${crono(J.t - antes)} de tu mejor tiempo.`;
+    const i = mundo.rutas.indexOf(J.ruta), sig = mundo.rutas[(i + 1) % 3];
+    setTimeout(() => { if (J.estado === 'meta') cartel(crono(J.t), txt, [['Repetir', () => conducir(J.ruta)], [sig.nombre, () => conducir(sig)], ['Cambiar de ruta', () => estado('menu')]]); }, 1600);
+  }
+  function seguirRuta(dt) {
+    const v = J.ruta.via; let mejor = null;
+    for (const p of mundo.cerca(fis.x, fis.z)) if (p.v === v && Math.abs(p.s - J.s) < 45 && (!mejor || p.d < mejor.d)) mejor = p;
+    if (mejor && mejor.d < 14) { const atras = mejor.s < J.s; J.s = mejor.s; J.fuera = 0; const pt = mundo.punto(v, J.s), a = fis.vx * pt.tx + fis.vz * pt.tz; J.contra = atras && a < -3 ? (J.contra || 0) + dt : 0; }
+    else J.fuera = (J.fuera || 0) + dt;
+    if (fis.y < mundo.nivel - .7) { colocar(J.s); hud.aviso(''); return; }
+    hud.aviso(J.fuera > 1.5 ? (ctl.tactil ? 'Vuelve a la carretera' : 'Fuera de la ruta. Pulsa R para volver') : J.contra > 1.5 ? 'Vas en sentido contrario' : '');
+    if (J.fuera > 12 && ctl.tactil) { colocar(J.s); J.fuera = 0; }
+    if (J.s >= J.ruta.fin) llegada();
+  }
+
+  const ojo = new THREE.Vector3(), mira = new THREE.Vector3(), q = new THREE.Vector3(); let rumboCam = 0, yCam = 0, temblor = 0;
+  function encuadrar(dt) {
+    const v = Math.abs(fis.velocidad), rapido = Math.min(1, v / 45);
+    const marcha = v > 3 ? Math.atan2(-fis.vx, -fis.vz) : fis.rumbo; let obj = fis.velocidad < -1 ? fis.rumbo : fis.rumbo + ang(marcha - fis.rumbo) * .45;
+    if (camReinicia) { rumboCam = obj; yCam = fis.y; camReinicia = false; } rumboCam += ang(obj - rumboCam) * (1 - Math.exp(-dt * 5.5)); yCam += (fis.y - yCam) * (1 - Math.exp(-dt * 12));
+    temblor = Math.max(fis.golpe * .12, temblor * Math.exp(-dt * 8), (fis.firme === 'campo' ? .02 : fis.firme === 'grava' ? .008 : 0) * rapido); const tb = () => (Math.random() - .5) * temblor;
+    if (J.camara < 2) {
+      const d = J.camara ? 7.6 : 5.1 + rapido * .7, h = J.camara ? 2.7 : 1.72, s = Math.sin(rumboCam), c = Math.cos(rumboCam);
+      ojo.set(fis.x + s * d, yCam + h, fis.z + c * d); const suelo = mundo.altura(ojo.x, ojo.z) + .7; if (ojo.y < suelo) ojo.y = suelo;
+      mira.set(fis.x - s * 6, yCam + 1.0 + Math.tan(fis.pend) * 6 * .8, fis.z - c * 6); cam.position.copy(ojo).add(q.set(tb(), tb(), tb())); cam.up.set(0, 1, 0); cam.lookAt(mira); cam.fov = 58 + rapido * 13;
+    } else { coche.caja.updateWorldMatrix(true, false); cam.position.set(0, 1.12, -.55).applyMatrix4(coche.caja.matrixWorld).add(q.set(tb(), tb(), tb())); mira.set(0, .98, -10).applyMatrix4(coche.caja.matrixWorld); cam.up.set(0, 1, 0).transformDirection(coche.caja.matrixWorld); cam.lookAt(mira); cam.fov = 68 + rapido * 8; }
+    cam.updateProjectionMatrix();
+  }
+  const medir = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(pr); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }; addEventListener('resize', medir); medir();
+
+  function mover(dt, mando) {
+    if (J.estado === 'cuenta') { J.cuenta -= dt; const n = Math.ceil(J.cuenta - .6); if (n < pitido && n >= 0) { pitido = n; son.pita(n === 0); } $('cuenta').hidden = n > 3; $('cuenta').textContent = n > 0 ? n : 'Ya'; if (n <= 0) { J.estado = 'marcha'; J.trasSalida = .8; } else { fis.rpm += ((900 + mando.gas * 4200) - fis.rpm) * Math.min(1, dt * 6); fis.gas = mando.gas; } }
+    else if (J.estado === 'marcha') { J.t += dt; if (J.trasSalida > 0 && (J.trasSalida -= dt) <= 0) $('cuenta').hidden = true; fis.avanzar(dt, mando); seguirRuta(dt); }
+    else if (J.estado === 'meta') fis.avanzar(dt, { giro: mando.giro, gas: 0, freno: Math.abs(fis.velocidad) > 1 ? .7 : 0, mano: false });
+  }
+  let ult = performance.now(), lento = 0, tAgua = 0;
+  function cuadro(ahora) {
+    requestAnimationFrame(cuadro); const real = (ahora - ult) / 1000; ult = ahora; const dt = Math.min(.05, Math.max(0, real)), activo = ['cuenta', 'marcha', 'meta'].includes(J.estado);
+    son.actualizar(fis, activo); const mando = J.mando ? J.mando() : ctl.leer(); if (!activo) return;
+    mover(dt, mando); dibujar(dt);
+    lento = lento * .97 + real * .03; if (lento > 1 / 38 && pr > .8 && J.t > 3) { pr = Math.max(.8, pr * .85); lento = 1 / 60; medir(); } // si va justo, baja la resolución
+  }
+  function dibujar(dt) {
+    coche.actualizar(fis, 1 - Math.exp(-dt * 22)); encuadrar(dt); hud.actualizar(fis, J.s, J.t);
+    terreno.actualizar(cam.position, 1); veg.actualizar(cam.position, dt, 1); hierba.actualizar(cam.position, 2); polvo.actualizar(fis, dt); huellas.actualizar(fis);
+    cielo.position.copy(cam.position); tAgua += dt; lago.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
+    const P = 110 / 2048 * 4; sol.target.position.set(Math.round((fis.x - Math.sin(rumboCam) * 28) / P) * P, Math.round(fis.y), Math.round((fis.z - Math.cos(rumboCam) * 28) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200);
+    gl.render(esc, cam);
+  }
+  carga(1); estado('menu'); requestAnimationFrame(cuadro);
+  window.__juego = { J, fis, mundo, conducir, mover, dibujar, gl, cam, esc, coche, colocar };
+}
+const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+function crearPolvo(esc) { // tierra al pisar fuera y humo al derrapar
+  const N = 160, p = new Float32Array(N * 3), d = new Float32Array(N * 3), vel = new Float32Array(N * 3); let k = 0, ac = 0;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('d', new THREE.BufferAttribute(d, 3));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `attribute vec3 d; varying vec3 v; void main(){ v=d; vec4 q=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*q; gl_PointSize = d.x>0. ? (1.-d.x)*900./-q.z+160./-q.z : 0.; }`, fragmentShader: `varying vec3 v; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.1,r)*v.x*v.y; if(a<.004) discard; gl_FragColor=vec4(mix(vec3(.50,.42,.31),vec3(.80),v.z),a); }` })); m.frustumCulled = false; esc.add(m);
+  return { actualizar(f, dt) {
+    const v = Math.abs(f.velocidad), tierra = f.firme !== 'asfalto', n = f.aire ? 0 : tierra ? Math.min(1, v / 14) : Math.max(f.derrape - .35, v > 2 ? f.patina - .6 : 0); ac += Math.max(0, n) * dt * 55;
+    const s = Math.sin(f.rumbo), c = Math.cos(f.rumbo);
+    while (ac > 1) { ac--; const i = k++ % N, l = k % 2 ? .7 : -.7; p.set([f.x + s * 1.25 + c * l, f.y + .15, f.z + c * 1.25 - s * l], i * 3); vel.set([f.vx * .22 + Math.random() - .5, .5 + Math.random() * .7, f.vz * .22 + Math.random() - .5], i * 3); d.set([1, tierra ? .38 : .2, tierra ? 0 : 1], i * 3); }
+    for (let i = 0; i < N; i++) if (d[i * 3] > 0) { d[i * 3] = Math.max(0, d[i * 3] - dt * .95); for (let a = 0; a < 3; a++) p[i * 3 + a] += vel[i * 3 + a] * dt; }
+    g.attributes.position.needsUpdate = g.attributes.d.needsUpdate = true;
+  } };
+}
+function crearHuellas(esc) {
+  const N = 900, p = new Float32Array(N * 12), o = new Float32Array(N * 4), idx = []; for (let i = 0; i < N; i++) { const a = i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('o', new THREE.BufferAttribute(o, 1)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, vertexShader: `attribute float o; varying float v; void main(){ v=o; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `varying float v; void main(){ gl_FragColor=vec4(.03,.03,.035,v*.5); }` })); m.frustumCulled = false; esc.add(m); let k = 0; const ult = [null, null];
+  return { limpiar() { o.fill(0); ult[0] = ult[1] = null; g.attributes.o.needsUpdate = true; }, actualizar(f) {
+    const on = !f.aire && f.firme === 'asfalto' && (f.derrape > .3 || (f.patina > .7 && Math.abs(f.velocidad) > 1)); const s = Math.sin(f.rumbo), c = Math.cos(f.rumbo);
+    [-.7, .7].forEach((l, j) => { if (!on) { ult[j] = null; return; } const e = [-.09, .09].map(w => { const x = f.x + s * 1.24 + c * (l + w), z = f.z + c * 1.24 - s * (l + w); return [x, f.y + .07 - Math.sin(f.pend) * 1.24, z]; }), a = ult[j]; if (a && Math.hypot(e[0][0] - a[0][0], e[0][2] - a[0][2]) < .35) return; if (a) { const i = k++ % N; p.set([...a[0], ...a[1], ...e[0], ...e[1]], i * 12); o.fill(1, i * 4, i * 4 + 4); g.attributes.position.needsUpdate = g.attributes.o.needsUpdate = true; } ult[j] = e; });
+  } };
+}
+arrancar().catch((e) => { console.error(e); const c = $('carga'); c.hidden = false; c.firstElementChild.textContent = /webgl/i.test(e.message) ? 'Este navegador no tiene WebGL activado, y el juego lo necesita.' : 'No se ha podido cargar el juego. Recarga la página.'; });

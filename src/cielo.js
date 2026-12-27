@@ -1,0 +1,54 @@
+import * as THREE from 'three';
+export const SOL = new THREE.Vector3(-.62, .52, .58).normalize(); // tarde, desde el suroeste
+export const BRUMA = new THREE.Color(0xb4c8d6);
+export const GLSL_CIELO = /* glsl */`
+vec3 cielo(vec3 d, vec3 sol){
+  float y = max(d.y, 0.);
+  vec3 c = mix(vec3(.60,.74,.84), vec3(.13,.32,.62), 1. - exp(-y*3.4));
+  float s = max(dot(d, sol), 0.);
+  c += vec3(1.,.82,.55) * (pow(s, 6.)*.10 + pow(s, 90.)*.25);
+  return c;
+}`;
+export function crearCielo() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sol: { value: SOL }, t: { value: 0 }, disco: { value: 1 } },
+    vertexShader: `varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix)*position, 1.); gl_Position = p.xyww; }`,
+    fragmentShader: `varying vec3 d; uniform vec3 sol; uniform float t, disco; ${GLSL_CIELO}
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      float f(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
+      void main(){ vec3 r = normalize(d); vec3 c = cielo(r, sol);
+        if(r.y>.02){ vec2 p = r.xz/(r.y+.12)*1.5 + t*.004; float q = f(p+f(p*.7)); float m = smoothstep(.52,.80,q)*smoothstep(.02,.22,r.y);
+          float lz = smoothstep(.0,.16, q - f(p+sol.xz*.14+f(p*.7)) + .07); c = mix(c, mix(vec3(.66,.72,.79), vec3(1.05,1.,.94), lz), m*.88); }
+        c += vec3(6.,5.,3.6)*smoothstep(.99955,.9998,dot(r,sol))*disco;
+        gl_FragColor = vec4(c,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), mat); m.frustumCulled = false; m.renderOrder = 10; return m;
+}
+export function crearLago(mundo, ruido) {
+  const p = mundo.lagoAgua, f = new THREE.Shape(); for (let i = 0; i < p.length; i += 2) f[i ? 'lineTo' : 'moveTo'](p[i], -p[i + 1]);
+  const g = new THREE.ShapeGeometry(f); g.rotateX(-Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, uniforms: { t: { value: 0 }, sol: { value: SOL }, ruido: { value: ruido }, bruma: { value: BRUMA } },
+    vertexShader: `varying vec3 w; void main(){ vec4 p = modelMatrix*vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix*viewMatrix*p; }`,
+    fragmentShader: `varying vec3 w; uniform float t; uniform vec3 sol, bruma; uniform sampler2D ruido; ${GLSL_CIELO}
+      vec2 g(vec2 p){ return texture2D(ruido,p).rg - .5; }
+      void main(){ vec3 v = w - cameraPosition; float d = length(v); v /= d;
+        float lejos = exp(-d*.0012);
+        vec2 q = g(w.xz*.006 + t*vec2(.004,.002))*.35 + (g(w.xz*.031 - t*vec2(.010,-.006)) + g(w.zx*.083 + t*.013)*.8)*lejos;
+        vec3 n = normalize(vec3(q.x*.24, 1., q.y*.24));
+        vec3 r = reflect(v, n); r.y = abs(r.y);
+        float fr = .03 + .97*pow(1. - max(dot(-v,n),0.), 5.);
+        vec3 refl = mix(vec3(.10,.15,.12), cielo(r, sol), smoothstep(.05,.26,r.y + q.x*.12));
+        vec3 agua = mix(vec3(.018,.075,.095), vec3(.03,.12,.14), texture2D(ruido, w.xz*.0011).r);
+        vec3 c = mix(agua, refl, clamp(fr,0.,.85));
+        c += vec3(1.,.86,.62)*pow(max(dot(r,sol),0.), 380.)*3.;
+        c = mix(bruma*.9, c, exp(-pow(d*.00015,2.)));
+        gl_FragColor = vec4(c, .93);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const m = new THREE.Mesh(g, mat); m.position.y = mundo.nivel; return m;
+}

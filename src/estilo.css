@@ -1,0 +1,70 @@
+/* Colores del mapa topográfico y de la señalización de carretera */
+:root { --monte: #17432f; --curva: #2d6349; --agua: #8fc7de; --via: #ffd21f; --senal: #fbfbf7; --tinta: #14181a; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--monte); color: var(--senal); font: 400 16px/1.5 Overpass, 'Trebuchet MS', sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--via); outline-offset: 3px; }
+#lienzo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+#menu { position: fixed; inset: 0; background: var(--monte); overflow: hidden auto; }
+#mapa { position: fixed; inset: 0; width: 100%; height: 100%; }
+#mapa .fina, #mapa .maestra { fill: none; stroke: var(--curva); stroke-width: 7; }
+#mapa .maestra { stroke-width: 15; }
+#mapa .lago { fill: var(--agua); }
+#mapa .otra { fill: none; stroke: #d9e4d6; stroke-width: 20; stroke-linejoin: round; opacity: .55; }
+#mapa .ruta { fill: none; stroke: var(--via); stroke-width: 58; stroke-linecap: round; stroke-linejoin: round; }
+#mapa .funda { fill: none; stroke: var(--tinta); stroke-width: 92; stroke-linecap: round; stroke-linejoin: round; }
+#mapa text { fill: var(--senal); font-weight: 600; font-size: 150px; paint-order: stroke; stroke: var(--monte); stroke-width: 34px; stroke-linejoin: round; }
+#mapa .rotulo { fill: #174a5e; stroke: none; font-style: italic; font-weight: 500; font-size: 170px; }
+#mapa circle { fill: var(--senal); stroke: var(--tinta); stroke-width: 34; }
+#menu::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, var(--monte) 30%, transparent 52%); }
+#panel { position: relative; width: min(430px, 100%); min-height: 100%; padding: clamp(20px, 4vh, 44px) 0 24px clamp(18px, 3.4vw, 48px); display: flex; flex-direction: column; }
+h1 { font-weight: 800; font-size: clamp(34px, 4.4vw, 52px); line-height: 1.02; letter-spacing: -.02em; margin: 0 0 clamp(14px, 3vh, 30px); text-wrap: balance; }
+#postes { display: grid; gap: 9px; position: relative; padding-left: 0; }
+#postes::before { content: ''; position: absolute; left: 34px; top: -10px; bottom: -400px; width: 11px; background: linear-gradient(90deg, #8b9499, #c5cccf 45%, #7d868b); }
+/* flecha de dirección: panel blanco con ribete negro y punta */
+.flecha { position: relative; width: 88%; padding: 3px; background: var(--tinta); text-align: left; clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); transition: width .18s ease-out; }
+.flecha > span { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 11px 42px 9px 15px; background: #dfe4de; color: var(--tinta); clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 50%, calc(100% - 28px) 100%, 0 100%); }
+.flecha b { font-weight: 700; font-size: 18px; line-height: 1.15; }
+.flecha em { font-style: normal; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flecha[aria-checked=true] { width: 100%; }
+.flecha[aria-checked=true] > span { background: var(--via); }
+#ficha { position: relative; margin-top: 16px; background: var(--senal); color: var(--tinta); padding: 14px 16px 16px; border-radius: 6px; width: 94%; }
+#perfil { display: block; width: 100%; height: 74px; overflow: visible; }
+#perfil path.a { fill: #b9d3bd; } #perfil path.l { fill: none; stroke: var(--monte); stroke-width: 2.5; }
+#perfil text { font-size: 13px; fill: var(--tinta); }
+#datos { margin: 8px 0 12px; font-size: 15px; line-height: 1.4; }
+#salir, .botones button { min-height: 48px; padding: 6px 22px 2px; border-radius: 5px; background: var(--tinta); color: var(--senal); font-weight: 700; font-size: 18px; }
+#salir { width: 100%; }
+#salir:hover, .botones button:hover { background: #2f383c; }
+#teclas, details { position: relative; font-size: 14px; line-height: 1.45; width: 94%; background: var(--monte); }
+#teclas { margin: 16px 0 6px; padding-top: 4px; } details p { margin: 6px 0 0; } summary { cursor: pointer; padding: 6px 0; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.55); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#hud b, #hud i { font-style: normal; font-variant-numeric: tabular-nums; }
+#crono { position: absolute; left: 22px; top: 16px; line-height: 1.1; } #tiempo { font-size: 38px; font-weight: 800; display: block; } #record { font-size: 15px; font-weight: 600; }
+#avance { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: min(38vw, 460px); height: 46px; overflow: visible; }
+#avance .f { fill: rgba(20,24,26,.42); } #avance .h { fill: var(--via); } #avance circle { fill: var(--senal); stroke: var(--tinta); stroke-width: 2; }
+#mini { position: absolute; left: 22px; bottom: 22px; width: clamp(110px, 15vw, 190px); height: clamp(110px, 15vw, 190px); overflow: visible; }
+#mini path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; } #mini .f { stroke: rgba(20,24,26,.6); stroke-width: 8; } #mini .l { stroke: var(--senal); stroke-width: 3.5; } #mini .agua { fill: rgba(143,199,222,.55); }
+#mini circle { fill: var(--via); stroke: var(--tinta); }
+#reloj { position: absolute; right: 26px; bottom: 20px; display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: end; text-align: right; }
+#vel { font-size: clamp(60px, 8vw, 96px); line-height: .8; font-weight: 800; letter-spacing: -.03em; grid-row: 1 / 3; } #reloj span { font-size: 16px; align-self: end; text-align: left; } #marcha { font-size: 34px; line-height: 1; color: var(--via); text-align: left; order: -1; grid-column: 2; }
+#rpm { grid-column: 1 / 3; height: 8px; margin-top: 10px; background: rgba(20,24,26,.5); border-radius: 4px; overflow: hidden; } #rpm div { height: 100%; width: 100%; transform-origin: left; background: var(--senal); } #rpm.corte div { background: #e5352b; }
+#pausa { position: absolute; right: 18px; top: 14px; width: 46px; height: 46px; pointer-events: auto; border-radius: 6px; background: rgba(20,24,26,.45); } svg { fill: none; } #pausa path, #tactil path { stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#pausa svg { width: 22px; } #aviso { position: absolute; left: 0; right: 0; top: 22%; margin: 0; text-align: center; font-size: 22px; }
+#cuenta { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; font-weight: 800; font-size: min(38vw, 260px); color: var(--via); text-shadow: 0 4px 24px rgba(0,0,0,.45); padding-bottom: 22vh; }
+#cartel { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(12,28,20,.55); padding: 18px; }
+#cartel > div { background: var(--senal); color: var(--tinta); border: 5px solid #c8202c; border-radius: 10px; padding: 26px 30px; width: min(480px, 100%); text-align: center; }
+#cartel h2 { margin: 0; font-size: 38px; line-height: 1.1; font-weight: 800; } #cartel p { margin: 10px 0 20px; font-size: 18px; white-space: pre-line; } .botones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; } .botones button + button { background: #dfe4de; color: var(--tinta); } .botones button + button:hover { background: #cdd4cd; }
+#carga { position: fixed; inset: 0; background: var(--monte); display: grid; place-content: center; gap: 12px; font-weight: 700; font-size: 22px; text-align: center; padding: 20px; } #carga p { margin: 0; } #carga > div { width: 260px; max-width: 80vw; height: 10px; background: var(--curva); border-radius: 5px; overflow: hidden; margin: auto; } #carga > div > div { height: 100%; background: var(--via); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
+#tactil { position: fixed; inset: 0; pointer-events: none; } #tactil button { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); width: 78px; height: 78px; border-radius: 50%; background: rgba(20,24,26,.42); border: 2px solid rgba(251,251,247,.55); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; font-weight: 700; font-size: 15px; } #tactil button.on { background: var(--via); color: var(--tinta); } #tactil svg { width: 34px; }
+#tactil [data-t=izq] { left: 18px; } #tactil [data-t=der] { left: 108px; } #tactil [data-t=gas] { right: 18px; height: 104px; } #tactil [data-t=freno] { right: 108px; } #tactil [data-t=mano] { right: 108px; bottom: calc(112px + env(safe-area-inset-bottom)); width: 62px; height: 62px; }
+.tactil #mini { bottom: auto; top: 86px; width: 92px; height: 92px; } .tactil #reloj { bottom: auto; top: 74px; right: 18px; } .tactil #vel { font-size: 52px; }
+@media (max-width: 760px) {
+  #menu::before { display: none; } #mapa { position: relative; display: block; height: 40vh; } #panel { min-height: 0; padding: 14px 16px 24px; width: 100%; } h1 { font-size: 32px; margin-bottom: 12px; } #postes::before { bottom: -20px; } #ficha, #teclas, details { width: 100%; }
+  #avance { top: 74px; width: 34vw; left: 50%; } #tiempo { font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .flecha, #carga > div > div { transition: none; } }
+@media (max-height: 520px) and (min-width: 761px) { #perfil { display: none; } #panel { padding-top: 12px; padding-bottom: 12px; } h1 { font-size: 28px; margin-bottom: 8px; } #postes { gap: 5px; } .flecha > span { padding-block: 7px 5px; } #ficha { margin-top: 8px; padding: 9px 12px; } #datos { margin: 0 0 7px; font-size: 14px; } }

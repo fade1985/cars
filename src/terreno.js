@@ -1,0 +1,110 @@
+// Terreno en árbol de cuadrantes: cuanto más cerca de la cámara, malla más fina.
+import * as THREE from 'three';
+const SEG = 50, NIVELES = [2000, 1000, 500, 250, 125]; // lado de las teselas en metros
+
+export class Terreno {
+  constructor(mundo, grupo, suelo, ruido) {
+    this.m = mundo; this.g = grupo; this.nodos = new Map(); this.cola = []; this.turno = 0;
+    const tr = new Uint8Array(mundo.nm * mundo.nm * 4);
+    for (let i = 0; i < mundo.nm * mundo.nm; i++) { tr[i * 4] = mundo.bosque[i]; tr[i * 4 + 1] = mundo.roca[i]; tr[i * 4 + 3] = 255; }
+    const mascara = new THREE.DataTexture(tr, mundo.nm, mundo.nm); mascara.magFilter = mascara.minFilter = THREE.LinearFilter; mascara.needsUpdate = true;
+    this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35 });
+    this.mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float via; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix*vec4(position,1.)).xyz; vN = normal; vVia = via;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D suelo, ruido, masc; varying float vVia; varying vec3 vP; varying vec3 vN;')
+        .replace('#include <map_fragment>', /* glsl */`
+          vec2 u = (vP.xz + ${mundo.medio.toFixed(1)}) / ${(mundo.medio * 2).toFixed(1)};
+          float dist = length(vP - cameraPosition), cer = exp(-dist*.012), med = exp(-dist*.0022);
+          vec3 r1 = texture2D(ruido, vP.xz*.21).rgb, r2 = texture2D(ruido, vP.xz*.027).rgb, r3 = texture2D(ruido, vP.zx*.0061).rgb;
+          vec2 uw = u + (r2.rg-.5)*.0011;
+          vec3 sat = texture2D(suelo, vec2(uw.x, 1.-uw.y)).rgb; sat = pow(sat, vec3(1.3)) * .85;
+          vec3 mk = texture2D(masc, uw).rgb;
+          float pend = 1. - normalize(vN).y;
+          float roca = clamp(smoothstep(.55,.95, mk.g*.9 + (r2.g-.5)*1.1) * .8 + smoothstep(.16,.34, pend + (r2.r-.5)*.12), 0., 1.);
+          float bos = smoothstep(.2,.6, mk.r);
+          vec3 hierba = mix(vec3(.060,.092,.022), vec3(.165,.160,.055), r2.r*.75 + r1.g*.35);
+          vec3 hoja = mix(vec3(.050,.048,.020), vec3(.125,.098,.045), r1.g);
+          vec3 gran = mix(vec3(.12,.11,.095), vec3(.27,.255,.225), r1.r*.5 + r2.g*.5) * (.72 + .5*r1.b);
+          vec3 cerca = mix(mix(hierba, hoja, bos*.75), gran, roca);
+          float lum = dot(sat, vec3(.33));
+          cerca *= mix(1., clamp(lum/.06, .6, 1.6), .5);
+          vec3 c = mix(sat*vec3(.98,1.02,.85), cerca, .2 + .75*med);
+          c *= mix(1., .62 + .76*r1.g, cer) * mix(1., .72 + .56*r2.r, med) * (.86 + .28*r3.r);
+          vec3 grava = mix(vec3(.12,.105,.082), vec3(.26,.235,.19), r1.b*.6 + r1.g*.4);
+          c = mix(c, grava, smoothstep(.35,.75, vVia + (r1.g-.5)*.7) * .85);
+          float orilla = 1. - smoothstep(.15, 1.5, vP.y - ${mundo.nivel.toFixed(2)} + (r2.r-.5)*.8);
+          c = mix(c, vec3(.42,.37,.28)*(.7+.5*r1.g), orilla * step(length(vP.xz - vec2(300., 0.)), 3200.) * .8);
+          diffuseColor.rgb = c;`);
+    };
+    this.idx = this.#indices();
+    this.raices = []; for (let x = -mundo.medio; x < mundo.medio; x += NIVELES[0]) for (let z = -mundo.medio; z < mundo.medio; z += NIVELES[0]) this.raices.push(this.#nodo(0, x, z));
+  }
+  #indices() {
+    const n = SEG + 1, l = [];
+    for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const a = j * n + i; l.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+    const falda = n * n, borde = []; // faldón para tapar las juntas entre niveles
+    for (let i = 0; i < SEG; i++) borde.push(i); for (let j = 0; j < SEG; j++) borde.push(j * n + SEG); for (let i = SEG; i > 0; i--) borde.push(SEG * n + i); for (let j = SEG; j > 0; j--) borde.push(j * n);
+    this.borde = borde;
+    for (let k = 0; k < borde.length; k++) { const q = (k + 1) % borde.length; l.push(borde[k], borde[q], falda + k, borde[q], falda + q, falda + k); }
+    return new THREE.BufferAttribute(new Uint16Array(l), 1);
+  }
+  #nodo(niv, x, z) {
+    const k = niv + '/' + x + '/' + z; let o = this.nodos.get(k);
+    if (!o) this.nodos.set(k, o = { niv, x, z, lado: NIVELES[niv], malla: null, y: this.m.relieve(x + NIVELES[niv] / 2, z + NIVELES[niv] / 2), hijos: null, uso: 0 });
+    return o;
+  }
+  #hijos(o) {
+    if (o.hijos) return o.hijos;
+    const l = NIVELES[o.niv + 1], r = Math.round(o.lado / l), h = [];
+    if (r * l === o.lado) for (let i = 0; i < r; i++) for (let j = 0; j < r; j++) h.push(this.#nodo(o.niv + 1, o.x + i * l, o.z + j * l));
+    return o.hijos = h;
+  }
+  #construir(o) {
+    const n = SEG + 1, paso = o.lado / SEG, tot = n * n, pos = new Float32Array((tot + SEG * 4) * 3), nor = new Float32Array(pos.length), via = new Float32Array(tot + SEG * 4);
+    const h = new Float32Array((n + 2) * (n + 2)), m = this.m;
+    for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) h[j * (n + 2) + i] = m.altura(o.x + (i - 1) * paso, o.z + (j - 1) * paso, paso);
+    let a = 1e9, b = -1e9;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const q = (j + 1) * (n + 2) + i + 1, k = j * n + i, y = h[q]; a = Math.min(a, y); b = Math.max(b, y);
+      pos[k * 3] = i * paso; pos[k * 3 + 1] = y; pos[k * 3 + 2] = j * paso;
+      const nx = h[q - 1] - h[q + 1], nz = h[q - n - 2] - h[q + n + 2], l = Math.hypot(nx, 2 * paso, nz);
+      nor[k * 3] = nx / l; nor[k * 3 + 1] = 2 * paso / l; nor[k * 3 + 2] = nz / l;
+      if (paso < 7) { let d = 99; for (const p of m.cerca(o.x + i * paso, o.z + j * paso, 12)) d = Math.min(d, p.d); via[k] = Math.max(0, 1 - Math.max(0, d - 3.6) / 3); }
+    }
+    this.borde.forEach((q, k) => { const t = (tot + k) * 3; for (let c = 0; c < 3; c++) { pos[t + c] = pos[q * 3 + c]; nor[t + c] = nor[q * 3 + c]; } pos[t + 1] -= paso * 1.2 + .5; });
+    const g = new THREE.BufferGeometry(); g.setIndex(this.idx);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('via', new THREE.BufferAttribute(via, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(o.lado / 2, (a + b) / 2, o.lado / 2), Math.hypot(o.lado * .7072, (b - a) / 2 + 2));
+    o.malla = new THREE.Mesh(g, this.mat); o.malla.position.set(o.x, 0, o.z); o.malla.receiveShadow = true; o.malla.visible = false; o.malla.matrixAutoUpdate = false; o.malla.updateMatrix(); this.g.add(o.malla);
+  }
+  #elegir(o, c) {
+    o.uso = this.turno;
+    const dx = Math.max(o.x - c.x, 0, c.x - o.x - o.lado), dz = Math.max(o.z - c.z, 0, c.z - o.z - o.lado), d = Math.hypot(dx, dz, Math.max(0, Math.abs(c.y - o.y) - o.lado * .3));
+    if (o.niv < NIVELES.length - 1 && d < o.lado * (o.niv === 3 ? .55 : .95)) {
+      const h = this.#hijos(o); let listo = true;
+      for (const q of h) { q.uso = this.turno; if (!q.malla) { listo = false; this.cola.push([d + q.niv, q]); } }
+      if (listo) { for (const q of h) this.#elegir(q, c); return; }
+    }
+    if (o.malla) this.visibles.push(o); else this.cola.push([-1, o]);
+  }
+  // Devuelve cuántas teselas quedan por construir
+  actualizar(c, cupo = 1) {
+    this.turno++; this.cola.length = 0; const antes = this.visibles || []; this.visibles = [];
+    for (const r of this.raices) this.#elegir(r, c);
+    for (const o of antes) if (o.malla) o.malla.visible = false;
+    for (const o of this.visibles) o.malla.visible = true;
+    this.cola.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < cupo && i < this.cola.length; i++) if (!this.cola[i][1].malla) this.#construir(this.cola[i][1]);
+    if (this.turno % 120 === 0 && this.nodos.size > 900) for (const [, o] of this.nodos) if (o.malla && this.turno - o.uso > 1200) { this.g.remove(o.malla); o.malla.geometry.dispose(); o.malla = null; }
+    return this.cola.length;
+  }
+}
+
+export function crearHorizonte(mundo, mapa) {
+  const { n, paso, medio } = mundo.lejos, g = new THREE.PlaneGeometry(medio * 2, medio * 2, n - 1, n - 1); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(Math.abs(x), Math.abs(z)); p.setY(i, mundo.hLejos[i] - (d < mundo.medio - paso ? 90 : d < mundo.medio + 1 ? 6 : 0)); }
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: mapa, roughness: 1, envMapIntensity: .35, color: 0xa9ad98 }));
+}

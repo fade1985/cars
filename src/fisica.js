@@ -1,0 +1,136 @@
+// Física propia: modelo de bicicleta con derrape, transferencia de peso y suelo irregular.
+// Rumbo ψ: el coche mira a (-sin ψ, -cos ψ); ψ crece girando a la izquierda.
+import { ANCHO } from './mundo.js';
+
+export const COCHE = { masa: 1010, inercia: 1500, a: 1.16, b: 1.24, cg: .47, via: 1.42, potencia: 125000, marchas: [3.4, 2.05, 1.43, 1.1, .88], grupo: 4.1, rueda: .3, giroMax: .58 };
+const G = 9.81, DT = 1 / 240;
+const tope = (v, a, b) => Math.min(b, Math.max(a, v));
+const neumatico = (a) => Math.sin(1.45 * Math.atan(9.5 * a)); // curva tipo Pacejka: pico en ~9° y caída suave
+
+export class Fisica {
+  constructor(mundo) { this.m = mundo; this.obstaculos = null; this.colocar(0, 0, 0); }
+
+  colocar(x, z, rumbo) {
+    Object.assign(this, { x, z, rumbo, vx: 0, vz: 0, giro: 0, vy: 0, y: this.m.altura(x, z), volante: 0, marcha: 0, rpm: 900, cambio: 0, gas: 0, freno: 0,
+      cabeceo: 0, balanceo: 0, vCab: 0, vBal: 0, pend: 0, peralte: 0, aire: false, derrape: 0, patina: 0, golpe: 0, firme: 'asfalto', rodado: 0, axLargo: 0, resto: 0, velocidad: 0 });
+    this.suelo();
+  }
+
+  suelo() {
+    const s = Math.sin(this.rumbo), c = Math.cos(this.rumbo), { a, b, via } = COCHE, m = this.m;
+    const p = (l, r) => m.altura(this.x - s * l + c * r, this.z - c * l - s * r);
+    const di = p(a, -via / 2), dd = p(a, via / 2), ti = p(-b, -via / 2), td = p(-b, via / 2);
+    this.pend = Math.atan2((di + dd - ti - td) / 2, a + b);
+    this.peralte = Math.atan2((di + ti - dd - td) / 2, via);
+    return (di + dd + ti + td) / 4;
+  }
+
+  avanzar(dt, mando) {
+    this.resto = Math.min(this.resto + dt, .1); this.golpe *= Math.exp(-dt * 6);
+    while (this.resto >= DT) { this.resto -= DT; this.paso(mando); }
+  }
+
+  paso(o) {
+    const C = COCHE, s = Math.sin(this.rumbo), c = Math.cos(this.rumbo);
+    const fx = -s, fz = -c, rx = c, rz = -s;
+    let vl = this.vx * fx + this.vz * fz, vt = this.vx * rx + this.vz * rz;
+    const v = Math.hypot(vl, vt);
+
+    // firme bajo el coche
+    let dmin = 1e9; for (const p of this.m.cerca(this.x, this.z)) if (p.d < dmin) dmin = p.d;
+    this.firme = dmin < ANCHO + .3 ? 'asfalto' : dmin < 6 ? 'grava' : 'campo';
+    const mu = this.firme === 'asfalto' ? 1.08 : this.firme === 'grava' ? .74 : .62;
+
+    // volante: el tope baja con la velocidad y se añade algo de contravolante automático
+    const limite = Math.min(C.giroMax, Math.atan((C.a + C.b) * 9.5 / Math.max(vl * vl, 1)) + .11);
+    let deseo = o.giro * limite;
+    if (vl > 6) deseo -= tope(Math.atan2(vt, vl), -.5, .5) * .55;
+    this.volante += tope(deseo - this.volante, -(o.fino ? 9 : 3.4) * DT, (o.fino ? 9 : 3.4) * DT);
+
+    // motor y cambio automático
+    let gas = o.gas, freno = o.freno, atras = false;
+    if (freno > 0 && gas === 0 && vl < .8) { atras = true; gas = freno * .55; freno = 0; }
+    if (gas > 0 && !atras && vl < -.6) { freno = gas; gas = 0; }
+    this.gas = gas; this.freno = freno;
+    const rpmRueda = Math.abs(vl) / C.rueda * 9.549 * C.grupo * C.marchas[this.marcha];
+    if (this.cambio > 0) this.cambio -= DT;
+    else if (rpmRueda > 6400 && this.marcha < 4) { this.marcha++; this.cambio = .16; }
+    else if (this.marcha > 0 && Math.abs(vl) / C.rueda * 9.549 * C.grupo * C.marchas[this.marcha - 1] < 4600) { this.marcha--; this.cambio = .1; }
+    const rpmObj = Math.min(6900, Math.max(900 + gas * 1800 * (this.marcha === 0 ? 1 : 0), rpmRueda * (1 + this.patina * .35)));
+    this.rpm += (rpmObj - this.rpm) * Math.min(1, DT * 14);
+    const par = Math.min(C.potencia / Math.max(Math.abs(vl), 5), 205 * C.marchas[this.marcha] * C.grupo / C.rueda * .9);
+    let tiro = this.cambio > 0 ? 0 : par * gas * (atras ? -1 : 1);
+    if (atras && vl < -9) tiro = 0;
+    if (!gas && Math.abs(vl) > 1) tiro -= Math.sign(vl) * (300 + this.rpm * .07); // freno motor
+
+    const apoyo = this.aire ? 0 : 1, W = C.masa * G * apoyo, L = C.a + C.b;
+    const trans = tope(C.masa * this.axLargo * C.cg / L, -.35 * W, .35 * W);
+    const Nd = W * C.b / L - trans, Nt = W * C.a / L + trans;
+
+    const frenada = freno * C.masa * 11 * apoyo, sg = Math.sign(vl) * Math.min(1, Math.abs(vl) / .6);
+    let Fd = -frenada * .64 * sg, Ft = -frenada * .36 * sg + tiro * apoyo;
+    if (o.mano) Ft = -sg * mu * Nt * .8;
+    const maxD = mu * Nd, maxT = mu * Nt;
+    this.patina += ((Math.abs(Ft) > maxT * .98 || (o.mano && v > 2) ? 1 : 0) - this.patina) * DT * 10;
+    Fd = tope(Fd, -maxD * .93, maxD * .93); Ft = tope(Ft, -maxT * .93, maxT * .93);
+
+    const cd = Math.cos(this.volante), sd = Math.sin(this.volante);
+    const ld = vt - this.giro * C.a, lt = vt + this.giro * C.b;
+    const longD = vl * cd - ld * sd, latD = ld * cd + vl * sd;
+    const alfD = Math.atan2(latD, Math.max(Math.abs(longD), 2.5)), alfT = Math.atan2(lt, Math.max(Math.abs(vl), 2.5));
+    const Yd = -neumatico(alfD) * Math.sqrt(maxD * maxD - Fd * Fd);
+    const Yt = -neumatico(alfT) * Math.sqrt(maxT * maxT - Ft * Ft) * (o.mano ? .6 : 1.07);
+    this.derrape = apoyo * Math.min(1, Math.max(0, Math.max(Math.abs(alfT), Math.abs(alfD)) - .13) * 5) * Math.min(1, v / 6);
+
+    const cam = this.firme === 'asfalto' ? 0 : this.firme === 'grava' ? .025 : .075;
+    const res = -sg * C.masa * G * (.012 + cam) * apoyo - .42 * vl * Math.abs(vl);
+    const Fl = Fd * cd + Yd * sd + Ft + res - W * Math.sin(this.pend);
+    const Fr = Yd * cd - Fd * sd + Yt + (v > .5 ? W * Math.sin(this.peralte) : 0);
+    const al = Fl / C.masa, ar = Fr / C.masa;
+    this.axLargo += (al + G * Math.sin(this.pend) - this.axLargo) * DT * 12;
+    this.vx += (al * fx + ar * rx) * DT; this.vz += (al * fz + ar * rz) * DT;
+    this.giro += (-C.a * (Yd * cd - Fd * sd) + C.b * Yt) / C.inercia * DT;
+    this.giro *= 1 - DT * (.35 + 3 / (1 + v));
+    if (v < .25 && !gas && Math.abs(this.pend) < .2) { this.vx *= .96; this.vz *= .96; this.giro *= .9; }
+
+    this.x += this.vx * DT; this.z += this.vz * DT; this.rumbo += this.giro * DT;
+    this.#chocar();
+
+    // vertical: pegado al suelo salvo en los cambios de rasante
+    const ySuelo = this.suelo(), sube = tope((ySuelo - this.y) / DT, -30, 14);
+    this.vy -= G * DT; this.y += this.vy * DT;
+    this.aire = this.y > ySuelo + .06;
+    if (this.y <= ySuelo + .02) {
+      if (this.vy < -3.5) this.golpe = Math.max(this.golpe, Math.min(1, -this.vy / 12));
+      this.vBal += (Math.random() - .5) * Math.max(0, -this.vy - 2) * .1;
+      this.y = ySuelo; this.vy = this.#subida(vl);
+    }
+    // carrocería sobre muelles (solo visual)
+    const oc = tope(this.axLargo * .0052, -.05, .05), ob = tope(ar * .0072, -.085, .085);
+    this.vCab += ((oc - this.cabeceo) * 110 - this.vCab * 11) * DT; this.cabeceo += this.vCab * DT;
+    this.vBal += ((ob - this.balanceo) * 110 - this.vBal * 11) * DT; this.balanceo += this.vBal * DT;
+    this.rodado += vl / C.rueda * DT; this.velocidad = vl;
+  }
+
+  #subida(vl) { return vl * Math.tan(this.pend); }
+
+  #empujar(nx, nz, hondo, rebote = .25, roce = .12) { // n apunta hacia fuera del obstáculo
+    this.x += nx * hondo; this.z += nz * hondo;
+    const vn = this.vx * nx + this.vz * nz;
+    if (vn >= 0) return;
+    this.vx -= nx * vn * (1 + rebote); this.vz -= nz * vn * (1 + rebote);
+    const k = Math.min(.5, roce * -vn * .06); this.vx *= 1 - k; this.vz *= 1 - k;
+    this.giro *= .8; this.golpe = Math.max(this.golpe, Math.min(1, -vn / 14));
+  }
+
+  #chocar() {
+    const lim = this.m.medio - 60;
+    this.x = tope(this.x, -lim, lim); this.z = tope(this.z, -lim, lim);
+    if (!this.obstaculos) return;
+    const s = Math.sin(this.rumbo), c = Math.cos(this.rumbo);
+    for (const l of [1.15, -1.15]) { // dos círculos: morro y zaga
+      const px = this.x - s * l, pz = this.z - c * l;
+      this.obstaculos(px, pz, .82, (nx, nz, d) => { this.#empujar(nx, nz, d); const par = (-s * l * nz + c * l * nx); this.giro += par * Math.min(1, Math.abs(this.velocidad) / 20) * .02; });
+    }
+  }
+}
