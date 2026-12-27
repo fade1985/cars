@@ -11,7 +11,7 @@ export const VISTAS = [
   { nombre: 'Desde lejos', dist: 170, alza: .74, fov: 24 },
 ];
 const HOLGURA = .65; // la cámara se queda quieta mientras el coche gira hasta este ángulo (rad): así se ve girar
-const LADEO = 1.0; // la cámara mira desde la derecha y algo por detrás: el coche avanza hacia la derecha
+const LADEO = 1.0; // la cámara mira desde la derecha y algo por detrás: el coche avanza hacia la derecha. Entre casas altas, desde la izquierda
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Lo que tape el coche se disuelve en un círculo a su alrededor (xy y radio en píxeles, w = profundidad)
@@ -63,7 +63,7 @@ export class Maqueta {
   // Coloca la cámara y el corte. `s` es el punto de la vía por el que va el coche.
   encuadrar(dt, vista, fis, via, s) {
     const { m, cam, foco, arrastre } = this, V = VISTAS[vista], a = m.punto(via, s - 25), b = m.punto(via, s + 85), v = Math.max(0, fis.velocidad), ya = this.reinicia;
-    const quiere = Math.atan2(-(b.x - a.x), -(b.z - a.z)) + LADEO, k = (r) => ya ? 1 : 1 - Math.exp(-dt * r);
+    const quiere = Math.atan2(-(b.x - a.x), -(b.z - a.z)) + LADEO * (m.calles.some(({ v, D: { camaraIzquierda: c } }) => v === via && c && s >= c[0] && s < c[1]) ? -1 : 1), k = (r) => ya ? 1 : 1 - Math.exp(-dt * r);
     if (ya) { this.rumbo = quiere; this.alza = V.alza; this.dist = V.dist; arrastre.giro = arrastre.alza = 0; }
     const tope = .5 * dt, e = ang(quiere - this.rumbo), sobra = Math.sign(e) * Math.max(0, Math.abs(e) - HOLGURA);
     this.rumbo += ya ? 0 : Math.max(-tope, Math.min(tope, sobra * k(1.4)));

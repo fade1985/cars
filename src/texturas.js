@@ -44,6 +44,28 @@ export const piedra = () => textura(lienzo(512, 256, (g, w, h) => { // muro de g
   for (let y = 0; y < h; y += 9) for (let x = -r() * 20; x < w;) { const a = 9 + r() * 17, v = 112 + r() * 60; g.fillStyle = `rgb(${v},${v * .95 | 0},${v * .85 | 0})`; g.fillRect(x + 1, y + 1, a - 1.6, 7.6); x += a; }
   for (const x of [w * .25, w * .75]) { g.fillStyle = '#b9b2a4'; g.fillRect(x - 34, 72, 68, 96); g.fillStyle = '#5a3d28'; g.fillRect(x - 26, 82, 52, 80); g.fillStyle = '#1d2a33'; g.fillRect(x - 21, 87, 19, 70); g.fillRect(x + 2, 87, 19, 70); }
 }));
+// Muro de piedra sin huecos, 3 x 3 m: sillarejo con juntas claras o piedra seca con juntas oscuras. Encaja por los lados.
+export const mamposteria = (seca) => textura(lienzo(512, 512, (g, w, h) => {
+  const r = azar(seca ? 15 : 14); g.fillStyle = seca ? '#38352f' : '#a19c92'; g.fillRect(0, 0, w, h);
+  for (let y = 0, k = 0; k < (seca ? 16 : 14); k++) { const H = h / (seca ? 16 : 14), ini = -r() * 50; const l = []; for (let x = ini; x < w + ini - 18;) { const a = Math.min(w + ini - x, 22 + r() * 52); l.push([x, a]); x += a; }
+    for (const [x, a] of l) { const v = 118 + r() * 66, t = r(); for (const d of [0, w]) { g.fillStyle = `rgb(${v * (.98 + t * .06) | 0},${v * .97 | 0},${v * (.96 - t * .14) | 0})`; g.beginPath(); g.roundRect(x + d + 1.5, y + 1.5 + r() * 2, a - 3, H - 3 - r() * 2, 6); g.fill(); } } y += H; }
+  for (let i = 0; i < 5000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 2, 2); }
+}));
+export const sillares = () => textura(lienzo(512, 512, (g, w, h) => { // granito labrado con el llagueado claro
+  const r = azar(19); g.fillStyle = '#d9d5ca'; g.fillRect(0, 0, w, h); const n = 7, H = h / n;
+  for (let k = 0; k < n; k++) for (let x = -r() * 60, fin = x + w; x < fin - 30;) { const a = Math.min(fin - x, 70 + r() * 90), v = 150 + r() * 46, t = r(); for (const d of [0, w]) { g.fillStyle = `rgb(${v * (1 + t * .06) | 0},${v * .97 | 0},${v * (.95 - t * .12) | 0})`; g.fillRect(x + d + 3, k * H + 3, a - 6, H - 6); } x += a; }
+  for (let i = 0; i < 6000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 2, 2); }
+}));
+export const ladrillo = () => textura(lienzo(256, 256, (g, w, h) => { // blanco: el tono lo pone cada fachada
+  const r = azar(16); g.fillStyle = '#b9b4a8'; g.fillRect(0, 0, w, h); for (let k = 0; k < 24; k++) for (let i = -1; i < 7; i++) { const v = 205 + r() * 50 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect((i + (k % 2) / 2) * w / 6 + 1, k * h / 24 + 1, w / 6 - 2, h / 24 - 2); }
+}));
+export const losas = () => textura(lienzo(256, 256, (g, w, h) => {
+  const r = azar(17); g.fillStyle = '#8d8a82'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const v = 158 + r() * 26 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 12})`; g.fillRect(i * w / 6 + 1, j * h / 6 + 1, w / 6 - 2, h / 6 - 2); }
+  for (let i = 0; i < 2500; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.08)`; g.fillRect(r() * w, r() * h, 2, 2); }
+}));
+export const aglomerado = () => textura(lienzo(512, 512, (g, w, h) => {
+  const r = azar(18); g.fillStyle = '#67686a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 22000; i++) { const v = 65 + r() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v + 1},.4)`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+}));
 export const pizarra = () => textura(lienzo(256, 256, (g, w, h) => {
   const r = azar(3); g.fillStyle = '#3b4148'; g.fillRect(0, 0, w, h);
   for (let y = 0, k = 0; y < h; y += 16, k++) for (let x = (k % 2) * -8; x < w; x += 16) { const v = 58 + r() * 34; g.fillStyle = `rgb(${v},${v + 6 | 0},${v + 14 | 0})`; g.fillRect(x + .7, y, 14.6, 14); }

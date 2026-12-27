@@ -1,5 +1,6 @@
 // Datos del mundo: relieve, carreteras y consultas de altura. Sin dependencia de Three.js.
 // x = este, z = sur, y = altitud real en metros.
+import { ZONAS } from './zonas.js';
 export const ANCHO = 3.4;           // media calzada
 const LLANO = 8, INFLUENCIA = 30;   // el terreno se allana hasta LLANO y vuelve al relieve en INFLUENCIA
 const CELDA = 40;
@@ -9,11 +10,8 @@ const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a)
 export class Mundo {
   constructor(json, relieve, mascaras) {
     Object.assign(this, json);
-    this.h = new Float32Array(relieve.length);
-    for (let i = 0; i < relieve.length; i++) this.h[i] = relieve[i] * json.escala + json.hmin;
     this.nm = this.n - 1;
-    this.bosque = mascaras.subarray(0, this.nm * this.nm);
-    this.roca = mascaras.subarray(this.nm * this.nm);
+    if (relieve) this.poner(relieve, mascaras);
     this.vias = Object.values(json.carreteras).map((c, k) => this.#via(c, k));
     this.celdas = new Map();
     this.vias.forEach((v, k) => {
@@ -26,16 +24,33 @@ export class Mundo {
         }
       }
     });
+    this.calles = []; // calles modeladas a mano, ver asentar.js
     this.edificios = []; this.celdaCasas = new Map();
     for (let i = 0; i < json.casas.length; i += 6) {
-      const [x, z, a, b, ang, alto] = json.casas.slice(i, i + 6), e = { x, z, a, b, ang, alto }; this.edificios.push(e);
-      for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) { const k = (Math.floor(x / CELDA) + p) * 4096 + Math.floor(z / CELDA) + q; let l = this.celdaCasas.get(k); if (!l) this.celdaCasas.set(k, l = []); l.push(e); }
+      const [x, z, a, b, ang, alto] = json.casas.slice(i, i + 6), e = { x, z, a, b, ang, alto }; this.anadir(e);
+    }
+    this.rios = (json.rios || []).map(({ media, puntos }) => ({ media, puntos, n: puntos.length / 3 })); this.celdaRios = new Map();
+    for (const { puntos: p, n } of this.rios) for (let i = 0; i < n; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const k = (Math.floor(p[i * 3] / CELDA) + a) * 4096 + Math.floor(p[i * 3 + 2] / CELDA) + b; let l = this.celdaRios.get(k); if (!l) this.celdaRios.set(k, l = []); l.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
     }
     this.rutas = json.rutas.map(r => ({ ...r, via: this.vias.find(v => v.ref === r.ref) }));
   }
 
+  // El trazado basta para el menú; el relieve se pone antes de conducir
+  // Edificio u objeto macizo: caja de a x b metros girada `ang`
+  anadir(e) {
+    this.edificios.push(e);
+    for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) { const k = (Math.floor(e.x / CELDA) + p) * 4096 + Math.floor(e.z / CELDA) + q; let l = this.celdaCasas.get(k); if (!l) this.celdaCasas.set(k, l = []); l.push(e); }
+  }
+  poner(relieve, mascaras) {
+    this.h = new Float32Array(relieve.length);
+    for (let i = 0; i < relieve.length; i++) this.h[i] = relieve[i] * this.escala + this.hmin;
+    this.bosque = mascaras.subarray(0, this.nm * this.nm);
+    this.roca = mascaras.subarray(this.nm * this.nm);
+  }
+
   #via(c, id) {
-    const n = c.puntos.length / 3, v = { id, ref: c.ref, paso: c.paso, n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), tx: new Float32Array(n), tz: new Float32Array(n), curva: new Float32Array(n) };
+    const n = c.puntos.length / 3, v = { id, ref: c.ref, ramal: c.ramal || 0, puentes: c.puentes || NADA, paso: c.paso, n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), tx: new Float32Array(n), tz: new Float32Array(n), curva: new Float32Array(n) };
     for (let i = 0; i < n; i++) { v.x[i] = c.puntos[i * 3]; v.y[i] = c.puntos[i * 3 + 1]; v.z[i] = c.puntos[i * 3 + 2]; }
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = v.x[b] - v.x[a], dz = v.z[b] - v.z[a], l = Math.hypot(dx, dz);
@@ -94,20 +109,29 @@ export class Mundo {
     return r;
   }
 
-  // Altura del suelo pisable. `malla` > 0 hunde el terreno bajo la calzada para que no asome.
+  // Nivel del agua más próxima: el del lago o el del río que pasa por aquí
+  nivelEn(x, z) {
+    const l = this.celdaRios.get(Math.floor(x / CELDA) * 4096 + Math.floor(z / CELDA)); if (!l) return this.nivel;
+    let y = this.nivel, m = 40 * 40; for (let i = 0; i < l.length; i += 3) { const d = (l[i] - x) ** 2 + (l[i + 2] - z) ** 2; if (d < m) { m = d; y = l[i + 1]; } }
+    return y;
+  }
+
+  // Altura del suelo pisable. En los puentes, el tablero va por el aire y debajo queda el relieve. `malla` > 0 hunde el terreno bajo la calzada para que no asome.
   altura(x, z, malla = 0) {
     const base = this.relieve(x, z), l = this.cerca(x, z);
-    let a = 0, sw = 0, sh = 0, dmin = 1e9;
+    let a = 0, sw = 0, sh = 0, dmin = 1e9, tope = 1e9;
     for (const p of l) {
       if (p.d > INFLUENCIA) continue;
-      const ai = 1 - suave(LLANO, INFLUENCIA, p.d), e = Math.max(0, p.d - 5), w = (ai + 1e-4) / (e * e + .05);
+      const aire = enPuente(p.v, p.s); if (aire && p.d < 7) { if (!malla && p.d < TABLERO) return p.y; tope = Math.min(tope, p.y - 1.1); }
+      if (aire === 1) continue;
+      const ai = (1 - suave(LLANO, INFLUENCIA, p.d)) * (1 - aire), e = Math.max(0, p.d - 5), w = (ai + 1e-4) / (e * e + .05);
       if (ai > a) a = ai; sw += w; sh += w * p.y; if (p.d < dmin) dmin = p.d;
     }
-    if (!sw) return base;
+    if (!sw) return Math.min(base, tope);
     const via = sh / sw;
     let y = base + (via - base) * a;
     if (malla) y -= (.18 + (malla > 3 ? malla * .1 : 0)) * (1 - suave(5 + malla * .25, 6 + malla * .8, dmin));
-    return y - .1 * suave(ANCHO + .2, ANCHO + 1.2, dmin) * a;
+    return Math.min(tope, y - .1 * suave(ANCHO + .2, ANCHO + 1.2, dmin) * a);
   }
 
   casasCerca(x, z) { return this.celdaCasas.get(Math.floor(x / CELDA) * 4096 + Math.floor(z / CELDA)) || NADA; }
@@ -118,13 +142,21 @@ export class Mundo {
   }
 }
 const NADA = [];
+export const TABLERO = 4.6; // medio ancho del tablero de los puentes
+// 0 en tierra, 1 sobre el vano; entre medias, los estribos
+export function enPuente(v, s) { for (const [a, b] of v.puentes) if (s > a && s < b) return Math.min(1, (s - a) / 2.5, (b - s) / 2.5); return 0; }
 
-export async function cargarMundo(aviso = () => {}) {
-  const pedir = async (f, tipo) => { const r = await fetch('./datos/' + f); if (!r.ok) throw new Error(`No se pudo cargar ${f} (${r.status})`); const d = await r[tipo](); aviso(); return d; };
-  const [j, r, m, l] = await Promise.all([pedir('mundo.json', 'json'), pedir('relieve.bin', 'arrayBuffer'), pedir('mascaras.bin', 'arrayBuffer'), pedir('horizonte.bin', 'arrayBuffer')]);
-  const w = new Mundo(j, new Uint16Array(r), new Uint8Array(m));
-  w.hLejos = new Uint16Array(l);
-  return w;
+const pedir = async (f, tipo, aviso) => { const r = await fetch('./datos/' + f); if (!r.ok) throw new Error(`No se pudo cargar ${f} (${r.status})`); const d = await r[tipo](); aviso(); return d; };
+// Trazados y mapas de todas las zonas, para el menú
+export function cargarZonas(aviso = () => {}) {
+  return Promise.all(ZONAS.map(async (z) => {
+    const [j, mapa] = await Promise.all([pedir(z.dir + 'mundo.json', 'json', aviso), pedir(z.dir + 'mapa.json', 'json', aviso)]), zona = { ...z, mundo: new Mundo(j), mapa };
+    for (const r of zona.mundo.rutas) r.zona = zona; return zona;
+  }));
+}
+export async function cargarRelieve({ mundo, dir }, aviso = () => {}) {
+  const [r, m, l] = await Promise.all(['relieve.bin', 'mascaras.bin', 'horizonte.bin'].map(f => pedir(dir + f, 'arrayBuffer', aviso)));
+  mundo.poner(new Uint16Array(r), new Uint8Array(m)); mundo.hLejos = new Uint16Array(l);
 }
 
 // Azar repetible: el mismo árbol siempre en el mismo sitio

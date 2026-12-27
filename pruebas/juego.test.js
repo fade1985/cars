@@ -2,23 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Mundo } from '../src/mundo.js';
+import { ZONAS } from '../src/zonas.js';
 import { Fisica } from '../src/fisica.js';
+import { asentar, enCalle } from '../src/asentar.js';
+import { chocarVia } from '../src/via.js';
 import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
 
 const lee = (f) => readFileSync(new URL('../public/datos/' + f, import.meta.url));
-const b = lee('relieve.bin');
-const mundo = new Mundo(JSON.parse(lee('mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee('mascaras.bin')));
+const zonas = ZONAS.map(({ dir, detalle }) => { const b = lee(dir + 'relieve.bin'), m = new Mundo(JSON.parse(lee(dir + 'mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee(dir + 'mascaras.bin'))); for (const d of detalle || []) asentar(m, d); return m; });
+const mundo = zonas[0], rutas = zonas.flatMap(m => m.rutas.map(r => [r, m]));
 
 test('las rutas miden unos 5 km', () => {
-  for (const r of mundo.rutas) assert.ok(r.fin - r.ini > 4900 && r.fin - r.ini < 6300, r.nombre);
+  for (const [r] of rutas) assert.ok(r.fin - r.ini > 4400 && r.fin - r.ini < 6300, r.nombre);
 });
 
 test('el suelo coincide con la calzada y la malla queda por debajo', () => {
-  for (const v of mundo.vias) for (let s = 30; s < v.largo - 30; s += 23) for (const lat of [-3, 0, 3]) {
+  for (const mundo of zonas) for (const v of mundo.vias) for (let s = 30; s < v.largo - 30; s += 23) for (const lat of [-3, 0, 3]) {
     const p = mundo.punto(v, s, lat), h = mundo.altura(p.x, p.z);
     assert.ok(Math.abs(h - p.y) < .45, `${v.ref} s=${s} lat=${lat}: ${(h - p.y).toFixed(2)}`);
     assert.ok(mundo.altura(p.x, p.z, 2.5) < h - .1);
   }
+});
+
+test('los puentes van por encima del agua y el río solo baja', () => {
+  let n = 0;
+  for (const m of zonas) {
+    for (const { puntos: p } of m.rios) for (let i = 4; i < p.length; i += 3) assert.ok(p[i] <= p[i - 3] + .011);
+    for (const v of m.vias) for (const [a, b] of v.puentes) { n++; const p = m.punto(v, (a + b) / 2), agua = m.nivelEn(p.x, p.z); assert.ok(Math.abs(m.altura(p.x, p.z) - p.y) < .1); assert.ok(p.y - agua > 1.5, 'gálibo'); assert.ok(m.altura(p.x, p.z, 2.5) < agua, 'el cauce queda bajo el agua'); }
+  }
+  assert.equal(n, 2);
+});
+
+for (const [i, nombre] of ['El Puente', 'las afueras', 'las fincas', 'Barrio', 'el barrio viejo', 'Riego', 'San Miguel'].entries()) test(`en ${nombre} nada invade la calzada, los edificios no se pisan y se cruza sin tocar nada`, () => {
+  const m = zonas[1], { v, D, casas, palos, arboles } = m.calles[i], [ini, fin] = [[22, 380], [340, 680], [1460, 2235], [2200, 2690], [2680, 3050], [3170, 3730], [4200, 4640]][i], q = {};
+  for (const w of m.vias) for (let s = 0; s < w.largo; s += 1) for (const l of [-3.9, 0, 3.9]) { // carril entero más medio metro
+    m.punto(w, s, l, q);
+    for (const e of m.casasCerca(q.x, q.z)) { if (!e.hecha) continue; const c = Math.cos(e.ang), n = Math.sin(e.ang), dx = q.x - e.x, dz = q.z - e.z; assert.ok(Math.abs(dx * c + dz * n) > e.a / 2 || Math.abs(-dx * n + dz * c) > e.b / 2, `${w.ref} s=${s} lat=${l}: ${JSON.stringify(e)}`); }
+    for (const [x, z, k] of palos) assert.ok(Math.hypot(q.x - x, q.z - z) > k + .2, `poste en ${w.ref} s=${s}`);
+  }
+  const pisa = (A, B) => { // cuánto se meten una huella en otra
+    const esq = (e) => { const c = Math.cos(e.ang), n = Math.sin(e.ang); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [e.x + (i * e.a * c - j * e.b * n) / 2, e.z + (i * e.a * n + j * e.b * c) / 2]); };
+    return Math.min(...[A, B].flatMap(E => [0, Math.PI / 2].map(k => { const c = Math.cos(E.ang + k), n = Math.sin(E.ang + k), a = esq(A).map(p => p[0] * c + p[1] * n), b = esq(B).map(p => p[0] * c + p[1] * n); return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)); })));
+  };
+  const lejos = 80, hechas = m.edificios.filter(e => e.hecha && casas.some(c => Math.hypot(c.x - e.x, c.z - e.z) < lejos)); assert.equal(casas.length, D.edificios.length);
+  for (const A of hechas) for (const B of m.edificios) if (A !== B && !(A.objeto && B.objeto)) assert.ok(pisa(A, B) < .6, `se pisan ${pisa(A, B).toFixed(1)} m: ${JSON.stringify([A, B])}`);
+  for (const [s, l] of [[[60, -8], [150, 6], [60, 5]], [[500, -4.5], [580, -4.2]], [[1488, 6], [2100, 5]], [[2350, 5], [2490, -8], [2403, -18]], [[2855, 9], [2814, 15], [2749, -17]], [[3535, -8], [3445, 15]], [[4270, 7], [4560, -9], [4480, -20]]][i]) { m.punto(v, s, l, q); assert.equal(enCalle(m, q.x, q.z), 2); } m.punto(v, 1000, 6, q); assert.equal(enCalle(m, q.x, q.z), 0);
+  if (D.ribera) assert.ok(arboles.filter(a => a.tipo === 'chopo').length > 20, 'ribera');
+  for (const lado of [-1.6, 1.6]) { const f = new Fisica(m), p = m.punto(v, ini, lado); let golpes = 0; f.obstaculos = (x, z, r, g) => chocarVia(m, x, z, r, (...a) => { golpes++; g(...a); }); f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); let s = ini;
+    for (let t = 0; s < fin && t < 120; t += 1 / 60) { f.avanzar(1 / 60, pilotar(f, m, v, s)); for (const c of m.cerca(f.x, f.z)) if (c.v === v && Math.abs(c.s - s) < 40) s = c.s; } assert.ok(s >= fin && !golpes, `${golpes} golpes, s=${s}`); }
 });
 
 test('gira hacia donde se le pide y frena', () => {
@@ -26,13 +57,14 @@ test('gira hacia donde se le pide y frena', () => {
   f.colocar(p.x, p.z, 0); const m = { altura: () => 0, cerca: () => [{ d: 0 }], medio: 4000 }; f.m = m; f.y = 0;
   const go = (t, o) => { for (let i = 0; i < t * 60; i++) f.avanzar(1 / 60, { giro: 0, gas: 0, freno: 0, mano: false, ...o }); };
   let t = 0; while (f.velocidad < 100 / 3.6 && t < 30) { go(.1, { gas: 1 }); t += .1; }
-  assert.ok(t > 5 && t < 12, `0-100 en ${t.toFixed(1)} s`);
+  assert.ok(t > 10 && t < 13.5, `0-100 en ${t.toFixed(1)} s`);
   const r0 = f.rumbo; go(1, { giro: 1, gas: .3 }); assert.ok(f.rumbo > r0 + .2, 'izquierda');
   go(6, { freno: 1 }); assert.ok(f.velocidad < 1);
-  go(30, { gas: 1 }); assert.ok(f.velocidad * 3.6 > 150 && f.velocidad * 3.6 < 230, 'punta ' + f.velocidad * 3.6);
+  go(90, { gas: 1 }); assert.ok(f.velocidad * 3.6 > 165 && f.velocidad * 3.6 < 185, // Orion 1.6i de 90 CV
+    'punta ' + f.velocidad * 3.6);
 });
 
-for (const r of mundo.rutas) test(`el piloto automático completa ${r.nombre}`, () => {
+for (const [r, mundo] of rutas) test(`el piloto automático completa ${r.nombre}`, () => {
   const f = new Fisica(mundo), p = mundo.punto(r.via, r.ini, 1.5);
   f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz));
   let s = r.ini, t = 0, lejos = 0, vmax = 0, aire = 0;
@@ -45,7 +77,7 @@ for (const r of mundo.rutas) test(`el piloto automático completa ${r.nombre}`, 
   assert.ok(s >= r.fin, `se quedó en ${s.toFixed(0)}`); assert.ok(lejos < 6.5);
 });
 
-for (const r of mundo.rutas) test(`a fondo y sin frenar te sales en ${r.nombre}, con aviso previo`, () => {
+for (const [r, mundo] of rutas) test(`a fondo y sin frenar te sales en ${r.nombre}, con aviso previo`, () => {
   const f = new Fisica(mundo), p = mundo.punto(r.via, r.ini, 1.6);
   f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz));
   let s = r.ini, avisado = false, fuera = false;
@@ -57,7 +89,7 @@ for (const r of mundo.rutas) test(`a fondo y sin frenar te sales en ${r.nombre},
   assert.ok(fuera, 'no se salió'); assert.ok(avisado, 'no hubo aviso');
 });
 
-for (const r of mundo.rutas) test(`se puede conducir a mano con teclas en ${r.nombre}`, () => {
+for (const [r, mundo] of rutas) test(`se puede conducir a mano con teclas en ${r.nombre}`, () => {
   const f = new Fisica(mundo), p = mundo.punto(r.via, r.ini, 1.6);
   f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz));
   let s = r.ini, t = 0, lejos = 0, o = {};

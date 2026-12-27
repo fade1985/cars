@@ -11,9 +11,9 @@ export class Terreno {
     const mascara = new THREE.DataTexture(tr, mundo.nm, mundo.nm); mascara.magFilter = mascara.minFilter = THREE.LinearFilter; mascara.needsUpdate = true;
     this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35 });
     this.mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, prado: { value: pradera() }, hojar: { value: hojarasca() } });
+      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, prado: { value: pradera() }, hojar: { value: hojarasca() }, nivel: { value: mundo.nivel } }); // el nivel va como uniforme: Three comparte el programa entre zonas
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float via; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix*vec4(position,1.)).xyz; vN = normal; vVia = via;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D suelo, ruido, masc, prado, hojar; varying float vVia; varying vec3 vP; varying vec3 vN;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar; varying float vVia; varying vec3 vP; varying vec3 vN;')
         .replace('#include <map_fragment>', /* glsl */`
           vec2 u = (vP.xz + ${mundo.medio.toFixed(1)}) / ${(mundo.medio * 2).toFixed(1)};
           float dist = length(vP - cameraPosition), cer = exp(-dist*.012), med = exp(-dist*.0022);
@@ -38,7 +38,7 @@ export class Terreno {
           c *= mix(1., .86 + .28*r1.g, cer) * mix(1., .80 + .40*r2.r, med) * (.86 + .28*r3.r);
           vec3 grava = mix(vec3(.12,.105,.082), vec3(.26,.235,.19), r1.b*.6 + r1.g*.4);
           c = mix(c, grava, smoothstep(.35,.75, vVia + (r1.g-.5)*.7) * .85);
-          float orilla = 1. - smoothstep(.15, 1.5, vP.y - ${mundo.nivel.toFixed(2)} + (r2.r-.5)*.8);
+          float orilla = 1. - smoothstep(.15, 1.5, vP.y - nivel + (r2.r-.5)*.8);
           c = mix(c, vec3(.42,.37,.28)*(.7+.5*r1.g), orilla * step(length(vP.xz - vec2(300., 0.)), 3200.) * .8);
           float alt = dot(cerca, vec3(.5)) * .10 * exp(-dist*.009) * (1. - clamp(vVia, 0., 1.));   // relieve fino sacado de la propia textura
           diffuseColor.rgb = c;`)

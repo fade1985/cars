@@ -1,13 +1,15 @@
-"""Descarga de Overture Maps (OSM) la zona del Lago de Sanabria a tools/cache/ov/.
+"""Descarga de Overture Maps (OSM) una zona a tools/cache/<zona>/ov/.
 
-Uso: python3 tools/extraer_overture.py
+Uso: python3 tools/extraer_overture.py [lago|lomba]
 """
-import requests,re,io,json,os
-SALIDA=os.path.join(os.path.dirname(__file__),'cache','ov'); os.makedirs(SALIDA,exist_ok=True)
+import requests,re,io,json,os,sys
+ZONA=sys.argv[1] if len(sys.argv)>1 else 'lago'
+CAJAS=dict(lago=(-6.80,42.08,-6.64,42.16),lomba=(-6.72,42.03,-6.60,42.115))
+SALIDA=os.path.join(os.path.dirname(os.path.abspath(__file__)),'cache',ZONA,'ov'); os.makedirs(SALIDA,exist_ok=True)
 import pyarrow.parquet as pq, pyarrow.compute as pc, pyarrow as pa
 from concurrent.futures import ThreadPoolExecutor
 from shapely import wkb; from shapely.geometry import mapping
-B="https://overturemaps-us-west-2.s3.amazonaws.com/"; W,S,E,N=-6.80,42.08,-6.64,42.16
+B="https://overturemaps-us-west-2.s3.amazonaws.com/"; W,S,E,N=CAJAS[ZONA]
 s=requests.Session(); s.mount('https://',requests.adapters.HTTPAdapter(pool_maxsize=40,max_retries=4))
 class F(io.RawIOBase):
     def __init__(f,k,n): f.u=B+k;f.n=n;f.p=0;f.c={}

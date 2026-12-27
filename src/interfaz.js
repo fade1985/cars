@@ -20,27 +20,27 @@ export const marcas = {
   poner(id, t) { try { localStorage.setItem(clave(id), t); } catch {} },
 };
 
-export function crearMenu(mundo, mapa, conducir) {
+export function crearMenu(zonas, conducir) {
+  const rutas = zonas.flatMap(z => z.mundo.rutas);
   let sel = 0; const svg = $('mapa'), ancha = matchMedia('(max-width: 760px)');
-  const PUEBLOS = [['San Martín de Castañeda', 520, -1150, 'start'], ['Ribadelago', -1500, 1740, 'middle'], ['Vigo', 2950, -950, 'start'], ['Alto de los Peces', 860, -2010, 'start']];
   const pintar = () => {
-    const r = mundo.rutas[sel], a = mundo.punto(r.via, r.ini), b = mundo.punto(r.via, r.fin), sx = a.x, sz = a.z; mundo.punto(r.via, r.fin, 0, b);
-    svg.setAttribute('viewBox', ancha.matches ? '-2650 -2300 6500 4300' : '-6300 -2950 10250 5700'); svg.setAttribute('preserveAspectRatio', ancha.matches ? 'xMidYMid meet' : 'xMaxYMid slice');
-    svg.innerHTML = `<path class="fina" d="${mapa.curvas.finas}"/><path class="maestra" d="${mapa.curvas.maestras}"/><path class="lago" d="${mapa.lago}"/>`
+    const r = rutas[sel], { mundo, mapa, vista, rotulos } = r.zona, a = mundo.punto(r.via, r.ini), b = mundo.punto(r.via, r.fin), sx = a.x, sz = a.z; mundo.punto(r.via, r.fin, 0, b);
+    svg.setAttribute('viewBox', vista[+ancha.matches]); svg.setAttribute('preserveAspectRatio', ancha.matches ? 'xMidYMid meet' : 'xMaxYMid slice');
+    svg.innerHTML = `<path class="fina" d="${mapa.curvas.finas}"/><path class="maestra" d="${mapa.curvas.maestras}"/>` + (mapa.rios ? mapa.rios.map(d => `<path class="rio" d="${d}"/>`).join('') : `<path class="lago" d="${mapa.lago}"/>`)
       + mundo.vias.map(v => `<path class="otra" d="${traza({ via: v, ini: 0, fin: v.largo })}"/>`).join('')
       + `<path class="funda" d="${traza(r, 3)}"/><path class="ruta" d="${traza(r, 3)}"/><circle cx="${sx}" cy="${sz}" r="75"/><circle cx="${b.x}" cy="${b.z}" r="75"/>`
-      + `<text class="rotulo" x="900" y="330" text-anchor="middle">Lago de Sanabria</text>` + PUEBLOS.map(([t, x, y, k]) => `<text x="${x}" y="${y}" text-anchor="${k}">${t}</text>`).join('');
+      + rotulos.map(([t, x, y, k, c = '']) => `<text class="${c}" x="${x}" y="${y}" text-anchor="${k}">${t}</text>`).join('');
     const h = alturas(r), mi = Math.min(...h), ma = Math.max(...h), W = $('perfil').clientWidth || 340, H = 74, y = (v) => 60 - (v - mi) / Math.max(80, ma - mi) * 44, l = h.map((v, i) => `${(i / 120 * W).toFixed(1)} ${y(v).toFixed(1)}`).join('L');
     $('perfil').innerHTML = `<path class="a" d="M0 ${H}L${l}L${W} ${H}Z"/><path class="l" d="M${l}"/><text x="0" y="${Math.max(12, y(h[0]) - 8)}">${Math.round(h[0])} m</text><text x="${W}" y="${Math.max(12, y(h[120]) - 8)}" text-anchor="end">${Math.round(h[120])} m</text>`;
     const m = marcas.leer(r.id); $('datos').textContent = `${r.ref}. Desde ${r.desde} hasta ${r.hasta}. Sube ${r.sube} m y baja ${r.baja} m.` + (m ? ` Tu mejor tiempo: ${crono(m)}.` : '');
     [...$('postes').children].forEach((e, i) => { e.setAttribute('aria-checked', i === sel); e.tabIndex = i === sel ? 0 : -1; });
   };
-  mundo.rutas.forEach((r, i) => { const b = document.createElement('button'); b.className = 'flecha'; b.setAttribute('role', 'radio'); b.innerHTML = `<span><b>${r.nombre}</b><em>${km(r.fin - r.ini)} km</em></span>`; b.onclick = () => { sel = i; pintar(); }; $('postes').append(b); });
-  $('postes').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); sel = (sel + d + mundo.rutas.length) % mundo.rutas.length; pintar(); $('postes').children[sel].focus(); });
+  rutas.forEach((r, i) => { const b = document.createElement('button'); b.className = 'flecha'; b.setAttribute('role', 'radio'); b.innerHTML = `<span><b>${r.nombre}</b><em>${km(r.fin - r.ini)} km</em></span>`; b.onclick = () => { sel = i; pintar(); }; $('postes').append(b); });
+  $('postes').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); sel = (sel + d + rutas.length) % rutas.length; pintar(); $('postes').children[sel].focus(); });
   const modos = [...$('volante').children], elegir = (v) => { volante.modo = v; $('teclas').textContent = AYUDA[volante.modo]; for (const b of modos) { const on = b.dataset.v === volante.modo; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } pintar(); };
   for (const b of modos) b.onclick = () => elegir(b.dataset.v);
   $('volante').addEventListener('keydown', (e) => { if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); elegir(volante.modo === 'yo' ? 'piloto' : 'yo'); modos.find(b => b.tabIndex === 0).focus(); });
-  $('salir').onclick = () => conducir(mundo.rutas[sel]);
+  $('salir').onclick = () => conducir(rutas[sel]);
   addEventListener('resize', () => { if (!$('menu').hidden) pintar(); }); elegir(volante.modo);
   return { mostrar(v) { $('menu').hidden = !v; if (v) pintar(); } };
 }
@@ -58,14 +58,14 @@ function crearCuadro() {
   const pon = (id, v, max) => { $(id).style.transform = `rotate(${(A0 + (A1 - A0) * Math.min(1, v / max)).toFixed(1)}deg)`; };
   return (rpm, kmh) => { pon('aRpm', rpm / 1000, 8); pon('aVel', kmh, 220); };
 }
-export function crearHud(mundo, mapa) {
+export function crearHud() {
   const agujas = crearCuadro(); let ruta, perfil, ultV = -1, ultT = '', ultM = '', ultD = '', ultS = '', gl = 0, gt = 0;
   return {
     ruta(r) {
       ruta = r; const h = alturas(r, 80), mi = Math.min(...h), ma = Math.max(...h), l = perfil = h.map((v, i) => [i / 80 * 100, 36 - (v - mi) / Math.max(80, ma - mi) * 26]);
       const d = 'M0 44L' + l.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'L100 44Z', a = $('avance'); a.setAttribute('viewBox', '0 0 100 46'); a.setAttribute('preserveAspectRatio', 'none');
       a.innerHTML = `<defs><clipPath id="rec"><rect x="0" y="0" width="0" height="46"/></clipPath></defs><path class="f" d="${d}"/><path class="h" d="${d}" clip-path="url(#rec)"/>`;
-      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = r.ini; s < r.fin; s += 20) { const p = mundo.punto(r.via, s); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = r.ini; s < r.fin; s += 20) { const p = r.zona.mundo.punto(r.via, s); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
       const L = Math.max(x1 - x0, z1 - z0), t = traza(r, 3); $('mini').setAttribute('viewBox', `${(x0 + x1 - L) / 2} ${(z0 + z1 - L) / 2} ${L} ${L}`);
       $('mini').innerHTML = `<path class="f" d="${t}"/><path class="l" d="${t}"/><circle r="${L * .035}" stroke-width="${L * .012}"/>`;
       const m = marcas.leer(r.id); $('record').textContent = m ? `Mejor ${crono(m)}` : ''; ultT = '';

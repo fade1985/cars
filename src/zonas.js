@@ -1,0 +1,19 @@
+// Zonas del juego: cada una es un cuadrado de 8 km con sus propios datos en public/datos/<dir>.
+// `vista` es el encuadre del mapa del menú (ancho y estrecho); los letreros van a `s` metros de la salida de su ruta.
+import { EL_PUENTE } from './elpuente.js';
+import { AFUERAS, FINCAS } from './afueras.js';
+import { BARRIO, BARRIO_VIEJO } from './barrio.js';
+import { RIEGO } from './riego.js';
+import { SAN_MIGUEL } from './sanmiguel.js';
+export const ZONAS = [
+  {
+    dir: '', vista: ['-6300 -2950 10250 5700', '-2650 -2300 6500 4300'],
+    rotulos: [['Lago de Sanabria', 900, 330, 'middle', 'rotulo'], ['San Martín de Castañeda', 520, -1150, 'start'], ['Ribadelago', -1500, 1740, 'middle'], ['Vigo', 2950, -950, 'start'], ['Alto de los Peces', 860, -2010, 'start']],
+    letreros: [['orilla', 4160, 'Ribadelago'], ['sanmartin', 5766, 'San Martín de Castañeda']],
+  },
+  {
+    dir: 'lomba/', detalle: [EL_PUENTE, AFUERAS, FINCAS, BARRIO, BARRIO_VIEJO, RIEGO, SAN_MIGUEL], vista: ['-5600 -2400 8200 4560', '-2600 -2150 5200 3440'],
+    rotulos: [['El Puente de Sanabria', 1500, -1420, 'middle'], ['Barrio de Lomba', -760, -420, 'end'], ['Riego de Lomba', -1260, 60, 'end'], ['San Miguel de Lomba', -1450, 1130, 'start']],
+    letreros: [['lomba', 2205, 'Barrio de Lomba'], ['lomba', 3180, 'Riego de Lomba'], ['lomba', 4180, 'San Miguel de Lomba']],
+  },
+];

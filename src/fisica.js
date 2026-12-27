@@ -1,8 +1,12 @@
 // Física propia: modelo de bicicleta con derrape, transferencia de peso y suelo irregular.
 // Rumbo ψ: el coche mira a (-sin ψ, -cos ψ); ψ crece girando a la izquierda.
 import { ANCHO } from './mundo.js';
+import { enCalle } from './asentar.js';
 
-export const COCHE = { masa: 1010, inercia: 1500, a: 1.16, b: 1.24, cg: .47, via: 1.42, potencia: 125000, marchas: [3.4, 2.05, 1.43, 1.1, .88], grupo: 4.1, rueda: .3, giroMax: .58 };
+// Ford Orion 1.6i 16V: 90 CV a 5500 rpm, 134 Nm a 3500, tracción delantera y el 61 % del peso delante
+export const COCHE = { masa: 1130, inercia: 1750, a: .985, b: 1.54, cg: .52, via: 1.44, marchas: [3.15, 1.91, 1.28, .95, .76], grupo: 3.84, rinde: .88, rueda: .292, giroMax: .58, sube: 5900, corte: 6500 };
+const PAR = [[800, 85], [1500, 108], [2500, 126], [3500, 134], [4500, 128], [5500, 115], [6000, 104], [6500, 84]]; // Nm según rpm
+const parMotor = (r) => { for (let i = 1; i < PAR.length; i++) if (r <= PAR[i][0]) { const [a, p] = PAR[i - 1], [b, q] = PAR[i]; return p + (q - p) * Math.max(0, (r - a) / (b - a)); } return PAR.at(-1)[1]; };
 export const TECLA = { extra: .07, entra: 1.6, vuelve: 3.4, calma: .05, estable: 6 }; // respuesta del volante con teclado
 const G = 9.81, DT = 1 / 240;
 const tope = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -39,7 +43,7 @@ export class Fisica {
 
     // firme bajo el coche
     let dmin = 1e9; for (const p of this.m.cerca(this.x, this.z)) if (p.d < dmin) dmin = p.d;
-    this.firme = dmin < ANCHO + .3 ? 'asfalto' : dmin < 6 ? 'grava' : 'campo';
+    this.firme = dmin < ANCHO + .3 || (this.m.calles?.length && enCalle(this.m, this.x, this.z) === 2) ? 'asfalto' : dmin < 6 ? 'grava' : 'campo';
     const mu = this.firme === 'asfalto' ? 1.08 : this.firme === 'grava' ? .74 : .62;
 
     // volante: el tope baja con la velocidad y se añade algo de contravolante automático
@@ -57,11 +61,11 @@ export class Fisica {
     this.gas = gas; this.freno = freno;
     const rpmRueda = Math.abs(vl) / C.rueda * 9.549 * C.grupo * C.marchas[this.marcha];
     if (this.cambio > 0) this.cambio -= DT;
-    else if (rpmRueda > 6400 && this.marcha < 4) { this.marcha++; this.cambio = .16; }
-    else if (this.marcha > 0 && Math.abs(vl) / C.rueda * 9.549 * C.grupo * C.marchas[this.marcha - 1] < 4600) { this.marcha--; this.cambio = .1; }
-    const rpmObj = Math.min(6900, Math.max(900 + gas * 1800 * (this.marcha === 0 ? 1 : 0), rpmRueda * (1 + this.patina * .35)));
+    else if (rpmRueda > C.sube && this.marcha < 4) { this.marcha++; this.cambio = .26; }
+    else if (this.marcha > 0 && Math.abs(vl) / C.rueda * 9.549 * C.grupo * C.marchas[this.marcha - 1] < 4600) { this.marcha--; this.cambio = .16; }
+    const rpmObj = Math.min(C.corte, Math.max(900 + gas * 1800 * (this.marcha === 0 ? 1 : 0), rpmRueda * (1 + this.patina * .35)));
     this.rpm += (rpmObj - this.rpm) * Math.min(1, DT * 14);
-    const par = Math.min(C.potencia / Math.max(Math.abs(vl), 5), 205 * C.marchas[this.marcha] * C.grupo / C.rueda * .9);
+    const par = rpmRueda > C.corte ? 0 : parMotor(Math.max(rpmRueda, 2600 * (this.marcha === 0))) * C.marchas[this.marcha] * C.grupo / C.rueda * C.rinde; // al arrancar patina el embrague
     let tiro = this.cambio > 0 ? 0 : par * gas * (atras ? -1 : 1);
     if (atras && vl < -9) tiro = 0;
     if (!gas && Math.abs(vl) > 1) tiro -= Math.sign(vl) * (300 + this.rpm * .07); // freno motor
@@ -71,11 +75,11 @@ export class Fisica {
     const Nd = W * C.b / L - trans, Nt = W * C.a / L + trans;
 
     const frenada = freno * C.masa * 11 * apoyo, sg = Math.sign(vl) * Math.min(1, Math.abs(vl) / .6);
-    let Fd = -frenada * .64 * sg, Ft = -frenada * .36 * sg + tiro * apoyo;
+    let Fd = -frenada * .72 * sg + tiro * apoyo, Ft = -frenada * .28 * sg; // empujan las ruedas de delante
     if (o.mano) Ft = -sg * mu * Nt * .8;
     const maxD = mu * Nd, maxT = mu * Nt;
-    this.patina += ((Math.abs(Ft) > maxT * .98 || (o.mano && v > 2) ? 1 : 0) - this.patina) * DT * 10;
-    Fd = tope(Fd, -maxD * .93, maxD * .93); Ft = tope(Ft, -maxT * .93, maxT * .93);
+    this.patina += ((Math.abs(Fd) > maxD * .85 || (o.mano && v > 2) ? 1 : 0) - this.patina) * DT * 10;
+    Fd = tope(Fd, -maxD * (atras ? .7 : .93), maxD * .7); Ft = tope(Ft, -maxT * .93, maxT * .93); // con gas siempre queda agarre para girar: subvira, pero no se va recto
 
     const cd = Math.cos(this.volante), sd = Math.sin(this.volante);
     const ld = vt - this.giro * C.a, lt = vt + this.giro * C.b;
@@ -113,7 +117,7 @@ export class Fisica {
       this.y = ySuelo; this.vy = this.#subida(vl);
     }
     // carrocería sobre muelles (solo visual)
-    const oc = tope(this.axLargo * .0052, -.05, .05), ob = tope(ar * .0072, -.085, .085);
+    const oc = tope(this.axLargo * .0068, -.06, .06), ob = tope(ar * .0095, -.1, .1);
     this.vCab += ((oc - this.cabeceo) * 110 - this.vCab * 11) * DT; this.cabeceo += this.vCab * DT;
     this.vBal += ((ob - this.balanceo) * 110 - this.vBal * 11) * DT; this.balanceo += this.vBal * DT;
     this.rodado += vl / C.rueda * DT; this.velocidad = vl;
@@ -135,7 +139,7 @@ export class Fisica {
     this.x = tope(this.x, -lim, lim); this.z = tope(this.z, -lim, lim);
     if (!this.obstaculos) return;
     const s = Math.sin(this.rumbo), c = Math.cos(this.rumbo);
-    for (const l of [1.15, -1.15]) { // dos círculos: morro y zaga
+    for (const l of [.9, -1.55]) { // dos círculos: morro y zaga
       const px = this.x - s * l, pz = this.z - c * l;
       this.obstaculos(px, pz, .82, (nx, nz, d) => { this.#empujar(nx, nz, d); const par = (-s * l * nz + c * l * nx); this.giro += par * Math.min(1, Math.abs(this.velocidad) / 20) * .02; });
     }

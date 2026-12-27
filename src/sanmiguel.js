@@ -1,0 +1,80 @@
+// San Miguel de Lomba, de la entrada a la plaza de la iglesia, donde acaba la ruta. Mismo formato que elpuente.js.
+// `mira` ([este, sur]) orienta la fachada cuando no da a la carretera; `zocalo` alza la planta baja; `escalinata` = [x, 1 si sube a la primera planta].
+const CREMA = 0xe6dcc6, BLANCO = 0xebe8df, TOSTADO = 0xe9cba6, ROJIZO = 0x7a3a2a;
+export const SAN_MIGUEL = {
+  ruta: 'lomba', tramo: [4215, 4640], despeje: 17, camaraIzquierda: [4225, 4385],
+  edificios: [
+    // derecha
+    { en: [-1550.3, 804.7], muro: 'piedra', plantas: ['vpv', 'v.v'], tejado: 'hastial' },
+    { s: 4248, lat: 5.4, ancho: 7.5, fondo: 11, mira: [0, 1], muro: 'piedra', plantas: ['p.', 'va'], tejado: 'dos', escalinata: [-1.9, 1], hierro: 0x7d93a3 },
+    { en: [-1538.2, 835.8], muro: 'piedra', plantas: ['vv', 'v.v'], tejado: 'cuatro' },
+    { en: [-1530.2, 839.4], muro: 'piedra', plantas: ['v', 'g'], tejado: 'cuatro', galeria: 0x9c4a33, marco: 0x9c4a33 },
+    { en: [-1546.4, 846.3], mira: [0, -1], muro: 'piedra', plantas: ['p.', 'CC'], tejado: 'dos', madera: ROJIZO },
+    { en: [-1539.8, 849.4], mira: [0, -1], muro: 'piedra', plantas: ['vp', 'CC'], tejado: 'dos', madera: ROJIZO },
+    { en: [-1530.7, 852], mira: [0, -1], muro: 'piedra', plantas: ['.pG', 'CCC'], tejado: 'dos', madera: ROJIZO },
+    { s: 4329, lat: 5.3, ancho: 16, fondo: 6.4, muro: 'piedra', plantas: ['.G.p', '.CCC'], tejado: 'dos', madera: 0x6a5b4b },
+    { s: 4345, lat: 5.2, ancho: 11, fondo: 5.4, muro: 'piedra', plantas: ['..p'], altura: 2.3, tejado: 'dos', madera: 0x4a3a30 },
+    { en: [-1533.3, 907.5], color: CREMA, bajo: 'piedra', plantas: ['pGp', 'CCC'], tejado: 'dos', madera: ROJIZO },
+    { en: [-1541.6, 903.4], muro: 'piedra', plantas: ['.p'], altura: 2.6, tejado: 'dos' },
+    { en: [-1548.8, 919.2], muro: 'sillar', plantas: ['vpv', 'vvv'], tejado: 'cuatro', marco: 0x7a5236 },
+    { en: [-1574.4, 942], color: 0xe2b092, bajo: 'piedra', plantas: ['vpv'], altura: 3, tejado: 'hastial' },
+    { en: [-1580.2, 959.1], muro: 'ladrillo', color: 0xf0ede4, plantas: ['vpv'], altura: 3.3, tejado: 'cuatro', zocalo: .7, escalinata: [0, 0] },
+    { s: 4445.2, lat: 8.6, ancho: 8, fondo: 8, muro: 'sillar', plantas: ['vv', 'gg'], tejado: 'dos', galeria: 0xe4e8ea },
+    { en: [-1597.5, 981.1], muro: 'sillar', plantas: ['.G.'], altura: 2.9, tejado: 'hastial' },
+    { en: [-1607.5, 987.2], muro: 'sillar', color: TOSTADO, plantas: ['v.', 'vb'], tejado: 'cuatro', escalinata: [2, 1], marco: 0x6a3b2a },
+    { en: [-1618, 994.7], muro: 'piedra', plantas: ['p.'], altura: 2.5, tejado: 'hastial' },
+    { en: [-1629.4, 992.7], muro: 'piedra', plantas: ['.G', 'CC'], tejado: 'dos', flores: true },
+    { en: [-1635.5, 1003.4], muro: 'sillar', color: TOSTADO, plantas: ['vG.', 'gB.'], tejado: 'dos', hierro: 0x7fae9f, galeria: 0xdfe7e6 },
+    { en: [-1644.4, 1006.3], muro: 'piedra', plantas: ['G'], altura: 2.6, tejado: 'hastial' },
+    { en: [-1649.6, 1018.4], muro: 'sillar', plantas: ['vpv', 'bvb'], tejado: 'cuatro', marco: 0x8a5a34 },
+    { en: [-1659.1, 1030.9], muro: 'sillar', plantas: ['pG', 'vv'], tejado: 'cuatro', marco: 0x6a3b2a },
+    { en: [-1672.1, 1031.6], muro: 'sillar', color: TOSTADO, plantas: ['vpv'], altura: 3.2, tejado: 'cuatro', zocalo: .9, escalinata: [0, 0], buhardas: 2 },
+    { en: [-1705.7, 1076], muro: 'ladrillo', color: 0xbdb8ab, plantas: ['.G'], altura: 2.9, tejado: 'hastial' },
+    // izquierda
+    { en: [-1504.2, 811], muro: 'sillar', color: TOSTADO, plantas: ['vpv'], altura: 3, tejado: 'cuatro', zocalo: .5, escalinata: [0, 0] },
+    { en: [-1504.2, 819.9], muro: 'sillar', color: TOSTADO, plantas: ['v'], altura: 2.6, tejado: 'cuatro' },
+    { en: [-1492.3, 830.3], color: BLANCO, plantas: ['vpv', 'vvv'], tejado: 'cuatro' },
+    { en: [-1498.5, 882.1], muro: 'sillar', plantas: ['vpv'], altura: 3.4, tejado: 'cuatro', zocalo: 1.2, escalinata: [0, 0] },
+    { en: [-1489.3, 897.3], muro: 'piedra', plantas: ['.p.'], altura: 2.3, tejado: 'dos' },
+    { en: [-1504.2, 920.4], mira: [0, -1], muro: 'piedra', plantas: ['v.G', 'v.v'], tejado: 'dos', marco: 0x6a4a34 },
+    { en: [-1497.1, 924.4], muro: 'piedra', plantas: ['p'], altura: 2.6, tejado: 'dos' },
+    { en: [-1501.2, 929.9], muro: 'piedra', plantas: ['v.', 'vv'], tejado: 'hastial' },
+    { en: [-1536.1, 959.8], color: BLANCO, plantas: ['vpv', 'v.v'], tejado: 'cuatro' },
+    { s: 4428.4, lat: -4.9, ancho: 9, fondo: 6, muro: 'piedra', plantas: ['..p'], altura: 2, tejado: 'dos' },
+    { s: 4439.6, lat: -5, ancho: 11, fondo: 8, muro: 'piedra', bajo: 'piedra', plantas: ['pG.', 'vBv'], tejado: 'dos', marco: 0x5a3b26 },
+    { en: [-1607.5, 1021], muro: 'piedra', plantas: ['v.v', 'v.v'], tejado: 'cuatro' },
+    { en: [-1614.7, 1056.4], muro: 'piedra', plantas: ['v.pv', 'CCCC'], tejado: 'cuatro' },
+    { en: [-1638.2, 1054.3], mira: [-1, 0], iglesia: true },
+    { en: [-1668, 1079.4], muro: 'ladrillo', color: 0xb9523a, plantas: ['v.p.v'], altura: 2.9, tejado: 'hastial' },
+  ],
+  firmes: [
+    [4254.5, 4281, 3.4, 10.6, 'cemento'], [4376, 4385, 3.4, 16, 'cemento'], [4450, 4463, 3.4, 8, 'cemento'], [4486, 4490.5, 3.4, 18, 'cemento'], [4509, 4513, 3.4, 17, 'cemento'], [4533, 4538, 3.4, 7, 'cemento'],
+    [4546, 4588, -15.5, -3.38, 'asfalto'],
+  ],
+  calles: [{ ancho: 3.6, por: [[4455, -3.6], [4461, -10], [4472, -19], [4490, -20.5], [4506, -17], [4517, -9.5], [4526, -5.4], [4531, -3.6]] }],
+  cierres: [
+    // derecha
+    [4218, 4241, 5.4, 1.2, 'seca', 'malla'], [4257, 4263, 11.6, .9, 'bloque', 'reja'], [4286, 4314, 5.8, .9, 'seca'], [4314.5, 4320, 5.4, 1.1, 'reja'],
+    [4352, 4374, 5.8, .7, 'seca', 'reja'], [4387, 4406, 5.4, 1.1, 'seca'], [4406, 4418, 5.5, 1, 'seca', 'brezo'], [4418.4, 4421.6, 5.5, 1.3, 'cancela'], [4422, 4426.5, 5.5, .8, 'sillar', 'reja'], [4427, 4440, 5.8, .6, 'ladrillo', 'seto'],
+    // izquierda
+    [4218, 4238, -5.4, 1, 'seca'], [4238.5, 4260, -5.5, .7, 'seca', 'reja'], [4260.4, 4264, -5.5, 1.7, 'cancela'], [4264.4, 4274, -5.6, 1.3, 'seca'],
+    [4303, 4323, -5.5, .5, 'seca', 'reja'], [4323, 4331, -5.7, 1.2, 'seca'], [4336.5, 4345, -5.4, 1.5, 'reja'],
+    [4357, 4378, -5.4, .6, 'seca', 'reja'], [4378, 4407, -5.4, .7, 'seca', 'reja'], [4407.6, 4412, -5.4, 1.6, 'cancela'], [4412.6, 4422, -5.4, .8, 'seca', 'reja'],
+  ],
+  pilares: [[4260.2, -5.5, 1.7], [4264.2, -5.5, 1.7], [4336, -5.4, 1.7], [4345.4, -5.4, 1.7], [4357, -5.4, 1.6], [4378, -5.4, 1.6], [4407.3, -5.4, 1.7], [4412.3, -5.4, 1.7], [4352, 5.8, 1.6], [4374.4, 5.8, 1.6], [4256.6, 11.6, 1.9], [4263.4, 11.6, 1.9]],
+  arboles: [
+    // huertos y corrales
+    ['nogal', 4229, -9, .75], ['nogal', 4238, 9.5, .7], ['nogal', 4266, -8.6, .85], ['nogal', 4273, -9.5, .8], ['nogal', 4243, 15, .8], ['nogal', 4300, 10, .85], ['nogal', 4308, 9, .9], ['nogal', 4317, 11.5, .7], ['nogal', 4303, -15, .7],
+    ['nogal', 4326, -9.5, .7], ['nogal', 4333, -11, .75], ['nogal', 4362, -8, .7], ['nogal', 4369, -8.2, .75], ['nogal', 4377, -8.6, .7], ['nogal', 4386, -9, .8], ['nogal', 4409, -9, 1], ['nogal', 4417, -11, .95], ['nogal', 4405, -17, .9],
+    ['nogal', 4391, 9, .85], ['nogal', 4399, 10, .75], ['nogal', 4412, 9.6, 1], ['nogal', 4434, 9, .7], ['nogal', 4451, -8, .85],
+    // pradera y plaza
+    ['nogal', 4497, -13, .6], ['nogal', 4509, -11.6, .8], ['nogal', 4516, 7.6, .85], ['nogal', 4524, 7.4, .9], ['nogal', 4538, -6.8, 1.15], ['nogal', 4545, 9.4, .95], ['nogal', 4552, 9, .8], ['nogal', 4566, 10.5, .7], ['nogal', 4592, -7.5, 1.05], ['nogal', 4602, -8.5, 1], ['nogal', 4588, 7, .9], ['nogal', 4611, 7.5, 1], ['nogal', 4622, 8.5, .95], ['nogal', 4617, -9, .8],
+    ...[[4278, -8], [4284, -10], [4291, -8.6], [4297, -11], [4286, 8.6], [4292, 8], [4297, 7.6], [4421, -9], [4500, 7.8], [4505, 9.5], [4479, 8.4], [4556, 7.4], [4474.5, 7.6], [4541, 6]].map(([s, l], i) => ['zarza', s, l, .8 + (i * .37 % 1) * .5]),
+    ['parra', 4251, 5, 1], ['parra', 4356, 7.4, 1], ['parra', 4365, 7.6, 1.05], ['parra', 4533.5, 6.9, 1.1],
+  ],
+  postes: [[4236, -4.9, true], [4274, -4.9], [4303, -4.8], [4334, -4.8, true], [4355, -4.8], [4386, 4.9, true], [4417, 4.9, true], [4453, -5], [4496, -5.2], [4520, -5.4], [4556, 5.2, true], [4590, 5]],
+  contenedores: [[4333, -6.4], [4600, 5.6], [4602, 5.6]],
+  farolas: [[4572, -15.9]],
+  bancos: [[4576, -14.8], [4580, -14.8]],
+  senales: [[4545, -4.9, 'peligro']],
+};

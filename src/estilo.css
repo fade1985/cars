@@ -12,6 +12,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #mapa .fina, #mapa .maestra { fill: none; stroke: var(--curva); stroke-width: 7; }
 #mapa .maestra { stroke-width: 15; }
 #mapa .lago { fill: var(--agua); }
+#mapa .rio { fill: none; stroke: var(--agua); stroke-width: 34; stroke-linejoin: round; }
 #mapa .otra { fill: none; stroke: #d9e4d6; stroke-width: 20; stroke-linejoin: round; opacity: .55; }
 #mapa .ruta { fill: none; stroke: var(--via); stroke-width: 58; stroke-linecap: round; stroke-linejoin: round; }
 #mapa .funda { fill: none; stroke: var(--tinta); stroke-width: 92; stroke-linecap: round; stroke-linejoin: round; }
