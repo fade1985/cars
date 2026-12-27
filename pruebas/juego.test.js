@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Mundo } from '../src/mundo.js';
 import { Fisica } from '../src/fisica.js';
-import { pilotar } from '../src/piloto.js';
+import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
 
 const lee = (f) => readFileSync(new URL('../public/datos/' + f, import.meta.url));
 const b = lee('relieve.bin');
@@ -43,4 +43,16 @@ for (const r of mundo.rutas) test(`el piloto automático completa ${r.nombre}`, 
   }
   console.log(`${r.nombre}: ${t.toFixed(0)} s, punta ${(vmax * 3.6).toFixed(0)} km/h, desvío máx ${lejos.toFixed(1)} m, en el aire ${aire.toFixed(1)} s`);
   assert.ok(s >= r.fin, `se quedó en ${s.toFixed(0)}`); assert.ok(lejos < 6.5);
+});
+
+for (const r of mundo.rutas) test(`a fondo y sin frenar te sales en ${r.nombre}, con aviso previo`, () => {
+  const f = new Fisica(mundo), p = mundo.punto(r.via, r.ini, 1.6);
+  f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz));
+  let s = r.ini, avisado = false, fuera = false;
+  for (let t = 0; t < 120 && !fuera && s < r.fin; t += 1 / 60) {
+    f.avanzar(1 / 60, { giro: guiar(f, mundo, r.via, s), gas: 1, freno: 0, mano: false, fino: true });
+    const q = mundo.cerca(f.x, f.z).filter(c => c.v === r.via && Math.abs(c.s - s) < 45).sort((a, b) => a.d - b.d)[0];
+    if (!q || q.d > 6.2) fuera = true; else { s = Math.max(s, q.s); avisado ||= proximaFrenada(mundo, r.via, s, f.velocidad).exige > 3.6; }
+  }
+  assert.ok(fuera, 'no se salió'); assert.ok(avisado, 'no hubo aviso');
 });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rutas de Sanabria</title>
-<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales del Lago de Sanabria. Se elige una de tres rutas de unos 5 km sobre un mapa topográfico y se conduce a contrarreloj un compacto amarillo entre robles, granito y pueblos de piedra. Teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales del Lago de Sanabria. Se elige una de tres rutas de unos 5 km sobre un mapa topográfico y se recorre a contrarreloj como una maqueta: el piloto gira y tú mides el gas y el freno. Teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="icon" href="data:,">
 </head>
@@ -20,7 +20,7 @@
       <p id="datos"></p>
       <button id="salir">Conducir</button>
     </div>
-    <p id="teclas">Flechas o WASD para conducir, espacio para el freno de mano, C cambia la cámara, R te devuelve a la carretera. También funciona con mando.</p>
+    <p id="teclas">El piloto lleva el volante. Tú pones la velocidad: flecha arriba acelera, flecha abajo frena. Si entras pasado en una curva, te sales. C cambia la vista y arrastrar la gira. También funciona con mando.</p>
     <details><summary>Datos y licencias</summary><p>Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps. Suelo: contiene datos modificados de Copernicus Sentinel 2026. Relieve: Terrain Tiles de Mapzen en AWS, con datos EU-DEM producidos con financiación de la Unión Europea, SRTM y otras fuentes. El coche es un diseño propio.</p></details>
   </section>
 </main>
@@ -29,13 +29,15 @@
   <div id="crono"><b id="tiempo">0:00,0</b><span id="record"></span></div>
   <svg id="avance" aria-hidden="true"></svg>
   <svg id="mini" aria-hidden="true"></svg>
-  <div id="reloj"><b id="vel">0</b><span>km/h</span><i id="marcha">1</i><div id="rpm"><div></div></div></div>
+  <svg id="cuadro" viewBox="0 0 340 170" aria-hidden="true"></svg>
+  <svg id="fuerza" viewBox="-50 -50 100 122" aria-hidden="true"><circle r="44"/><circle r="22"/><path d="M-44 0H44M0-44V44"/><circle id="bola" r="7"/><text id="ge" y="66">0,0 g</text></svg>
+  <p id="donde"></p>
+  <div id="senal" hidden><b></b><svg viewBox="0 0 24 24"><path d="M6 21V11a3 3 0 0 1 3-3h10M14 3l5 5-5 5"/></svg></div>
   <button id="pausa" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <p id="aviso" role="status"></p>
 </div>
 <div id="tactil" hidden>
-  <button data-t="izq" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-t="der" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-  <button data-t="mano">Mano</button><button data-t="freno">Freno</button><button data-t="gas">Gas</button>
+  <button data-t="freno">Freno</button><button data-t="gas">Gas</button>
 </div>
 <div id="cuenta" hidden></div>
 <div id="cartel" hidden><div><h2></h2><p></p><div class="botones"></div></div></div>

@@ -1,13 +1,27 @@
-// Piloto automático sencillo: sigue el eje de la vía. Se usa en las pruebas y para afinar la física.
-export function pilotar(fisica, mundo, via, s, tope = 38) {
-  const v = Math.max(0, fisica.velocidad), p = mundo.punto(via, s + 5 + v * .5, 1.5);
-  const dx = p.x - fisica.x, dz = p.z - fisica.z;
-  let e = Math.atan2(-dx, -dz) - fisica.rumbo; e = Math.atan2(Math.sin(e), Math.cos(e));
-  let meta = tope;
-  for (let d = 0; d < 110; d += 6) {
-    const k = Math.abs(mundo.punto(via, s + d).curva);
-    meta = Math.min(meta, Math.sqrt((6 / Math.max(k, .002)) + 2 * 5 * Math.max(0, d - 6)));
+// El piloto: lleva el volante solo. La velocidad la pone quien juega.
+export const LATERAL = 5.6;  // m/s² que el coche aguanta con holgura; a partir de 7 se sale
+const CARRIL = 1.6;
+const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function guiar(fisica, mundo, via, s) {
+  const p = mundo.punto(via, s + 4 + Math.max(0, fisica.velocidad) * .42, CARRIL);
+  return Math.max(-1, Math.min(1, ang(Math.atan2(-(p.x - fisica.x), -(p.z - fisica.z)) - fisica.rumbo) * 2.6));
+}
+const curva = (mundo, via, s) => { let k = 0; for (let d = -6; d <= 6; d += 3) k += mundo.punto(via, s + d).curva; return k / 5; };
+
+// La curva que más frenada exige desde aquí: velocidad de paso (m/s), distancia, deceleración necesaria y sentido
+export function proximaFrenada(mundo, via, s, v, alcance = 240) {
+  let peor = { exige: 0, paso: 99, dist: 0, lado: 0 };
+  for (let d = 0; d < alcance; d += 4) {
+    const k = curva(mundo, via, s + d), paso = Math.sqrt(LATERAL / Math.max(Math.abs(k), 1e-4)); if (paso >= v) continue;
+    const exige = (v * v - paso * paso) / (2 * Math.max(3, d - 5));
+    if (exige > peor.exige) peor = { exige, paso, dist: d, lado: Math.sign(k) };
   }
-  const dif = meta - v;
-  return { giro: Math.max(-1, Math.min(1, e * 2.6)), gas: dif > 0 ? Math.min(1, dif * .5) : 0, freno: dif < -1 ? Math.min(1, -dif * .25) : 0, mano: false, fino: true };
+  return peor;
+}
+
+// Conduce entero: se usa en las pruebas
+export function pilotar(fisica, mundo, via, s, tope = 60) {
+  const v = Math.max(0, fisica.velocidad), f = proximaFrenada(mundo, via, s, v), frena = f.exige > 5 || v > tope;
+  return { giro: guiar(fisica, mundo, via, s), gas: !frena && f.exige < 3.5 ? 1 : 0, freno: frena ? Math.min(1, f.exige / 8) : 0, mano: false, fino: true };
 }

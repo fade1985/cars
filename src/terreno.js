@@ -1,5 +1,6 @@
 // Terreno en árbol de cuadrantes: cuanto más cerca de la cámara, malla más fina.
 import * as THREE from 'three';
+import { pradera, hojarasca } from './texturas.js';
 const SEG = 50, NIVELES = [2000, 1000, 500, 250, 125]; // lado de las teselas en metros
 
 export class Terreno {
@@ -10,9 +11,9 @@ export class Terreno {
     const mascara = new THREE.DataTexture(tr, mundo.nm, mundo.nm); mascara.magFilter = mascara.minFilter = THREE.LinearFilter; mascara.needsUpdate = true;
     this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35 });
     this.mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara } });
+      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, prado: { value: pradera() }, hojar: { value: hojarasca() } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float via; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix*vec4(position,1.)).xyz; vN = normal; vVia = via;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D suelo, ruido, masc; varying float vVia; varying vec3 vP; varying vec3 vN;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D suelo, ruido, masc, prado, hojar; varying float vVia; varying vec3 vP; varying vec3 vN;')
         .replace('#include <map_fragment>', /* glsl */`
           vec2 u = (vP.xz + ${mundo.medio.toFixed(1)}) / ${(mundo.medio * 2).toFixed(1)};
           float dist = length(vP - cameraPosition), cer = exp(-dist*.012), med = exp(-dist*.0022);
@@ -23,19 +24,27 @@ export class Terreno {
           float pend = 1. - normalize(vN).y;
           float roca = clamp(smoothstep(.55,.95, mk.g*.9 + (r2.g-.5)*1.1) * .8 + smoothstep(.16,.34, pend + (r2.r-.5)*.12), 0., 1.);
           float bos = smoothstep(.2,.6, mk.r);
-          vec3 hierba = mix(vec3(.060,.092,.022), vec3(.165,.160,.055), r2.r*.75 + r1.g*.35);
-          vec3 hoja = mix(vec3(.050,.048,.020), vec3(.125,.098,.045), r1.g);
+          // cada textura se lee a dos escalas y girada para que no se note la repetición
+          vec2 g1 = vP.xz / 6., g2 = mat2(.8, .6, -.6, .8) * vP.xz / 14.5; float mz = smoothstep(.35, .65, r2.g);
+          vec3 pr = mix(texture2D(prado, g1).rgb, texture2D(prado, g2).rgb, mz), hj = mix(texture2D(hojar, g1).rgb, texture2D(hojar, g2).rgb, mz);
+          vec3 hierba = pr * mix(vec3(.62,.80,.52), vec3(1.06,.98,.92), smoothstep(.3, .7, r2.r*.7 + r3.g*.35));
+          vec3 hoja = hj * mix(vec3(.66,.76,.66), vec3(1.0,.95,.90), r2.r);
           vec3 gran = mix(vec3(.12,.11,.095), vec3(.27,.255,.225), r1.r*.5 + r2.g*.5) * (.72 + .5*r1.b);
-          vec3 cerca = mix(mix(hierba, hoja, bos*.75), gran, roca);
+          float bh = smoothstep(.25, .75, bos + (r1.g - .5) * .5);
+          vec3 cerca = mix(mix(hierba, hoja, bh * .85), gran, roca);
           float lum = dot(sat, vec3(.33));
           cerca *= mix(1., clamp(lum/.06, .6, 1.6), .5);
-          vec3 c = mix(sat*vec3(.98,1.02,.85), cerca, .2 + .75*med);
-          c *= mix(1., .62 + .76*r1.g, cer) * mix(1., .72 + .56*r2.r, med) * (.86 + .28*r3.r);
+          vec3 c = mix(sat*vec3(1.45,1.32,.95), cerca, .2 + .75*med);
+          c *= mix(1., .86 + .28*r1.g, cer) * mix(1., .80 + .40*r2.r, med) * (.86 + .28*r3.r);
           vec3 grava = mix(vec3(.12,.105,.082), vec3(.26,.235,.19), r1.b*.6 + r1.g*.4);
           c = mix(c, grava, smoothstep(.35,.75, vVia + (r1.g-.5)*.7) * .85);
           float orilla = 1. - smoothstep(.15, 1.5, vP.y - ${mundo.nivel.toFixed(2)} + (r2.r-.5)*.8);
           c = mix(c, vec3(.42,.37,.28)*(.7+.5*r1.g), orilla * step(length(vP.xz - vec2(300., 0.)), 3200.) * .8);
-          diffuseColor.rgb = c;`);
+          float alt = dot(cerca, vec3(.5)) * .10 * exp(-dist*.009) * (1. - clamp(vVia, 0., 1.));   // relieve fino sacado de la propia textura
+          diffuseColor.rgb = c;`)
+        .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+          { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float de = dot(sx, q1) * faceDirection;
+            vec3 nn = abs(de) * normal - sign(de) * (dFdx(alt) * q1 + dFdy(alt) * q2); float ln = length(nn); if (ln > 1e-9) normal = nn / ln; }`);
     };
     this.idx = this.#indices();
     this.raices = []; for (let x = -mundo.medio; x < mundo.medio; x += NIVELES[0]) for (let z = -mundo.medio; z < mundo.medio; z += NIVELES[0]) this.raices.push(this.#nodo(0, x, z));

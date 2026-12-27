@@ -32,8 +32,21 @@ export function crearMenu(mundo, mapa, conducir) {
   return { mostrar(v) { $('menu').hidden = !v; if (v) pintar(); } };
 }
 
+// Cuadro de agujas: cuentavueltas a la izquierda, velocidad a la derecha
+function crearCuadro() {
+  const A0 = -130, A1 = 130, en = (cx, cy, r, a) => { a = (a - 90) * Math.PI / 180; return `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`; };
+  const esfera = (cx, cy, r, max, cada, rojo, id) => {
+    const a = (v) => A0 + (A1 - A0) * v / max; let h = `<circle class="caja" cx="${cx}" cy="${cy}" r="${r}"/>`;
+    if (rojo) h += `<path class="rojo" d="M${en(cx, cy, r - 6, a(rojo))}A${r - 6} ${r - 6} 0 0 1 ${en(cx, cy, r - 6, A1)}"/>`;
+    for (let v = 0; v <= max; v += cada / 2) { const g = Number.isInteger(v / cada); h += `<path class="${g ? 'g' : 'p'}" d="M${en(cx, cy, r - 4, a(v))}L${en(cx, cy, r - (g ? 12 : 8), a(v))}"/>`; if (g) { const [x, y] = en(cx, cy, r - 22, a(v)).split(' '); h += `<text x="${x}" y="${+y + 4}">${v}</text>`; } }
+    return h + `<path id="${id}" class="aguja" style="transform-origin:${cx}px ${cy}px" d="M${cx - 2.2} ${cy + 10}L${cx - .8} ${cy - r + 12}H${cx + .8}L${cx + 2.2} ${cy + 10}Z"/><circle class="eje" cx="${cx}" cy="${cy}" r="6"/>`;
+  };
+  $('cuadro').innerHTML = esfera(82, 88, 72, 8, 1, 6.4, 'aRpm') + `<text id="marcha" x="82" y="136">1</text>` + esfera(248, 84, 82, 220, 20, 0, 'aVel') + `<text id="vel" x="248" y="134">0</text><text class="ud" x="248" y="148">km/h</text>`;
+  const pon = (id, v, max) => { $(id).style.transform = `rotate(${(A0 + (A1 - A0) * Math.min(1, v / max)).toFixed(1)}deg)`; };
+  return (rpm, kmh) => { pon('aRpm', rpm / 1000, 8); pon('aVel', kmh, 220); };
+}
 export function crearHud(mundo, mapa) {
-  let ruta, perfil, ultV = -1, ultT = '', ultM = '';
+  const agujas = crearCuadro(); let ruta, perfil, ultV = -1, ultT = '', ultM = '', ultD = '', ultS = '', gl = 0, gt = 0;
   return {
     ruta(r) {
       ruta = r; const h = alturas(r, 80), mi = Math.min(...h), ma = Math.max(...h), l = perfil = h.map((v, i) => [i / 80 * 100, 36 - (v - mi) / Math.max(80, ma - mi) * 26]);
@@ -44,12 +57,21 @@ export function crearHud(mundo, mapa) {
       $('mini').innerHTML = `<path class="f" d="${t}"/><path class="l" d="${t}"/><circle r="${L * .035}" stroke-width="${L * .012}"/>`;
       const m = marcas.leer(r.id); $('record').textContent = m ? `Mejor ${crono(m)}` : ''; ultT = '';
     },
-    actualizar(f, s, t) {
+    actualizar(f, s, t, vista) {
       const v = Math.round(Math.abs(f.velocidad) * 3.6), T = crono(t), M = f.velocidad < -.5 ? 'R' : String(f.marcha + 1);
       if (v !== ultV) $('vel').textContent = ultV = v; if (T !== ultT) $('tiempo').textContent = ultT = T; if (M !== ultM) $('marcha').textContent = ultM = M;
-      $('rpm').firstElementChild.style.transform = `scaleX(${Math.min(1, f.rpm / 6900).toFixed(3)})`; $('rpm').classList.toggle('corte', f.rpm > 6100);
+      agujas(f.rpm, v);
+      gl += (f.axLargo / 9.81 - gl) * .15; gt += (-f.velocidad * f.giro / 9.81 - gt) * .15; const g = Math.hypot(gl, gt), q = 40 / Math.max(1.1, g);
+      $('bola').setAttribute('transform', `translate(${(-gt * q).toFixed(1)} ${(gl * q).toFixed(1)})`); $('fuerza').classList.toggle('limite', Math.abs(gt) > .62); const G = g.toFixed(1).replace('.', ',') + ' g'; if ($('ge').textContent !== G) $('ge').textContent = G;
+      const D = `${ruta.ref}, km ${km(Math.max(0, s - ruta.ini))}. ${vista}`; if (D !== ultD) $('donde').textContent = ultD = D;
       $('rec').firstElementChild.setAttribute('width', Math.max(0, Math.min(100, (s - ruta.ini) / (ruta.fin - ruta.ini) * 100)).toFixed(1));
       const c = $('mini').lastElementChild; c.setAttribute('cx', f.x.toFixed(0)); c.setAttribute('cy', f.z.toFixed(0));
+    },
+    // señal de velocidad junto al coche cuando toca frenar
+    senal(a, x, y) {
+      const e = $('senal'); e.hidden = !a; if (!a) { ultS = ''; return; }
+      const S = a.kmh + '/' + a.lado; if (S !== ultS) { ultS = S; e.firstElementChild.textContent = a.kmh; e.classList.toggle('izq', a.lado < 0); }
+      e.classList.toggle('urge', a.urge); e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     },
     aviso(t) { if ($('aviso').textContent !== t) $('aviso').textContent = t; },
     mostrar(v) { $('hud').hidden = !v; },

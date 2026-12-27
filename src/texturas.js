@@ -48,15 +48,56 @@ export const pizarra = () => textura(lienzo(256, 256, (g, w, h) => {
   const r = azar(3); g.fillStyle = '#3b4148'; g.fillRect(0, 0, w, h);
   for (let y = 0, k = 0; y < h; y += 16, k++) for (let x = (k % 2) * -8; x < w; x += 16) { const v = 58 + r() * 34; g.fillStyle = `rgb(${v},${v + 6 | 0},${v + 14 | 0})`; g.fillRect(x + .7, y, 14.6, 14); }
 }));
-export const hojas = () => { // ramillete de roble melojo
-  const c = lienzo(256, 256, (g, w) => {
-    const r = azar(21); g.translate(w / 2, w / 2);
-    for (let i = 0; i < 150; i++) {
-      const a = r() * 6.283, d = Math.pow(r(), .62) * 104, v = r(), l = 17 + r() * 13;
-      g.save(); g.translate(Math.cos(a) * d, Math.sin(a) * d); g.rotate(r() * 6.283);
-      g.fillStyle = `rgb(${92 + v * 70 | 0},${122 + v * 72 | 0},${48 + v * 34 | 0})`;
-      g.beginPath(); for (let k = 0; k <= 20; k++) { const t = k / 20 * 6.283, q = l * (.34 + .1 * Math.cos(t * 7)); g.lineTo(Math.cos(t) * l * .62, Math.sin(t) * q); } g.fill(); g.restore();
-    }
+// Atlas de follaje 2 x 2: roble, pino, matorral y helecho. Casi gris: el color lo pone cada planta.
+export const hojas = () => {
+  const N = 512, c = lienzo(N * 2, N * 2, (g) => {
+    const r = azar(21), tono = (v, a = [92, 112, 48], b = [186, 204, 104]) => `rgb(${a.map((x, i) => x + (b[i] - x) * v | 0)})`;
+    const celda = (i, j, f) => { g.save(); g.beginPath(); g.rect(i * N, j * N, N, N); g.clip(); g.translate((i + .5) * N, (j + .5) * N); f(); g.restore(); };
+    const hoja = (x, y, a, l, v, lob) => { // hoja con nervio; lob = lóbulos del borde
+      g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = tono(v); g.beginPath();
+      for (let k = 0; k <= 26; k++) { const q = k / 26 * 6.283; g.lineTo(l * .5 + Math.cos(q) * l * .5, Math.sin(q) * l * (.27 + (lob ? .07 * Math.cos(q * 9) : 0)) * (1 - .25 * Math.cos(q))); } g.fill();
+      g.strokeStyle = tono(Math.min(1, v + .25)); g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(l * .9, 0); g.stroke(); g.restore();
+    };
+    const ramas = (n, largo, paso, tam, lob) => { // ramillas que salen del centro, con hojas a los lados
+      for (let i = 0; i < n; i++) {
+        let a = i / n * 6.283 + r() * .5, x = 0, y = 0; const L = largo * (.6 + .4 * r());
+        for (let d = 0; d < L; d += paso) { const nx = x + Math.cos(a) * paso, ny = y + Math.sin(a) * paso; g.strokeStyle = '#6b5a3c'; g.lineWidth = 3 * (1 - d / L) + 1; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; a += (r() - .5) * .5;
+          for (const l of [-1, 1]) hoja(x, y, a + l * (.5 + r() * .8), tam * (.7 + .5 * r()), r() * .55 + .45 * d / L, lob); }
+      }
+    };
+    celda(0, 0, () => { ramas(9, 205, 24, 50, true); ramas(6, 120, 22, 46, true); });
+    celda(1, 0, () => { // acículas en penachos
+      for (let i = 0; i < 34; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 175, x = Math.cos(a) * d, y = Math.sin(a) * d, v = r();
+        for (let k = 0; k < 34; k++) { const b = r() * 6.283, l = 34 + r() * 36; g.strokeStyle = tono(v * .6 + r() * .4, [70, 98, 58], [150, 178, 112]); g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); g.stroke(); } } });
+    celda(0, 1, () => { ramas(14, 215, 17, 27, false); ramas(9, 130, 16, 25, false); });
+    celda(1, 1, () => { // fronda de helecho, de abajo arriba
+      const H = 470; g.translate(0, N / 2 - 14); g.strokeStyle = '#7a6a3a'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -H); g.stroke();
+      for (let k = 0; k < 30; k++) { const y = -30 - k / 30 * (H - 34), l = 205 * Math.pow(1 - k / 30, .8) * Math.min(1, .45 + k / 9);
+        for (const s of [-1, 1]) for (let q = 0; q < l; q += 9) { const e = 17 * (1 - q / l) + 4; g.fillStyle = tono(.2 + r() * .7); g.beginPath(); g.ellipse(s * q, y - q * .32, 5, e, s * -.25, 0, 6.3); g.fill(); } } });
   });
-  return textura(c, { repetir: false });
+  // el color de las hojas se extiende por debajo de lo transparente para que no salgan bordes oscuros
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, N * 2, N * 2), q = d.data; for (let i = 0; i < q.length; i += 4) if (q[i + 3] < 8) { q[i] = 128; q[i + 1] = 146; q[i + 2] = 70; q[i + 3] = 1; } g.putImageData(d, 0, 0);
+  const t = textura(c, { repetir: false }); t.anisotropy = 4; return t;
 };
+
+// Suelos vistos de cerca, 6 x 6 m por repetición: pradera seca y hojarasca. Encajan por los bordes.
+function suelo(base, sem, pinta) {
+  const n = 1024; return textura(lienzo(n, n, (g) => {
+    const r = azar(sem), vuelta = (x, y, m, f) => { for (const a of [-n, 0, n]) for (const b of [-n, 0, n]) if (x + a > -m && x + a < n + m && y + b > -m && y + b < n + m) { g.save(); g.translate(x + a, y + b); f(); g.restore(); } };
+    g.fillStyle = base; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 260; i++) { const R = 30 + r() * 110, v = r(), k = r(); vuelta(r() * n, r() * n, R, () => { const q = g.createRadialGradient(0, 0, 0, 0, 0, R), col = v < .5 ? '58,44,26' : '176,150,92'; q.addColorStop(0, `rgba(${col},${.10 + k * .16})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(-R, -R, 2 * R, 2 * R); }); }
+    pinta(g, r, vuelta, n);
+  }));
+}
+const guijarros = (g, r, vuelta, n, cuantos) => { for (let i = 0; i < cuantos; i++) { const a = 2 + r() * r() * 9, v = 120 + r() * 80, k = r() * 3; vuelta(r() * n, r() * n, 14, () => { g.rotate(k); g.fillStyle = 'rgba(25,18,10,.45)'; g.beginPath(); g.ellipse(1.5, 2, a, a * .7, 0, 0, 6.3); g.fill(); g.fillStyle = `rgb(${v | 0},${v * .95 | 0},${v * .85 | 0})`; g.beginPath(); g.ellipse(0, 0, a, a * .68, 0, 0, 6.3); g.fill(); }); } };
+export const pradera = () => suelo('#7d6b41', 41, (g, r, vuelta, n) => {
+  guijarros(g, r, vuelta, n, 260); g.lineCap = 'round';
+  for (let i = 0; i < 5200; i++) { // matas de briznas: verdes abajo, pajizas encima
+    const t = i / 5200, x = r() * n, y = r() * n, verde = r() < .52 - t * .25, cu = 3 + r() * 5 | 0, l = []; for (let k = 0; k < cu; k++) l.push([r() * 6.283, 9 + r() * 22, r()]);
+    vuelta(x, y, 34, () => { for (const [a, L, v] of l) { g.strokeStyle = verde ? `rgb(${92 + v * 62 | 0},${104 + v * 58 | 0},${38 + v * 30 | 0})` : `rgb(${150 + v * 76 | 0},${126 + v * 68 | 0},${66 + v * 48 | 0})`; g.lineWidth = 1 + v * 1.3; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(Math.cos(a) * L * .5, Math.sin(a) * L * .5, Math.cos(a + .35) * L, Math.sin(a + .35) * L); g.stroke(); } });
+  }
+});
+export const hojarasca = () => suelo('#5a4329', 43, (g, r, vuelta, n) => {
+  guijarros(g, r, vuelta, n, 120);
+  for (let i = 0; i < 6800; i++) { const a = r() * 6.283, L = 7 + r() * 9, v = r(), w = r(); vuelta(r() * n, r() * n, 20, () => { g.rotate(a); g.fillStyle = 'rgba(24,14,6,.35)'; g.beginPath(); g.ellipse(1.5, 2.5, L, L * .45, 0, 0, 6.3); g.fill(); g.fillStyle = w < .14 ? `rgb(${88 + v * 50 | 0},${100 + v * 44 | 0},${40 + v * 24 | 0})` : `rgb(${112 + v * 92 | 0},${76 + v * 72 | 0},${38 + v * 44 | 0})`; g.beginPath(); g.ellipse(0, 0, L, L * .42, 0, 0, 6.3); g.fill(); }); }
+});

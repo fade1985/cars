@@ -1,6 +1,6 @@
 # Rutas de Sanabria
 
-Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria. Contrarreloj, un coche y tres rutas:
+Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. El piloto lleva el volante y tú pones la velocidad: si entras pasado en una curva, te sales. Contrarreloj, un coche y tres rutas:
 
 | Ruta | Carretera | Longitud |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ npm run dev
 
 ## Controles
 
-Flechas o WASD, espacio (freno de mano), C (cámara), R (volver a la carretera), M (sonido), Esc (pausa). También mando y pantalla táctil.
+Flecha arriba o W (gas), flecha abajo, S o espacio (freno), C (vista), arrastrar (girar la vista), R (volver a la carretera), M (sonido), Esc (pausa). También mando y pantalla táctil.
 
 ## Cómo está hecho
 
@@ -27,7 +27,9 @@ Three.js y Vite, sin framework ni motor de física externo.
 
 - `src/mundo.js`: relieve, trazado de carreteras y consultas de altura.
 - `src/fisica.js`: modelo de conducción. Los ajustes del coche están en `COCHE`.
-- `src/terreno.js`, `vegetacion.js`, `via.js`, `cielo.js`: escenario.
+- `src/piloto.js`: el piloto que gira solo y el cálculo de la próxima frenada.
+- `src/maqueta.js`: cámara de teleobjetivo y desenfoque suave de miniatura.
+- `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas y suelos se generan por código, sin imágenes externas.
 - `src/coche.js`: modelo del coche, diseño propio hecho por código.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
 - `tools/`: generación de `public/datos/` a partir de datos abiertos. Solo hace falta para cambiar la zona o las rutas:

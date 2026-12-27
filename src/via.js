@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ANCHO, azar } from './mundo.js';
+import { perforable } from './maqueta.js';
 import { asfalto, piedra, pizarra, lienzo, textura } from './texturas.js';
 
 const RAIL = 4.25; // distancia del quitamiedos al eje
@@ -116,7 +117,7 @@ export function letrero(mundo, v, s, texto) {
 }
 
 export function crearPueblos(mundo, grupo) {
-  const mm = new THREE.MeshStandardMaterial({ map: piedra(), roughness: 1, envMapIntensity: .4, vertexColors: true }), mt = new THREE.MeshStandardMaterial({ map: pizarra(), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide });
+  const mm = perforable(new THREE.MeshStandardMaterial({ map: piedra(), roughness: 1, envMapIntensity: .4, vertexColors: true })), mt = perforable(new THREE.MeshStandardMaterial({ map: pizarra(), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }));
   const bloques = new Map(), r = azar(31), q = {};
   for (const e of mundo.edificios) {
     const c = Math.cos(e.ang), s = Math.sin(e.ang), esq = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => mundo.altura(e.x + (i * e.a * c - j * e.b * s) / 2, e.z + (i * e.a * s + j * e.b * c) / 2));

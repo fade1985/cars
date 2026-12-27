@@ -1,5 +1,6 @@
 // Teclado, mando y pantalla táctil en una sola lectura.
-const TECLAS = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'freno', KeyS: 'freno', Space: 'mano' };
+// El volante lo lleva el piloto: solo hay gas y freno.
+const TECLAS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'freno', KeyS: 'freno', Space: 'freno' };
 export function crearControles(accion) {
   const p = {}, antes = {};
   addEventListener('keydown', (e) => {
@@ -17,12 +18,11 @@ export function crearControles(accion) {
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   return { tactil, leer() {
-    const o = { giro: (p.izq || 0) - (p.der || 0), gas: p.gas || 0, freno: p.freno || 0, mano: !!p.mano, fino: false };
+    const o = { gas: p.gas || 0, freno: p.freno || 0 };
     let g; try { g = [...navigator.getGamepads()].find(Boolean); } catch {}
     if (g) {
-      const x = g.axes[0] || 0, v = (i) => g.buttons[i]?.value || 0;
-      if (Math.abs(x) > .1) { o.giro = -Math.sign(x) * ((Math.abs(x) - .1) / .9) ** 1.4; o.fino = true; }
-      o.gas = Math.max(o.gas, v(7)); o.freno = Math.max(o.freno, v(6)); o.mano ||= v(0) > .5;
+      const v = (i) => g.buttons[i]?.value || 0;
+      o.gas = Math.max(o.gas, v(7)); o.freno = Math.max(o.freno, v(6));
       for (const [i, a] of [[3, 'camara'], [1, 'volver'], [9, 'pausa']]) { const on = v(i) > .5; if (on && !antes[i]) accion(a); antes[i] = on; }
     }
     return o;
