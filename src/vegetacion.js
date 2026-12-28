@@ -4,6 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { azar } from './mundo.js';
 import { perforable } from './maqueta.js';
 import { enCalle } from './asentar.js';
+import { medidosEn } from './medidos.js';
 import { corteza } from './texturas.js';
 
 // Matas de hierba alrededor de la cámara, en teselas que se reciclan
@@ -170,14 +171,14 @@ export class Vegetacion {
     perforable(this.mLam);
   }
   #tesela(i, j) {
-    const m = this.m, x0 = i * LADO, z0 = j * LADO, r = azar(i * 7919 + j * 104729), arb = [], mat = [], roc = [];
+    const m = this.m, x0 = i * LADO, z0 = j * LADO, r = azar(i * 7919 + j * 104729), medidos = medidosEn(m, i, j), arb = medidos?.arb || [], mat = medidos?.mat || [], roc = []; // en lo medido solo se siembran al azar los bolos y las matas bajas
     const libre = (x, z, d) => { if (enCalle(m, x, z)) return false; for (const p of m.cerca(x, z, 30)) if (p.d < d) return false; for (const c of m.casasCerca(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.a / 2 + 3) return false; return true; };
     const caben = 1150 * (this.calidad < 1 ? .6 : 1);
     for (let k = 0; k < caben; k++) {
       const x = x0 + r() * LADO, z = z0 + r() * LADO, q = r(), e = r(), gi = r(), to = r(); if (Math.abs(x) > m.medio - 30 || Math.abs(z) > m.medio - 30) continue;
       const b = m.mascara(m.bosque, x, z), rc = m.mascara(m.roca, x, z);
-      if (q < (b - .15) * 1.25) { if (libre(x, z, 5.6)) { const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .5) arb.push(x, y, z, .62 + e * .75, gi * 6.283, to); } }
-      else if (e < .28 && b < .5) { const tam = .5 + to * 1.1 * (to > .8 ? 1.7 : 1); if (libre(x, z, 4.6 + tam * 1.3)) { const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .3) (gi < rc * .55 + .04 ? roc : mat).push(x, y, z, tam, gi * 40, to); } }
+      if (q < (b - .15) * 1.25) { if (!medidos && libre(x, z, 5.6)) { const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .5) arb.push(x, y, z, .62 + e * .75, gi * 6.283, to); } }
+      else if (e < .28 && b < .5) { const tam = .5 + to * 1.1 * (to > .8 ? 1.7 : 1); if (medidos && gi >= rc * .55 + .04 && tam > .95) continue; if (libre(x, z, 4.6 + tam * 1.3)) { const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .3) (gi < rc * .55 + .04 ? roc : mat).push(x, y, z, tam, gi * 40, to); } }
     }
     const o = { i, j, arb, mat, roc, malla: null }, n = arb.length / 6;
     if (n) {

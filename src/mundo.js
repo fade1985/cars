@@ -1,6 +1,7 @@
 // Datos del mundo: relieve, carreteras y consultas de altura. Sin dependencia de Three.js.
 // x = este, z = sur, y = altitud real en metros.
 import { ZONAS } from './zonas.js';
+import { leerMedidos } from './medidos.js';
 export const ANCHO = 3.4;           // media calzada
 const LLANO = 8, INFLUENCIA = 30;   // el terreno se allana hasta LLANO y vuelve al relieve en INFLUENCIA
 const CELDA = 40;
@@ -154,9 +155,9 @@ export function cargarZonas(aviso = () => {}) {
     for (const r of zona.mundo.rutas) r.zona = zona; return zona;
   }));
 }
-export async function cargarRelieve({ mundo, dir }, aviso = () => {}) {
-  const [r, m, l] = await Promise.all(['relieve.bin', 'mascaras.bin', 'horizonte.bin'].map(f => pedir(dir + f, 'arrayBuffer', aviso)));
-  mundo.poner(new Uint16Array(r), new Uint8Array(m)); mundo.hLejos = new Uint16Array(l);
+export async function cargarRelieve({ mundo, dir, medidos }, aviso = () => {}) {
+  const [r, m, l, a] = await Promise.all(['relieve.bin', 'mascaras.bin', 'horizonte.bin', ...(medidos ? ['arboles.bin'] : [])].map(f => pedir(dir + f, 'arrayBuffer', aviso)));
+  mundo.poner(new Uint16Array(r), new Uint8Array(m)); mundo.hLejos = new Uint16Array(l); if (a) mundo.medidos = leerMedidos(new Uint16Array(a));
 }
 
 // Azar repetible: el mismo árbol siempre en el mismo sitio

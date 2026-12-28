@@ -21,7 +21,8 @@ export function asentar(mundo, datos) {
       const base = sitio(e.s, e.lat).fi, k = e.mira ? encara(base, ...e.mira) : 0, hondo = k % 2 ? e.ancho : e.fondo, p = sitio(e.s, Math.sign(e.lat) * (Math.abs(e.lat) + hondo / 2)), fi = p.fi + k * Math.PI / 2; // `lat` es siempre la cara que da a la calle
       c = { x: p.x, z: p.z, a: e.ancho, b: e.fondo, ang: -fi, alto: 6, fi, ancho: e.ancho, fondo: e.fondo }; mundo.anadir(c);
     }
-    c.hecha = true; o.casas.push({ ...e, ...c });
+    c.hecha = true; if (e.bloque) c.bloque = e.bloque; const casa = { ...e, ...c }; o.casas.push(casa);
+    if (e.escalinata) { const [x, z, a, b] = escalones(mundo, casa).caja, k = Math.cos(c.fi), n = Math.sin(c.fi); mundo.anadir({ x: c.x + x * k + z * n, z: c.z - x * n + z * k, a, b, ang: -c.fi, alto: 1, hecha: true, objeto: true, escalera: true }); }
   }
   const caja = (x, z, a, b, ang) => mundo.anadir({ x, z, a, b, ang, alto: 1, hecha: true, objeto: true });
   for (const [s0, s1, lat, alto, tipo, remate] of D.cierres) {
@@ -43,6 +44,14 @@ export function asentar(mundo, datos) {
   } // en coordenadas del mundo o, con `por`, en metros de la vía
   const palos = o.palos = []; for (const a of o.arboles) if (!BLANDO.includes(a.tipo)) palos.push([a.x, a.z, a.tipo === 'platano' ? .24 : .2]);
   for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { mundo.punto(v, s, lat, q); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
+}
+// Escalera de una casa, en su sistema local (x a lo largo de la fachada, z hacia fuera): `escalinata` = [x, 1 si sube a la primera planta, lado].
+// Sin lado sale de frente; con lado (1 derecha, -1 izquierda) baja pegada a la fachada desde ese extremo del corredor o del rellano.
+export function escalones(m, e) {
+  const [x, sube, lado] = e.escalinata, W = e.ancho, F = e.fondo / 2, k = Math.cos(e.fi), s = Math.sin(e.fi), pie = (x, z) => m.altura(e.x + x * k + z * s, e.z - x * s + z * k);
+  const y0 = Math.max(pie(0, F + .5), Math.min(pie(-W / 2, F), pie(W / 2, F), pie(-W / 2, -F), pie(W / 2, -F))) + (e.zocalo || 0), y1 = sube ? 3.2 : 0;
+  const lx = sube ? W / 2 : lado * x + W * .3, nivel = (lado ? pie(lado * (lx + (sube ? 4.5 : 2)), F + .6) : pie(x, F + (sube ? 2.15 : 1))) - y0, n = Math.max(2, Math.ceil((y1 - nivel) / .19)), ini = lado ? lx : F + (sube ? 1.15 : 1.6), fin = ini + n * .3;
+  return { n, y1, h: (y1 - nivel) / n, ini, caja: lado ? (sube ? [lado * (ini + fin) / 2, F + .6, fin - ini, 1.2] : [(x - lado * W * .3 + lado * fin) / 2, F + .6, fin - ini + W * .6, 1.2]) : [x, (F + fin) / 2, 1.2, fin - F] };
 }
 const BLANDO = ['zarza', 'parra']; // plantas sin tronco con el que chocar
 

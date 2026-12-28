@@ -5,6 +5,7 @@ import { Mundo } from '../src/mundo.js';
 import { ZONAS } from '../src/zonas.js';
 import { Fisica } from '../src/fisica.js';
 import { asentar, enCalle } from '../src/asentar.js';
+import { leerMedidos, medidosEn } from '../src/medidos.js';
 import { chocarVia } from '../src/via.js';
 import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
 
@@ -22,6 +23,21 @@ test('el suelo coincide con la calzada y la malla queda por debajo', () => {
     assert.ok(Math.abs(h - p.y) < .45, `${v.ref} s=${s} lat=${lat}: ${(h - p.y).toFixed(2)}`);
     assert.ok(mundo.altura(p.x, p.z, 2.5) < h - .1);
   }
+});
+
+test('los árboles medidos quedan fuera de la calzada y de las casas', () => {
+  const m = zonas[1], b = lee('lomba/arboles.bin'); m.medidos = leerMedidos(new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)));
+  let n = 0;
+  for (let i = -12; i < 12; i++) for (let j = -12; j < 10; j++) {
+    const t = medidosEn(m, i, j); if (!t) continue;
+    for (const l of [t.arb, t.mat]) for (let k = 0; k < l.length; k += 6) {
+      const [x, y, z, tam] = l.slice(k, k + 4); n++;
+      assert.ok(tam > .3 && tam <= 2.1 && Math.abs(y - m.altura(x, z)) < .01);
+      assert.ok(!m.cerca(x, z, 12).some(p => p.d < 5), `en la calzada: ${x}, ${z}`);
+      for (const e of m.casasCerca(x, z)) { if (e.objeto) continue; const c = Math.cos(e.ang), s = Math.sin(e.ang), dx = x - e.x, dz = z - e.z; assert.ok(Math.abs(dx * c + dz * s) > e.a / 2 || Math.abs(dz * c - dx * s) > e.b / 2, `en una casa: ${x}, ${z}`); }
+    }
+  }
+  assert.ok(n > 60000, `solo ${n}`);
 });
 
 test('los puentes van por encima del agua y el río solo baja', () => {
@@ -44,8 +60,9 @@ for (const [i, nombre] of ['El Puente', 'las afueras', 'las fincas', 'Barrio', '
     const esq = (e) => { const c = Math.cos(e.ang), n = Math.sin(e.ang); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [e.x + (i * e.a * c - j * e.b * n) / 2, e.z + (i * e.a * n + j * e.b * c) / 2]); };
     return Math.min(...[A, B].flatMap(E => [0, Math.PI / 2].map(k => { const c = Math.cos(E.ang + k), n = Math.sin(E.ang + k), a = esq(A).map(p => p[0] * c + p[1] * n), b = esq(B).map(p => p[0] * c + p[1] * n); return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)); })));
   };
+  for (const A of m.edificios.filter(e => e.escalera && casas.some(c => Math.hypot(c.x - e.x, c.z - e.z) < 15))) for (const B of m.edificios) if (A !== B && B.objeto) assert.ok(pisa(A, B) < .15, `una valla atraviesa la escalera: ${JSON.stringify([A, B])}`);
   const lejos = 80, hechas = m.edificios.filter(e => e.hecha && casas.some(c => Math.hypot(c.x - e.x, c.z - e.z) < lejos)); assert.equal(casas.length, D.edificios.length);
-  for (const A of hechas) for (const B of m.edificios) if (A !== B && !(A.objeto && B.objeto)) assert.ok(pisa(A, B) < .6, `se pisan ${pisa(A, B).toFixed(1)} m: ${JSON.stringify([A, B])}`);
+  for (const A of hechas) for (const B of m.edificios) if (A !== B && !(A.objeto && B.objeto) && !(A.bloque && A.bloque === B.bloque)) assert.ok(pisa(A, B) < .6, `se pisan ${pisa(A, B).toFixed(1)} m: ${JSON.stringify([A, B])}`);
   for (const [s, l] of [[[60, -8], [150, 6], [60, 5]], [[500, -4.5], [580, -4.2]], [[1488, 6], [2100, 5]], [[2350, 5], [2490, -8], [2403, -18]], [[2855, 9], [2814, 15], [2749, -17]], [[3515, -8], [3560, 8]], [[4286, 7], [4576, -9], [4496, -20]], [[935, 7], [1200, 7]], [[3107, 10]], [[3848, 7], [4048, 9]]][i]) { m.punto(v, s, l, q); assert.equal(enCalle(m, q.x, q.z), 2); } m.punto(v, 1000, 6, q); assert.equal(enCalle(m, q.x, q.z), 0);
   if (D.ribera) assert.ok(arboles.filter(a => a.tipo === 'chopo').length > 20, 'ribera');
   for (const lado of [-1.6, 1.6]) { const f = new Fisica(m), p = m.punto(v, ini, lado); let golpes = 0; f.obstaculos = (x, z, r, g) => chocarVia(m, x, z, r, (...a) => { golpes++; g(...a); }); f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); let s = ini;
