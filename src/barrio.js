@@ -1,7 +1,7 @@
 // Barrio de Lomba: las casas a lo largo de la carretera hasta el cruce de la ZA-L-2694 y, pasado este, el núcleo viejo. Mismo formato que elpuente.js y sanmiguel.js.
 const CREMA = 0xe6dcc6, BLANCO = 0xebe8df, TOSTADO = 0xe9cba6, ROJIZO = 0x7a3a2a, CASTANO = 0x6a4a34;
 export const BARRIO = {
-  ruta: 'lomba', tramo: [2215, 2665], despeje: 17, camaraIzquierda: [2312, 2596],
+  nombre: 'Barrio', ruta: 'lomba', tramo: [2215, 2665], despeje: 17, camaraIzquierda: [2312, 2596],
   edificios: [
     // derecha
     { en: [-362, -443.2], color: CREMA, bajo: 'piedra', plantas: ['vv.pv', 'vgBvv'], tejado: 'cuatro', galeria: 0x8a3f2a, marco: 0x8a3f2a, buhardas: 1 },
@@ -66,7 +66,7 @@ export const BARRIO = {
 
 // Aquí las casas pisan la carretera por los dos lados
 export const BARRIO_VIEJO = {
-  ruta: 'lomba', tramo: [2700, 3030], despeje: 17, camaraIzquierda: [2848, 3004],
+  nombre: 'Barrio viejo', ruta: 'lomba', tramo: [2700, 3030], despeje: 17, camaraIzquierda: [2848, 3004],
   edificios: [
     // derecha
     { en: [-725.8, -173.7], muro: 'piedra', plantas: ['vp.v', 'v.vv'], tejado: 'dos' },

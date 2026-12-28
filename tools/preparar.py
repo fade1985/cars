@@ -1,6 +1,6 @@
 """Convierte datos abiertos en los ficheros del juego (public/datos/).
 
-Relieve: Terrain Tiles (AWS). Satélite: Sentinel-2. Carreteras, agua y edificios: Overture/OSM.
+Relieve: Terrain Tiles (AWS) en lago; en lomba, modelos digitales del terreno del IGN (LiDAR, los mismos de Iberpix). Satélite: Sentinel-2. Carreteras, agua y edificios: Overture/OSM.
 Mundo local en metros: x = este, z = sur, origen propio de cada zona (UTM 29N).
 Uso: python3 tools/extraer_overture.py [zona] && python3 tools/preparar.py [zona]
 Zonas: lago (public/datos/) y lomba (public/datos/lomba/).
@@ -38,7 +38,33 @@ def geom(f):
     return sh_transform(shape(f['geometry']), local)
 
 # ---------- relieve ----------
+def ign(malla, x, z):
+    """Altitud del MDT del IGN (WCS de elevaciones, el modelo que consulta Iberpix) en puntos locales. `malla`: 2 o 5 m."""
+    x, z = np.asarray(x, float), np.asarray(z, float); lo, la = GEO.transform(x.ravel() + OX, OY - z.ravel()); l = {2: .004, 5: .012}[malla]
+    ka, ko = np.floor(la / l).astype(int), np.floor(lo / l).astype(int); d = os.path.join(CACHE, 'ign'); os.makedirs(d, exist_ok=True)
+    def tesela(k):
+        f = os.path.join(d, f'{malla}_{k[0]}_{k[1]}.npy')
+        if os.path.exists(f): return np.load(f)
+        for intento in range(4):  # solo el formato ASC trae decimales: el TIFF redondea a metros
+            try:
+                r = requests.get('https://servicios.idee.es/wcs-inspire/mdt', timeout=90, params=[('service', 'WCS'), ('version', '2.0.1'), ('request', 'GetCoverage'), ('coverageId', f'Elevacion4258_{malla}'),
+                    ('subset', f'Lat({k[0] * l:.4f},{(k[0] + 1) * l:.4f})'), ('subset', f'Long({k[1] * l:.4f},{(k[1] + 1) * l:.4f})'), ('format', 'application/asc')]); r.raise_for_status()
+                t = r.text[r.text.index('ncols'):].split('\n'); break
+            except (requests.RequestException, ValueError):
+                if intento == 3: raise
+        n = int(t[1].split()[1]); a = np.array([v.split() for v in t if v[:1] in ' -0123456789' and len(v.split()) > 9][:n], 'f4'); assert a.shape == (n, int(t[0].split()[1])) and a.min() > 100, (k, a.shape, a.min())
+        np.save(f, a); return a
+    ks = sorted(set(zip(ka.tolist(), ko.tolist()))); h = np.zeros(la.shape)
+    for k, a in zip(ks, ThreadPoolExecutor(8).map(tesela, ks)):
+        i = (ka == k[0]) & (ko == k[1]); n, m = a.shape
+        h[i] = map_coordinates(a, [(k[0] + 1 - la[i] / l) * n - .5, (lo[i] / l - k[1]) * m - .5], order=1, mode='nearest')
+    return h.reshape(x.shape)
 def relieve():
+    if ZONA == 'lomba':  # media de cada celda de 10 m
+        f = os.path.join(CACHE, 'relieve_ign.npy')
+        if not os.path.exists(f):
+            v = np.arange(2 * N) * PASO / 2 - MEDIO - PASO / 4; np.save(f, ign(5, *np.meshgrid(v, v)).reshape(N, 2, N, 2).mean((1, 3)))
+        return np.load(f)
     f = os.path.join(CACHE, 'relieve.npy')
     if os.path.exists(f): return np.load(f)
     z = 14; n = 2 ** z
@@ -126,6 +152,23 @@ def suavizar(c, sigma=7):
     q = np.stack([gaussian_filter1d(p[:, i], sigma, mode='nearest') for i in (0, 1)], 1)
     q[0], q[-1] = p[0], p[-1]; return q
 
+def rasante(p, puentes=()):
+    """Altitud real de la calzada, del LiDAR de 2 m. El eje de OSM se desvía hasta unos 4 m y a veces pisa el talud:
+    en cada corte transversal se busca la franja llana del ancho de la calzada, con continuidad a lo largo de la vía."""
+    t = np.gradient(gaussian_filter1d(p, 3, axis=0, mode='nearest'), axis=0); t /= np.linalg.norm(t, axis=1)[:, None]
+    lat = np.arange(-7, 7.01, .5); H = ign(2, p[:, :1] - t[:, 1:] * lat, p[:, 1:] + t[:, :1] * lat); H = gaussian_filter1d(H, 2, axis=0, mode='nearest')
+    m = 5; u = lat[:2 * m + 1] - lat[m]; C = np.arange(m, len(lat) - m)  # franja de 5 m
+    V = np.stack([H[:, c - m:c + m + 1] for c in C], 1); media = V.mean(2); inc = (V * u).sum(2) / (u ** 2).sum(); resto = np.sqrt(((V - media[..., None] - inc[..., None] * u) ** 2).mean(2))
+    coste = resto + np.maximum(0, np.abs(inc) - .05) * 1.5 + np.abs(lat[C]) * .012
+    ac = coste.copy(); de = np.zeros(ac.shape, int); salto = np.abs(lat[C][:, None] - lat[C][None]) * .25
+    for i in range(1, len(ac)): q = ac[i - 1][None] + salto; de[i] = q.argmin(1); ac[i] += q.min(1)
+    k = [int(ac[-1].argmin())]
+    for i in range(len(ac) - 1, 0, -1): k.append(de[i][k[-1]])
+    k = np.array(k[::-1]); h = media[np.arange(len(k)), k]; print('  calzada a', np.percentile(lat[C][k], [0, 5, 50, 95, 100]), 'm del eje')
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    for a, b in puentes:  # el modelo del terreno no trae los tableros: de estribo a estribo
+        i = (s > a - 4) & (s < b + 4); h[i] = np.interp(s[i], s[~i], h[~i])
+    return gaussian_filter1d(h, 9, mode='nearest')
 def perfil(p, g=.11):
     """Rasante: relieve suavizado con pendiente máxima g, centrada en el terreno para no acumular deriva."""
     h = altura(p[:, 0], p[:, 1], H0); d = altura(p[:, 0], p[:, 1], sd)
@@ -140,7 +183,7 @@ carreteras = {}
 def empalmar(p, h, q, hq):
     """El arranque de un ramal queda enrasado con la carretera de la que sale."""
     D = np.hypot(p[:200, None, 0] - q[None, :, 0], p[:200, None, 1] - q[None, :, 1])
-    k = np.clip((D.min(1) - 9) / 80, 0, 1); k = k * k * (3 - 2 * k); h[:200] = hq[D.argmin(1)] * (1 - k) + h[:200] * k
+    k = np.clip((D.min(1) - 9) / (80 if ZONA == 'lago' else 25), 0, 1); k = k * k * (3 - 2 * k); h[:200] = hq[D.argmin(1)] * (1 - k) + h[:200] * k
 def guardar(ref, p, h, ramal=0, puentes=()):
     s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
     n = int(s[-1] // 4); u = np.linspace(0, s[-1], n + 1)
@@ -186,12 +229,17 @@ else:
     INI, CRUZ = (42.0835863, -6.6417648), (42.0754679, -6.6682979)
     r104 = tramo((42.0801772, -6.6247389), (42.0831447, -6.6410147), INI, (42.0838106, -6.6426236), (42.0926734, -6.6469452))
     eje2667 = camino(*geo(INI, (42.0826552, -6.6426646), (42.0768289, -6.6643671), CRUZ, (42.0659511, -6.679672), (42.0641935, -6.6804686), (42.0635698, -6.6816922), (42.0550033, -6.6784182)))
-    r2667, principal = suavizar(eje2667)[:5350], set(map(tuple, eje2667))
+    # Riego de Lomba: OSM lleva la carretera por el camino de hormigón de arriba; la de verdad, ancha y con raya, es la calle de Abajo. Eje trazado sobre la ortofoto del PNOA, entre los dos cruces.
+    ABAJO = [(-1149.9, 92.5), (-1150.2, 107), (-1156.6, 117.5), (-1162.7, 126.5), (-1164, 134), (-1163.8, 143), (-1165.3, 150.3), (-1169.6, 156.6), (-1176.3, 165), (-1184, 175.5), (-1193, 186), (-1201.5, 193), (-1212.8, 201), (-1219.8, 210), (-1225.6, 220.3), (-1231, 228.3), (-1237.6, 236.7), (-1243, 243), (-1250, 246.4), (-1264, 247.2), (-1274, 248.9), (-1281, 250.5)]
+    i, j = (int(np.argmin(((eje2667 - q) ** 2).sum(1))) for q in ((-1149.9, 92.5), (-1292, 253)))
+    eje2667 = np.concatenate([eje2667[:i], ABAJO, eje2667[j:]])
+    r2667, principal = suavizar(eje2667)[:5365], set(map(tuple, eje2667))
     este, oeste = ramal(CRUZ, (42.0682597, -6.6503727)), ramal(CRUZ, (42.0811657, -6.6950751))
-    h104 = perfil(r104); h2667 = perfil(r2667); empalmar(r2667, h2667, r104, h104)
-    guardar('ZA-104', r104, h104, puentes=puentes(r104, (tera, 18))); guardar('ZA-P-2667', r2667, h2667, 1, puentes(r2667, (truchas, 13)))
+    p104, p2667 = puentes(r104, (tera, 18)), puentes(r2667, (truchas, 13))
+    h104 = rasante(r104, p104); h2667 = rasante(r2667, p2667); empalmar(r2667, h2667, r104, h104)
+    guardar('ZA-104', r104, h104, puentes=p104); guardar('ZA-P-2667', r2667, h2667, 1, p2667)
     for ref, p in (('ZA-L-2694', este), ('ZA-L-2694 O', oeste)):
-        h = perfil(p); empalmar(p, h, r2667, h2667); guardar(ref, p, h, 2, puentes(p, (truchas, 13)))
+        q = puentes(p, (truchas, 13)); h = rasante(p, q); empalmar(p, h, r2667, h2667); guardar(ref, p, h, 2, q)
     x, y = UTM.transform(-6.6811, 42.0637)
     rutas = [dict(id='lomba', nombre='El Puente a San Miguel', ref='ZA-P-2667', desde='El Puente de Sanabria', hasta='San Miguel de Lomba', ini=22, fin=pk('ZA-P-2667', x, y))]
 for r in rutas:

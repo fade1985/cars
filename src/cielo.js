@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NUBES, GLSL_NUBES } from './nubes.js';
 export const SOL = new THREE.Vector3(-.62, .52, .58).normalize(); // tarde, desde el suroeste
 export const BRUMA = new THREE.Color(0xb4c8d6);
 export const GLSL_CIELO = /* glsl */`
@@ -27,6 +28,17 @@ export function crearCielo() {
       }` });
   const m = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), mat); m.frustumCulled = false; m.renderOrder = 10; return m;
 }
+// Bruma: el aire aclara y enfría lo lejano poco a poco, y hacia el sol se vuelve dorada. Cambia la niebla de Three para todos los materiales.
+const C = THREE.ShaderChunk, NIEBLA = 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );';
+if (C.fog_pars_vertex.includes('vNiebla')); // ya puesta: al recargar en desarrollo el módulo puede ejecutarse dos veces
+else if (!C.fog_fragment.includes(NIEBLA) || !C.fog_vertex.includes('vFogDepth = - mvPosition.z;')) console.warn('Three ha cambiado: la bruma no se tiñe con el sol');
+else {
+  C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vNiebla;'); C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vNiebla = mvPosition.xyz;');
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vNiebla;');
+  C.fog_fragment = C.fog_fragment.replace(NIEBLA, `float haciaSol = pow(max(dot(normalize(vNiebla * mat3(viewMatrix)), vec3(${SOL.toArray().map(v => v.toFixed(5)).join(', ')})), 0.), 3.);
+    fogFactor = 1. - (1. - fogFactor) * exp(-vFogDepth * (.00017 + .00045 * haciaSol));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(1.02, .84, .58), haciaSol * .75), fogFactor);`);
+}
 function laminaLago(mundo) {
   const p = mundo.lagoAgua, f = new THREE.Shape(); for (let i = 0; i < p.length; i += 2) f[i ? 'lineTo' : 'moveTo'](p[i], -p[i + 1]);
   const g = new THREE.ShapeGeometry(f); g.rotateX(-Math.PI / 2); g.translate(0, mundo.nivel, 0); return g;
@@ -42,9 +54,9 @@ function laminaRios(mundo) {
 export function crearAgua(mundo, ruido) {
   const g = mundo.rios.length ? laminaRios(mundo) : laminaLago(mundo);
   const mat = new THREE.ShaderMaterial({
-    transparent: !mundo.rios.length, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, sol: { value: SOL }, ruido: { value: ruido }, bruma: { value: BRUMA }, destello: { value: mundo.rios.length ? .35 : 3 } }, // en un cauce estrecho, el sol del lago sería una mancha blanca
+    transparent: !mundo.rios.length, side: THREE.DoubleSide, uniforms: { nubes: NUBES, t: { value: 0 }, sol: { value: SOL }, ruido: { value: ruido }, bruma: { value: BRUMA }, destello: { value: mundo.rios.length ? .35 : 3 } }, // en un cauce estrecho, el sol del lago sería una mancha blanca
     vertexShader: `varying vec3 w; void main(){ vec4 p = modelMatrix*vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix*viewMatrix*p; }`,
-    fragmentShader: `varying vec3 w; uniform float t, destello; uniform vec3 sol, bruma; uniform sampler2D ruido; ${GLSL_CIELO}
+    fragmentShader: `varying vec3 w; uniform float t, destello; uniform vec3 sol, bruma; uniform sampler2D ruido; ${GLSL_CIELO} ${GLSL_NUBES}
       vec2 g(vec2 p){ return texture2D(ruido,p).rg - .5; }
       void main(){ vec3 v = w - cameraPosition; float d = length(v); v /= d;
         float lejos = exp(-d*.0012);
@@ -53,9 +65,9 @@ export function crearAgua(mundo, ruido) {
         vec3 r = reflect(v, n); r.y = abs(r.y);
         float fr = .03 + .97*pow(1. - max(dot(-v,n),0.), 5.);
         vec3 refl = mix(vec3(.10,.15,.12), cielo(r, sol), smoothstep(.05,.26,r.y + q.x*.12));
-        vec3 agua = mix(vec3(.018,.075,.095), vec3(.03,.12,.14), texture2D(ruido, w.xz*.0011).r);
+        vec3 agua = mix(vec3(.018,.075,.095), vec3(.03,.12,.14), texture2D(ruido, w.xz*.0011).r); float claro = solEntreNubes(w.xz); agua *= .45 + .55*claro;
         vec3 c = mix(agua, refl, clamp(fr,0.,.85));
-        c += vec3(1.,.86,.62)*pow(max(dot(r,sol),0.), 380.)*destello;
+        c += vec3(1.,.86,.62)*pow(max(dot(r,sol),0.), 380.)*destello*claro;
         c = mix(bruma*.9, c, exp(-pow(d*.00015,2.)));
         gl_FragColor = vec4(c, .93);
         #include <tonemapping_fragment>

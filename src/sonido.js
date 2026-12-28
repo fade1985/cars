@@ -13,6 +13,7 @@ export class Sonido {
     const ruido = (tipo, f, q) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; const l = c.createBiquadFilter(); l.type = tipo; l.frequency.value = f; l.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(l).connect(g).connect(this.total); s.start(0, Math.random()); return { l, g }; };
     this.viento = ruido('bandpass', 500, .4); this.suelo = ruido('lowpass', 240, .5); this.goma = ruido('bandpass', 1050, 5); this.golpe = ruido('lowpass', 420, .8);
   }
+  dormir(v) { if (v) this.c?.suspend(); else this.c?.resume(); } // en segundo plano el motor no debe seguir sonando
   actualizar(f, activo) {
     if (!this.c) return; const t = this.c.currentTime, p = (a, v, k = .04) => a.setTargetAtTime(v, t, k), v = Math.abs(f.velocidad);
     p(this.total.gain, activo && !this.mudo ? .75 : 0, .08); const hz = f.rpm / 30;

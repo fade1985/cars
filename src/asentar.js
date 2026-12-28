@@ -10,10 +10,11 @@ export function asentar(mundo, datos) {
   const encara = (fi0, dx, dz) => { let k = 0, mejor = -1e9; for (let i = 0; i < 4; i++) { const f = fi0 + i * Math.PI / 2, d = Math.sin(f) * dx + Math.cos(f) * dz; if (d > mejor + 1e-6) { mejor = d; k = i; } } return k; }; // cuartos de vuelta para mirar hacia (dx, dz)
   for (const e of D.edificios) {
     let c;
-    if (e.en) {
-      c = mundo.edificios.reduce((a, b) => Math.hypot(b.x - e.en[0], b.z - e.en[1]) < Math.hypot(a.x - e.en[0], a.z - e.en[1]) ? b : a);
-      if (Math.hypot(c.x - e.en[0], c.z - e.en[1]) > 1) throw new Error('No hay edificio en ' + e.en);
-      const p = mundo.cerca(c.x, c.z, 60).filter(p => p.v === v).sort((a, b) => a.d - b.d)[0], via = mundo.punto(v, p.s), k = encara(-c.ang, ...(e.mira || [via.x - c.x, via.z - c.z]));
+    if (e.en || e.huella) {
+      if (e.huella) { const [x, z, a, b, ang] = e.huella; c = { x, z, a, b, ang, alto: 6 }; mundo.anadir(c); }
+      else c = mundo.edificios.reduce((a, b) => Math.hypot(b.x - e.en[0], b.z - e.en[1]) < Math.hypot(a.x - e.en[0], a.z - e.en[1]) ? b : a);
+      if (e.en && Math.hypot(c.x - e.en[0], c.z - e.en[1]) > 1) throw new Error('No hay edificio en ' + e.en);
+      const p = mundo.cerca(c.x, c.z, 60).filter(p => p.v === v).sort((a, b) => a.d - b.d)[0], via = p && mundo.punto(v, p.s), k = encara(-c.ang, ...(e.mira || [via.x - c.x, via.z - c.z])); // lejos de la carretera hace falta `mira`
       c.fi = -c.ang + k * Math.PI / 2; c.ancho = k % 2 ? c.b : c.a; c.fondo = k % 2 ? c.a : c.b;
       if (e.ocupa) { const [w, f] = e.ocupa, d = (c.fondo - f) / 2; c.x += Math.sin(c.fi) * d; c.z += Math.cos(c.fi) * d; Object.assign(c, { ancho: w, fondo: f, a: w, b: f, ang: -c.fi }); }
     } else {
@@ -36,21 +37,24 @@ export function asentar(mundo, datos) {
     if (mundo.casasCerca(p.x, p.z).some(e => Math.hypot(e.x - p.x, e.z - p.z) < Math.max(e.a, e.b) / 2 + 2) || mundo.cerca(p.x, p.z, 12).some(c => c.d < 8)) continue;
     o.arboles.push({ tipo: 'chopo', x: p.x, y: p.y, z: p.z, tam: .7 + t * .45, giro: r() * 6.28, t });
   }
-  for (const { ancho, puntos, por } of D.calles) o.sendas.push({ ancho, puntos: puntos || por.map(([s, lat]) => { const p = sitio(s, lat); return [p.x, p.z]; }) }); // en coordenadas del mundo o, con `por`, en metros de la vía
+  for (const { ancho, puntos, por, suelo } of D.calles) {
+    const l = puntos || por.map(([s, lat]) => { const p = sitio(s, lat); return [p.x, p.z]; }), X = l.map(p => p[0]), Z = l.map(p => p[1]);
+    o.sendas.push({ ancho, suelo, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
+  } // en coordenadas del mundo o, con `por`, en metros de la vía
   const palos = o.palos = []; for (const a of o.arboles) if (!BLANDO.includes(a.tipo)) palos.push([a.x, a.z, a.tipo === 'platano' ? .24 : .2]);
   for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { mundo.punto(v, s, lat, q); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
 }
 const BLANDO = ['zarza', 'parra']; // plantas sin tronco con el que chocar
 
-export const enPueblo = (mundo, v, s) => mundo.calles.some(c => c.v === v && s >= c.D.tramo[0] && s <= c.D.tramo[1]);
+export const enPueblo = (mundo, v, s) => mundo.calles.some(c => c.v === v && !c.D.campo && s >= c.D.tramo[0] && s <= c.D.tramo[1]);
 const enSenda = ({ ancho, puntos }, x, z) => puntos.some(([ax, az], i) => { if (!i) return false; const [bx, bz] = puntos[i - 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - ex * t, z - az - ez * t) < ancho / 2; });
 // 0 fuera del pueblo, 1 dentro (sin matorral ni robles sueltos), 2 suelo pavimentado
 export function enCalle(mundo, x, z) {
   if (!mundo.calles.length) return 0; let r = 0;
+  for (const c of mundo.calles) for (const k of c.sendas) { const [a, b, d, e] = k.caja; if (x > a && x < b && z > d && z < e && enSenda(k, x, z)) return 2; }
   for (const p of mundo.cerca(x, z, 40)) for (const c of mundo.calles) {
     if (p.v !== c.v || p.s < c.D.tramo[0] || p.s > c.D.tramo[1]) continue; if (p.d < c.D.despeje) r = Math.max(r, 1);
     for (const [a, b, l0, l1] of c.D.firmes) if (p.s > a && p.s < b && p.lat > l0 && p.lat < l1) return 2;
-    if (c.sendas.some(k => enSenda(k, x, z))) return 2;
   }
   return r;
 }

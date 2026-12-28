@@ -18,23 +18,47 @@ npm run dev
 
 `npm test` recorre todas las rutas con un piloto automático. `npm run build` deja la versión publicable en `dist/`.
 
+## Elegir coche
+
+En el menú, «Ver y elegir» abre el garaje: el Orion de cerca, en seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los colores están en `COCHES`, en `src/garaje.js`.
+
+## Modo dev: ver la ruta volando
+
+Con `npm run dev`, el botón «Ver la ruta volando» del menú (o F en cualquier momento, también conduciendo) suelta la cámara: WASD para moverse, Q y E para bajar y subir, Mayús para ir rápido, arrastrar para mirar y rueda para acercar. El panel salta a cada zona o a cualquier punto de la ruta, T la pone desde arriba con el norte arriba y espacio la recorre sola. Un clic mide un punto y da su `s` y su `lat`, los mismos números que usan los archivos de detalle. «Conducir desde aquí» deja el coche en ese punto, sin contar para los tiempos.
+
+La dirección guarda dónde estás, así que al recargar se vuelve al mismo sitio. También se puede ir directo con `?volar=lomba,3400` (ruta y metros), que además activa el modo en la versión publicada. Está en `src/dev.js`.
+
 ## Controles
 
-Flechas o WASD, espacio (freno de mano; con piloto, freno), C (vista), arrastrar (girar la vista), R (volver a la carretera), M (sonido), Esc (pausa). También mando y pantalla táctil.
+Flechas o WASD, espacio (freno de mano; con piloto, freno), C (vista; también se elige en el menú y se recuerda), arrastrar (girar la vista), R (volver a la carretera), M (sonido), Esc (pausa). También mando.
+
+## En el móvil
+
+`npm run movil` arranca el juego visible en la red local: se abre en el teléfono la dirección «Network» que aparece, con los dos en la misma wifi.
+
+El pulgar izquierdo gira deslizándose por la banda, más cuanto más lejos del centro, y el derecho lleva gas, freno y freno de mano; se puede pasar de un pedal a otro sin levantar el dedo. Arriba están volver a la carretera, la vista y la pausa, y el sonido se quita desde la pausa. Funciona de pie y apaisado.
+
+Al conducir se pone a pantalla completa. El iPhone no lo permite desde el navegador: allí hay que añadir el juego a la pantalla de inicio. En Android, instalarlo como aplicación pide que esté publicado con https.
+
+En pantalla táctil hay menos hierba y árboles, sombras a la mitad de resolución y ningún efecto de imagen. Si aun así va justo, baja la resolución y, si no basta, se queda en 30 fps fijos.
 
 ## Cómo está hecho
 
 Three.js y Vite, sin framework ni motor de física externo.
 
 - `src/mundo.js`: relieve, trazado de carreteras y consultas de altura.
-- `src/elpuente.js`, `afueras.js`, `barrio.js`, `riego.js`, `sanmiguel.js`: qué hay y dónde a lo largo de la ruta de San Miguel de Lomba (El Puente, su salida y las fincas del llano, Barrio, Riego y San Miguel), anotado a mano. `src/asentar.js` lo coloca en el mundo y `src/calle.js` lo modela.
+- `src/elpuente.js`, `afueras.js`, `barrio.js`, `riego.js`, `sanmiguel.js`, `monte.js`: qué hay y dónde a lo largo de la ruta de San Miguel de Lomba (El Puente, su salida y las fincas del llano, Barrio, Riego, San Miguel y los tramos de campo y monte entre ellos), anotado a mano. `src/asentar.js` lo coloca en el mundo y `src/calle.js` lo modela.
 - `src/zonas.js`: zonas del mapa. Cada una es un cuadrado de 8 km con sus datos, y se carga al conducir en ella.
 - `src/fisica.js`: modelo de conducción. Los ajustes del coche están en `COCHE`.
 - `src/piloto.js`: el piloto que gira solo y el cálculo de la próxima frenada.
-- `src/maqueta.js`: cámara de teleobjetivo y desenfoque suave de miniatura.
+- `src/maqueta.js`: cámara de teleobjetivo, desenfoque suave de miniatura y ajuste final de color.
+- `src/rastro.js`: humo, polvo, piedrecillas, chispas y huellas. `src/estela.js`: desenfoque de movimiento de las vistas «Desde atrás» y «Desde dentro»; no se aplica en el móvil ni si el sistema pide menos movimiento.
 - `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas y suelos se generan por código, sin imágenes externas.
 - `src/coche.js`: modelo del coche, un Ford Orion de 1990-93 hecho por código a partir de fotos.
+- `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. `src/mapa.js` sombrea el relieve del mapa a partir de `relieve.bin`.
+- `crearCuadro`, en `src/interfaz.js`: cuadro de instrumentos del Orion, dibujado en SVG con las medidas de una foto. El cuentakilómetros total se guarda entre partidas; gasolina y temperatura son solo decorativas.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
+- `src/tactil.js`: banda de giro y pedales en pantalla. `src/movil.js`: pantalla completa y que no se apague al conducir. `public/manifest.webmanifest` y `public/iconos/` (de `tools/iconos.py`) son para instalarlo.
 - `tools/`: generación de `public/datos/` a partir de datos abiertos. Solo hace falta para cambiar las zonas (`lago` y `lomba`) o sus rutas:
 
 ```bash
@@ -45,9 +69,10 @@ pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba
 
 - Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps.
 - Color del suelo y bosque: contiene datos modificados de Copernicus Sentinel 2026.
-- Relieve: Terrain Tiles de Mapzen en AWS (EU-DEM, SRTM y otras fuentes).
+- Relieve de la zona de San Miguel (`lomba`): modelos digitales del terreno MDT02 y MDT05 del Instituto Geográfico Nacional (LiDAR-PNOA), CC-BY 4.0 scne.es, los mismos que consulta Iberpix. La altitud de las carreteras sale del de 2 m.
+- Relieve de la zona del lago y horizontes: Terrain Tiles de Mapzen en AWS (EU-DEM, SRTM y otras fuentes).
 
-La altura de la calzada, los ríos y puentes, los quitamiedos, las señales y las fachadas son aproximaciones, no datos medidos.
+La altura de la calzada en las rutas del lago, los ríos y puentes, los quitamiedos, las señales y las fachadas son aproximaciones, no datos medidos.
 
 ## Referencia
 

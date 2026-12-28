@@ -3,7 +3,7 @@
 
 const CREMA = 0xe3d3b2, BLANCO = 0xe9e5da, HUESO = 0xd8cdb8, GRIS = 0xa9a59d, OCRE = 0xcdb98c, ROSADO = 0xc9b3a0;
 export const EL_PUENTE = {
-  ruta: 'lomba', tramo: [0, 360], despeje: 17, camaraIzquierda: [0, 98], barandilla: 0x3d6b4c, // hasta el puente, la fila de casas taparía la calle desde la derecha
+  nombre: 'El Puente', ruta: 'lomba', tramo: [0, 360], despeje: 17, camaraIzquierda: [0, 98], barandilla: 0x3d6b4c, // hasta el puente, la fila de casas taparía la calle desde la derecha
   // Con `en` se viste un edificio que ya está en los datos (el más cercano a ese punto); con `s` y `lat` (fachada) se añade uno que falta. `ocupa` recorta la huella (ancho, fondo) sin mover la fachada, donde los datos se pisan.
   // plantas: qué hay en cada una, de abajo arriba. v ventana, b balcón, B balconada corrida, g galería acristalada, p puerta, G garaje, e escaparate, C corredor de madera, a balcón cerrado de tablas, . pared
   edificios: [

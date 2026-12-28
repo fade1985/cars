@@ -11,6 +11,17 @@ export function textura(c, { repetir = true, color = true } = {}) {
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+// Pinta un material dos veces: el color y, con `alto`, su altura en grises (negro, la junta). De la altura sale el relieve.
+// `alto` nulo: la altura es el propio color, hasta `tope` para que la pintura blanca no sobresalga.
+function conRelieve(w, h, pinta, fuerza, { alto = true, tope = 255 } = {}) {
+  const c = lienzo(w, h, pinta), map = textura(c), a = (alto ? lienzo(w, h, (g) => pinta(g, w, h, true)) : c).getContext('2d').getImageData(0, 0, w, h).data;
+  const H = (x, y) => Math.min(tope, a[(((y + h) % h) * w + (x + w) % w) * 4 + 1]) / 255 * fuerza;
+  const n = lienzo(w, h, (g) => { const d = g.createImageData(w, h), q = d.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = H(x - 1, y) - H(x + 1, y), ny = H(x, y + 1) - H(x, y - 1), l = 127.5 / Math.hypot(nx, ny, 1), i = (y * w + x) * 4; q[i] = 127.5 + nx * l; q[i + 1] = 127.5 + ny * l; q[i + 2] = 127.5 + l; q[i + 3] = 255; }
+    g.putImageData(d, 0, 0); });
+  return { map, normalMap: textura(n, { color: false }) };
+}
+const gris = (v) => `rgb(${v | 0},${v | 0},${v | 0})`;
 // Ruido fractal que encaja al repetirse: R grueso, G medio, B grano fino
 export function ruido(n = 512) {
   const d = new Uint8Array(n * n * 4), capa = (cel, sem) => {
@@ -26,7 +37,12 @@ export function ruido(n = 512) {
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
-export const asfalto = () => textura(lienzo(512, 1024, (g, w, h) => {
+// Las rodadas y la pintura están más pulidas que el resto: con el sol bajo, brillan
+const pulido = () => textura(lienzo(256, 4, (g, w, h) => {
+  const m = w / 6.8; g.fillStyle = gris(238); g.fillRect(0, 0, w, h);
+  for (const x of [1.0, 2.55, 4.25, 5.8]) { const l = g.createLinearGradient((x - .5) * m, 0, (x + .5) * m, 0); l.addColorStop(0, 'rgba(208,208,208,0)'); l.addColorStop(.5, 'rgba(208,208,208,1)'); l.addColorStop(1, 'rgba(208,208,208,0)'); g.fillStyle = l; g.fillRect((x - .5) * m, 0, m, h); }
+}), { color: false });
+export const asfalto = () => ({ roughnessMap: pulido(), ...conRelieve(512, 1024, (g, w, h) => {
   const r = azar(5), m = w / 6.8; // px por metro a lo ancho; la textura cubre 12 m de largo
   g.fillStyle = '#5d5f61'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 26000; i++) { const v = 60 + r() * 75 | 0; g.fillStyle = `rgba(${v},${v},${v + 2},.4)`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
@@ -38,38 +54,46 @@ export const asfalto = () => textura(lienzo(512, 1024, (g, w, h) => {
   g.fillRect(w / 2 - .055 * m, h * .1, .11 * m, h * .38); // discontinua
   g.globalCompositeOperation = 'source-atop';
   for (let i = 0; i < 1800; i++) { g.fillStyle = 'rgba(80,81,83,.45)'; g.fillRect(r() * w, r() * h, 2, 2); }
-}));
-export const piedra = () => textura(lienzo(512, 256, (g, w, h) => { // muro de granito con ventanas; 8 x 4 m
-  const r = azar(9); g.fillStyle = '#7d766b'; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 9) for (let x = -r() * 20; x < w;) { const a = 9 + r() * 17, v = 112 + r() * 60; g.fillStyle = `rgb(${v},${v * .95 | 0},${v * .85 | 0})`; g.fillRect(x + 1, y + 1, a - 1.6, 7.6); x += a; }
+}, 2.6, { alto: false, tope: 125 }) });
+export const piedra = () => conRelieve(512, 256, (g, w, h, alto) => { // muro de granito con ventanas; 8 x 4 m
+  const r = azar(9); g.fillStyle = alto ? '#000' : '#7d766b'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 9) for (let x = -r() * 20; x < w;) { const a = 9 + r() * 17, v = 112 + r() * 60; g.fillStyle = alto ? gris(v) : `rgb(${v},${v * .95 | 0},${v * .85 | 0})`; g.fillRect(x + 1, y + 1, a - 1.6, 7.6); x += a; }
   for (const x of [w * .25, w * .75]) { g.fillStyle = '#b9b2a4'; g.fillRect(x - 34, 72, 68, 96); g.fillStyle = '#5a3d28'; g.fillRect(x - 26, 82, 52, 80); g.fillStyle = '#1d2a33'; g.fillRect(x - 21, 87, 19, 70); g.fillRect(x + 2, 87, 19, 70); }
-}));
+}, 1.1);
 // Muro de piedra sin huecos, 3 x 3 m: sillarejo con juntas claras o piedra seca con juntas oscuras. Encaja por los lados.
-export const mamposteria = (seca) => textura(lienzo(512, 512, (g, w, h) => {
-  const r = azar(seca ? 15 : 14); g.fillStyle = seca ? '#38352f' : '#a19c92'; g.fillRect(0, 0, w, h);
+export const mamposteria = (seca) => conRelieve(512, 512, (g, w, h, alto) => {
+  const r = azar(seca ? 15 : 14); g.fillStyle = alto ? '#000' : seca ? '#38352f' : '#a19c92'; g.fillRect(0, 0, w, h);
   for (let y = 0, k = 0; k < (seca ? 16 : 14); k++) { const H = h / (seca ? 16 : 14), ini = -r() * 50; const l = []; for (let x = ini; x < w + ini - 18;) { const a = Math.min(w + ini - x, 22 + r() * 52); l.push([x, a]); x += a; }
-    for (const [x, a] of l) { const v = 118 + r() * 66, t = r(); for (const d of [0, w]) { g.fillStyle = `rgb(${v * (.98 + t * .06) | 0},${v * .97 | 0},${v * (.96 - t * .14) | 0})`; g.beginPath(); g.roundRect(x + d + 1.5, y + 1.5 + r() * 2, a - 3, H - 3 - r() * 2, 6); g.fill(); } } y += H; }
+    for (const [x, a] of l) { const v = 118 + r() * 66, t = r(); for (const d of [0, w]) { g.fillStyle = alto ? gris(v) : `rgb(${v * (.98 + t * .06) | 0},${v * .97 | 0},${v * (.96 - t * .14) | 0})`; g.beginPath(); g.roundRect(x + d + 1.5, y + 1.5 + r() * 2, a - 3, H - 3 - r() * 2, 6); g.fill(); } } y += H; }
   for (let i = 0; i < 5000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 2, 2); }
-}));
-export const sillares = () => textura(lienzo(512, 512, (g, w, h) => { // granito labrado con el llagueado claro
-  const r = azar(19); g.fillStyle = '#d9d5ca'; g.fillRect(0, 0, w, h); const n = 7, H = h / n;
-  for (let k = 0; k < n; k++) for (let x = -r() * 60, fin = x + w; x < fin - 30;) { const a = Math.min(fin - x, 70 + r() * 90), v = 150 + r() * 46, t = r(); for (const d of [0, w]) { g.fillStyle = `rgb(${v * (1 + t * .06) | 0},${v * .97 | 0},${v * (.95 - t * .12) | 0})`; g.fillRect(x + d + 3, k * H + 3, a - 6, H - 6); } x += a; }
+}, seca ? 2 : 1.4);
+export const sillares = () => conRelieve(512, 512, (g, w, h, alto) => { // granito labrado con el llagueado claro
+  const r = azar(19); g.fillStyle = alto ? '#000' : '#d9d5ca'; g.fillRect(0, 0, w, h); const n = 7, H = h / n;
+  for (let k = 0; k < n; k++) for (let x = -r() * 60, fin = x + w; x < fin - 30;) { const a = Math.min(fin - x, 70 + r() * 90), v = 150 + r() * 46, t = r(); for (const d of [0, w]) { g.fillStyle = alto ? gris(v) : `rgb(${v * (1 + t * .06) | 0},${v * .97 | 0},${v * (.95 - t * .12) | 0})`; g.fillRect(x + d + 3, k * H + 3, a - 6, H - 6); } x += a; }
   for (let i = 0; i < 6000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 2, 2); }
-}));
-export const ladrillo = () => textura(lienzo(256, 256, (g, w, h) => { // blanco: el tono lo pone cada fachada
-  const r = azar(16); g.fillStyle = '#b9b4a8'; g.fillRect(0, 0, w, h); for (let k = 0; k < 24; k++) for (let i = -1; i < 7; i++) { const v = 205 + r() * 50 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect((i + (k % 2) / 2) * w / 6 + 1, k * h / 24 + 1, w / 6 - 2, h / 24 - 2); }
-}));
-export const losas = () => textura(lienzo(256, 256, (g, w, h) => {
-  const r = azar(17); g.fillStyle = '#8d8a82'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const v = 158 + r() * 26 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 12})`; g.fillRect(i * w / 6 + 1, j * h / 6 + 1, w / 6 - 2, h / 6 - 2); }
+}, 1);
+export const ladrillo = () => conRelieve(256, 256, (g, w, h, alto) => { // blanco: el tono lo pone cada fachada
+  const r = azar(16); g.fillStyle = alto ? '#000' : '#b9b4a8'; g.fillRect(0, 0, w, h); for (let k = 0; k < 24; k++) for (let i = -1; i < 7; i++) { const v = 205 + r() * 50 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect((i + (k % 2) / 2) * w / 6 + 1, k * h / 24 + 1, w / 6 - 2, h / 24 - 2); }
+}, .7);
+export const losas = () => conRelieve(256, 256, (g, w, h, alto) => {
+  const r = azar(17); g.fillStyle = alto ? gris(90) : '#8d8a82'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const v = 158 + r() * 26 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 12})`; g.fillRect(i * w / 6 + 1, j * h / 6 + 1, w / 6 - 2, h / 6 - 2); }
   for (let i = 0; i < 2500; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.08)`; g.fillRect(r() * w, r() * h, 2, 2); }
-}));
-export const aglomerado = () => textura(lienzo(512, 512, (g, w, h) => {
+}, 1.2);
+export const aglomerado = () => conRelieve(512, 512, (g, w, h) => {
   const r = azar(18); g.fillStyle = '#67686a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 22000; i++) { const v = 65 + r() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v + 1},.4)`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
-}));
-export const pizarra = () => textura(lienzo(256, 256, (g, w, h) => {
-  const r = azar(3); g.fillStyle = '#3b4148'; g.fillRect(0, 0, w, h);
-  for (let y = 0, k = 0; y < h; y += 16, k++) for (let x = (k % 2) * -8; x < w; x += 16) { const v = 58 + r() * 34; g.fillStyle = `rgb(${v},${v + 6 | 0},${v + 14 | 0})`; g.fillRect(x + .7, y, 14.6, 14); }
-}));
+}, 2.2, { alto: false });
+export const corteza = () => conRelieve(256, 512, (g, w, h, alto) => { // corteza agrietada a lo largo; clara, porque el tono lo pone cada tronco
+  const r = azar(23); g.fillStyle = alto ? gris(40) : gris(120); g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 620; i++) { // placas alargadas entre grietas
+    const x = r() * w, y = r() * h, a = 7 + r() * 13, l = 22 + r() * 62, v = 168 + r() * 78, k = (r() - .5) * .16;
+    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx < -40 || x + dx > w + 40 || y + dy < -70 || y + dy > h + 70) continue; g.save(); g.translate(x + dx, y + dy); g.rotate(k); g.fillStyle = alto ? gris(30) : 'rgba(70,66,62,.75)'; g.beginPath(); g.ellipse(0, 0, a / 2 + 2, l / 2 + 2, 0, 0, 6.3); g.fill(); g.fillStyle = gris(v); g.beginPath(); g.ellipse(0, 0, a / 2, l / 2, 0, 0, 6.3); g.fill(); g.restore(); }
+  }
+  for (let i = 0; i < 5000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 1.5, 4); }
+}, 2.2);
+export const pizarra = () => conRelieve(256, 256, (g, w, h, alto) => {
+  const r = azar(3); g.fillStyle = alto ? '#000' : '#3b4148'; g.fillRect(0, 0, w, h);
+  for (let y = 0, k = 0; y < h; y += 16, k++) for (let x = (k % 2) * -8; x < w; x += 16) { const v = 58 + r() * 34; if (alto) { const l = g.createLinearGradient(0, y, 0, y + 14); l.addColorStop(0, gris(v)); l.addColorStop(1, gris(v + 110)); g.fillStyle = l; } else g.fillStyle = `rgb(${v},${v + 6 | 0},${v + 14 | 0})`; g.fillRect(x + .7, y, 14.6, 14); } // cada pizarra monta sobre la de abajo
+}, 1.3);
 // Atlas de follaje 2 x 2: roble, pino, matorral y helecho. Casi gris: el color lo pone cada planta.
 export const hojas = () => {
   const N = 512, c = lienzo(N * 2, N * 2, (g) => {

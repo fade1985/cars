@@ -7,17 +7,18 @@ import { enCalle } from './asentar.js';
 export const COCHE = { masa: 1130, inercia: 1750, a: .985, b: 1.54, cg: .52, via: 1.44, marchas: [3.15, 1.91, 1.28, .95, .76], grupo: 3.84, rinde: .88, rueda: .292, giroMax: .58, sube: 5900, corte: 6500 };
 const PAR = [[800, 85], [1500, 108], [2500, 126], [3500, 134], [4500, 128], [5500, 115], [6000, 104], [6500, 84]]; // Nm según rpm
 const parMotor = (r) => { for (let i = 1; i < PAR.length; i++) if (r <= PAR[i][0]) { const [a, p] = PAR[i - 1], [b, q] = PAR[i]; return p + (q - p) * Math.max(0, (r - a) / (b - a)); } return PAR.at(-1)[1]; };
-export const TECLA = { extra: .07, entra: 1.6, vuelve: 3.4, calma: .05, estable: 6 }; // respuesta del volante con teclado
+export const TECLA = { extra: .07, entra: 1.6, vuelve: 3.4, calma: .05, estable: 6, dedo: 3.4 }; // respuesta del volante con teclado; `dedo`, rad/s en pantalla táctil
 const G = 9.81, DT = 1 / 240;
+const VISIBLE = ['x', 'y', 'z', 'rumbo', 'pend', 'peralte', 'cabeceo', 'balanceo', 'volante', 'rodado'];
 const tope = (v, a, b) => Math.min(b, Math.max(a, v));
 const neumatico = (a) => Math.sin(1.45 * Math.atan(9.5 * a)); // curva tipo Pacejka: pico en ~9° y caída suave
 
 export class Fisica {
-  constructor(mundo) { this.m = mundo; this.obstaculos = null; this.colocar(0, 0, 0); }
+  constructor(mundo) { this.m = mundo; this.obstaculos = null; this.toque = null; this.colocar(0, 0, 0); }
 
   colocar(x, z, rumbo) {
     Object.assign(this, { x, z, rumbo, vx: 0, vz: 0, giro: 0, vy: 0, y: this.m.altura(x, z), volante: 0, marcha: 0, rpm: 900, cambio: 0, gas: 0, freno: 0,
-      cabeceo: 0, balanceo: 0, vCab: 0, vBal: 0, pend: 0, peralte: 0, aire: false, derrape: 0, patina: 0, golpe: 0, firme: 'asfalto', rodado: 0, axLargo: 0, resto: 0, velocidad: 0 });
+      cabeceo: 0, balanceo: 0, vCab: 0, vBal: 0, pend: 0, peralte: 0, aire: false, derrape: 0, patina: 0, golpe: 0, firme: 'asfalto', rodado: 0, axLargo: 0, resto: 0, velocidad: 0, antes: null });
     this.suelo();
   }
 
@@ -32,7 +33,14 @@ export class Fisica {
 
   avanzar(dt, mando) {
     this.resto = Math.min(this.resto + dt, .1); this.golpe *= Math.exp(-dt * 6);
-    while (this.resto >= DT) { this.resto -= DT; this.paso(mando); }
+    while (this.resto >= DT) { this.resto -= DT; if (this.resto < DT) { this.antes ||= {}; for (const k of VISIBLE) this.antes[k] = this[k]; } this.paso(mando); }
+  }
+
+  // El coche tal como se dibuja: entre los dos últimos pasos, según el tiempo que ha sobrado. Sin esto avanza a saltos
+  vista() {
+    if (!this.antes) return this;
+    const o = this.dibujo ||= Object.create(this), t = this.resto / DT; for (const k of VISIBLE) o[k] = this.antes[k] + (this[k] - this.antes[k]) * t;
+    return o;
   }
 
   paso(o) {
@@ -51,7 +59,7 @@ export class Fisica {
     let deseo = o.giro * limite;
     if (vl > 6) deseo -= tope(Math.atan2(vt, vl), -.5, .5) * .55;
     // con teclas (todo o nada) el volante entra poco a poco, más despacio cuanto más corre, y vuelve rápido al soltar
-    const ritmo = o.fino ? 9 : o.giro * this.volante > 0 || Math.abs(this.volante) < .01 ? TECLA.entra / (1 + Math.max(0, vl) * TECLA.calma) : TECLA.vuelve / (1 + Math.max(0, vl) * TECLA.calma * .5);
+    const ritmo = o.fino ? 9 : o.dedo ? TECLA.dedo : o.giro * this.volante > 0 || Math.abs(this.volante) < .01 ? TECLA.entra / (1 + Math.max(0, vl) * TECLA.calma) : TECLA.vuelve / (1 + Math.max(0, vl) * TECLA.calma * .5);
     this.volante += tope(deseo - this.volante, -ritmo * DT, ritmo * DT);
 
     // motor y cambio automático
@@ -141,7 +149,8 @@ export class Fisica {
     const s = Math.sin(this.rumbo), c = Math.cos(this.rumbo);
     for (const l of [.9, -1.55]) { // dos círculos: morro y zaga
       const px = this.x - s * l, pz = this.z - c * l;
-      this.obstaculos(px, pz, .82, (nx, nz, d) => { this.#empujar(nx, nz, d); const par = (-s * l * nz + c * l * nx); this.giro += par * Math.min(1, Math.abs(this.velocidad) / 20) * .02; });
+      this.obstaculos(px, pz, .82, (nx, nz, d, duro = false) => { const vn = -(this.vx * nx + this.vz * nz); this.#empujar(nx, nz, d); if (vn > 1 && vn / 14 > (this.toque?.fuerza || 0)) this.toque = { x: px - nx * .82, y: this.y, z: pz - nz * .82, nx, nz, fuerza: Math.min(1, vn / 14), duro }; // solo para dibujar el choque
+        const par = (-s * l * nz + c * l * nx); this.giro += par * Math.min(1, Math.abs(this.velocidad) / 20) * .02; });
     }
   }
 }

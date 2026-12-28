@@ -6,6 +6,7 @@
   "description": "Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria",
   "scripts": {
     "dev": "vite",
+    "movil": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"pruebas/*.test.js\""

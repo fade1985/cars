@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar } from './mundo.js';
 import { perforable } from './maqueta.js';
-import { copa, tronco, NORMAL } from './vegetacion.js';
+import { copa, tronco, NORMAL, traslucida, materialTronco } from './vegetacion.js';
 import { cartel, instancias } from './via.js';
 import { lienzo, textura, pizarra, mamposteria, ladrillo, losas, aglomerado, sillares } from './texturas.js';
 
@@ -29,7 +29,7 @@ class Obra {
   mallas(mats, grupo) {
     for (const [k, B] of Object.entries(this.m)) {
       const g = new THREE.BufferGeometry(); for (const [n, l, w] of [['position', B.p, 3], ['normal', B.n, 3], ['uv', B.u, 2], ['color', B.c, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(l, w));
-      const m = new THREE.Mesh(g, mats[k]); m.castShadow = !['asfalto', 'acera', 'pista', 'cemento'].includes(k); m.receiveShadow = true; grupo.add(m);
+      const m = new THREE.Mesh(g, mats[k]); m.castShadow = !['asfalto', 'acera', 'pista', 'cemento', 'tierra'].includes(k); m.receiveShadow = true; grupo.add(m);
     }
   }
 }
@@ -137,10 +137,10 @@ function iglesia(o, m, e) {
   for (const x of [-1.55, 1.55]) { caja(x, hb + 2.35, .34, .45, .34, claro, 'lisa'); caja(x, hb + 2.8, .16, .4, .16, claro, 'lisa'); } for (const [y, t] of [[3.46, .7], [3.7, .45], [3.95, .22]]) caja(0, hb + y, t, .26, t, claro, 'lisa'); caja(0, hb + 4.2, .05, .75, .05, 0x2c2f31, 'lisa'); caja(0, hb + 4.62, .4, .05, .05, 0x2c2f31, 'lisa');
   const x = -w - .65, n = 20; for (let i = 0; i < n; i++) { const h = (i + 1) / n * alto; o.caja('sillar', x, hondo, F - 6.6 + i * .32, 1.2, h - hondo, .32, 0xcfc8b8); o.caja('lisa', x - .56, h, F - 6.6 + i * .32, .03, .9, .03, 0x2c2f31); o.caja('lisa', x - .56, h + .86, F - 6.6 + i * .32, .04, .22, .33, 0x2c2f31); }
 }
-function calleja(o, m, { ancho, puntos }) {
-  const c = new THREE.CatmullRomCurve3(puntos.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = 26, p = c.getSpacedPoints(n), nj = 4, f = []; o.origen(0, 0, 0, 0);
+function calleja(o, m, { ancho, puntos, suelo = 'asfalto' }) {
+  const c = new THREE.CatmullRomCurve3(puntos.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.max(26, Math.ceil(c.getLength() / 2)), p = c.getSpacedPoints(n), nj = 4, f = []; o.origen(0, 0, 0, 0);
   for (let i = 0; i <= n; i++) { const t = c.getTangentAt(i / n), l = []; for (let j = 0; j <= nj; j++) { const k = (j / nj - .5) * ancho, x = p[i].x - t.z * k, z = p[i].z + t.x * k; l.push([x, m.altura(x, z) + .11, z]); } f.push(l); }
-  for (let i = 0; i < n; i++) for (let j = 0; j < nj; j++) o.poli('asfalto', [f[i][j], f[i + 1][j], f[i + 1][j + 1], f[i][j + 1]].reverse(), 0xffffff, [[i * 2, j], [i * 2 + 2, j], [i * 2 + 2, j + 1], [i * 2, j + 1]].reverse());
+  for (let i = 0; i < n; i++) for (let j = 0; j < nj; j++) o.poli(suelo, [f[i][j], f[i + 1][j], f[i + 1][j + 1], f[i][j + 1]].reverse(), 0xffffff, [[i * 2, j], [i * 2 + 2, j], [i * 2 + 2, j + 1], [i * 2, j + 1]].reverse());
 }
 
 function cierre(o, m, v, { s0, s1, lat, alto, tipo, remate, n }, setos) {
@@ -176,14 +176,14 @@ function arboles(grupo, hojas, lista) {
   };
   esp.zarza = [copa(azar(106), bolas(53, 9, (t, a, r) => { const d = Math.sqrt(t) * 1.5; return [Math.cos(a) * d, .35 + (1 - t) * .9 + r() * .3, Math.sin(a) * d, .6 + r() * .3]; }), 20, .34, 'mata'), tronco([[0, -.3, 0, .8, .05, .03, .1, 0]], '#4a4034', '#5a5042'), (t) => C.setRGB(.36 + t * .12, .46 + t * .08, .34)];
   esp.parra = [copa(azar(107), bolas(59, 13, (t, a, r) => [(t - .5) * 3.6, 2.1 + Math.sin(t * 3.1) * .7 + (r() - .5) * .5, (r() - .5) * .5, .45 + r() * .25]), 20, .34, 'roble'), tronco([[0, -.3, 0, 2.6, .07, .04, .15, 0], [0, 1.5, 0, 1.4, .04, .02, -.9, 0], [0, 1.5, 0, 1.4, .04, .02, .9, 0]], '#4a3a2c', '#5e4c3a'), (t) => C.setRGB(.36 + t * .1, .54 + t * .08, .3)];
-  const mh = perforable(follaje(hojas)), mt = perforable(new THREE.MeshLambertMaterial({ vertexColors: true })), M = new THREE.Matrix4();
+  const mh = perforable(follaje(hojas)), mt = materialTronco(), M = new THREE.Matrix4();
   for (const [k, [g, tr, tinte]] of Object.entries(esp)) {
     const l = lista.filter(a => a.tipo === k); if (!l.length) continue; const c = new THREE.InstancedMesh(g, mh, l.length), t = new THREE.InstancedMesh(tr, mt, l.length);
     l.forEach((a, i) => { M.makeRotationY(a.giro).scale(new THREE.Vector3(a.tam, a.tam * (.94 + a.t * .14), a.tam)).setPosition(a.x, a.y, a.z); c.setMatrixAt(i, M); t.setMatrixAt(i, M); c.setColorAt(i, tinte(a.t)); });
     for (const o of [c, t]) { o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); grupo.add(o); }
   }
 }
-const follaje = (hojas) => { const m = new THREE.MeshLambertMaterial({ map: hojas, alphaTest: .4, side: THREE.DoubleSide, vertexColors: true }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL); }; return m; };
+const follaje = (hojas) => { const m = new THREE.MeshLambertMaterial({ map: hojas, alphaTest: .4, side: THREE.DoubleSide, vertexColors: true }); m.onBeforeCompile = (s) => { s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL)); }; return m; };
 
 function marcas(grupo, m, v, lista) { // pintura del suelo: s0, s1, dibujo; un guion final la gira para el carril contrario
   const blanco = '#e9e9e3', dibujo = {
@@ -228,8 +228,8 @@ function mobiliario(o, grupo, m, { D, v, sitio }, r) {
 
 export function crearCalles(m, grupo, hojas) {
   if (!m.calles.length) return;
-  const M = (x) => perforable(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x })), metros = (t, n) => { t.repeat.set(1 / n, 1 / n); return t; };
-  const mats = { lisa: M({}), piedra: M({ map: metros(mamposteria(false), 2.6) }), seca: M({ map: metros(mamposteria(true), 2.4) }), sillar: M({ map: metros(sillares(), 2.8) }), ladrillo: M({ map: metros(ladrillo(), 1.6) }), teja: M({ map: metros(pizarra(), 3), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), vidrio: M({ vertexColors: false, color: 0x26323b, roughness: .1, metalness: .3, envMapIntensity: 1.3 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: M({ map: metros(aglomerado(), 5) }), acera: M({ map: metros(losas(), 2.4) }), cemento: M({ map: metros(aglomerado(), 6), color: new THREE.Color(2.2, 2.05, 1.8) }), pista: M({ vertexColors: false, color: 0x4f7f5a }) };
+  const M = (x) => perforable(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x })), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
+  const mats = { lisa: M({}), piedra: M({ ...metros(mamposteria(false), 2.6) }), seca: M({ ...metros(mamposteria(true), 2.4) }), sillar: M({ ...metros(sillares(), 2.8) }), ladrillo: M({ ...metros(ladrillo(), 1.6) }), teja: M({ ...metros(pizarra(), 3), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), vidrio: M({ vertexColors: false, color: 0x26323b, roughness: .1, metalness: .3, envMapIntensity: 1.3 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: M({ ...metros(aglomerado(), 5) }), acera: M({ ...metros(losas(), 2.4) }), cemento: M({ ...metros(aglomerado(), 6), color: new THREE.Color(2.2, 2.05, 1.8) }), tierra: M({ ...metros(aglomerado(), 6), color: new THREE.Color(1.75, 1.42, 1.05), roughness: 1 }), pista: M({ vertexColors: false, color: 0x4f7f5a }) };
   for (const K of m.calles) crearCalle(m, K, mats, grupo, hojas);
 }
 function crearCalle(m, K, mats, grupo, hojas) {

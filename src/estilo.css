@@ -1,47 +1,55 @@
+@import '@fontsource/overpass/latin-300.css'; @import '@fontsource/overpass/latin-400-italic.css';
 /* Colores del mapa topográfico y de la señalización de carretera */
 :root { --monte: #17432f; --curva: #2d6349; --agua: #8fc7de; --via: #ffd21f; --senal: #fbfbf7; --tinta: #14181a; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--monte); color: var(--senal); font: 400 16px/1.5 Overpass, 'Trebuchet MS', sans-serif; }
-button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--monte); color: var(--senal); font: 400 16px/1.5 Overpass, 'Trebuchet MS', sans-serif; }
+.tactil body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button { touch-action: manipulation; font: inherit; color: inherit; cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--via); outline-offset: 3px; }
 #lienzo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-#menu { position: fixed; inset: 0; background: var(--monte); overflow: hidden auto; }
-#mapa { position: fixed; inset: 0; width: 100%; height: 100%; }
-#mapa .fina, #mapa .maestra { fill: none; stroke: var(--curva); stroke-width: 7; }
-#mapa .maestra { stroke-width: 15; }
-#mapa .lago { fill: var(--agua); }
-#mapa .rio { fill: none; stroke: var(--agua); stroke-width: 34; stroke-linejoin: round; }
-#mapa .otra { fill: none; stroke: #d9e4d6; stroke-width: 20; stroke-linejoin: round; opacity: .55; }
-#mapa .ruta { fill: none; stroke: var(--via); stroke-width: 58; stroke-linecap: round; stroke-linejoin: round; }
-#mapa .funda { fill: none; stroke: var(--tinta); stroke-width: 92; stroke-linecap: round; stroke-linejoin: round; }
-#mapa text { fill: var(--senal); font-weight: 600; font-size: 150px; paint-order: stroke; stroke: var(--monte); stroke-width: 34px; stroke-linejoin: round; }
-#mapa .rotulo { fill: #174a5e; stroke: none; font-style: italic; font-weight: 500; font-size: 170px; }
-#mapa circle { fill: var(--senal); stroke: var(--tinta); stroke-width: 34; }
-#menu::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, var(--monte) 30%, transparent 52%); }
-#panel { position: relative; width: min(430px, 100%); min-height: 100%; padding: clamp(20px, 4vh, 44px) 0 24px clamp(18px, 3.4vw, 48px); display: flex; flex-direction: column; }
-h1 { font-weight: 800; font-size: clamp(34px, 4.4vw, 52px); line-height: 1.02; letter-spacing: -.02em; margin: 0 0 clamp(14px, 3vh, 30px); text-wrap: balance; }
-#postes { display: grid; gap: 9px; position: relative; padding-left: 0; }
-#postes::before { content: ''; position: absolute; left: 34px; top: -10px; bottom: -400px; width: 11px; background: linear-gradient(90deg, #8b9499, #c5cccf 45%, #7d868b); }
-/* flecha de dirección: panel blanco con ribete negro y punta */
-.flecha { position: relative; width: 88%; padding: 3px; background: var(--tinta); text-align: left; clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); transition: width .18s ease-out; }
-.flecha > span { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 11px 42px 9px 15px; background: #dfe4de; color: var(--tinta); clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 50%, calc(100% - 28px) 100%, 0 100%); }
-.flecha b { font-weight: 700; font-size: 18px; line-height: 1.15; }
-.flecha em { font-style: normal; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.flecha[aria-checked=true] { width: 100%; }
-.flecha[aria-checked=true] > span { background: var(--via); }
-#ficha { position: relative; margin-top: 16px; background: var(--senal); color: var(--tinta); padding: 14px 16px 16px; border-radius: 6px; width: 94%; }
-#perfil { display: block; width: 100%; height: 74px; overflow: visible; }
-#perfil path.a { fill: #b9d3bd; } #perfil path.l { fill: none; stroke: var(--monte); stroke-width: 2.5; }
-#perfil text { font-size: 13px; fill: var(--tinta); }
-#datos { margin: 8px 0 12px; font-size: 15px; line-height: 1.4; }
-#salir, .botones button { min-height: 48px; padding: 6px 22px 2px; border-radius: 5px; background: var(--tinta); color: var(--senal); font-weight: 700; font-size: 18px; }
-#salir { width: 100%; }
-#volante { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 10px; padding: 3px; border-radius: 6px; background: #d5dbd4; } #volante button { min-height: 42px; padding: 5px 8px 2px; border-radius: 4px; color: var(--tinta); font-weight: 700; font-size: 16px; } #volante [aria-checked=true] { background: var(--senal); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
-#salir:hover, .botones button:hover { background: #2f383c; }
-#teclas, details { position: relative; font-size: 14px; line-height: 1.45; width: 94%; background: var(--monte); }
-#teclas { margin: 16px 0 6px; padding-top: 4px; } details p { margin: 6px 0 0; } summary { cursor: pointer; padding: 6px 0; }
+/* Menú: mapa en relieve a toda pantalla. Abajo, el perfil de la ruta es el suelo donde van los mandos */
+#menu { --suelo: #0c261d; --niebla: #b9cbbf; position: fixed; inset: 0; display: grid; grid-template: 1fr auto / minmax(0, 1fr) auto; background: #0f2f24; overflow: hidden auto; }
+#mapa { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 104px); }
+#mapa .fina, #mapa .maestra { stroke: #f0ecc4; stroke-width: calc(var(--u) * .5px); opacity: .13; } #mapa .maestra { stroke-width: calc(var(--u) * .9px); opacity: .2; }
+#mapa .lago { fill: #7fb3c0; } #mapa .onda { stroke: #a9d0d6; } #mapa .hondo { stroke: #7fb3c0; } #mapa .onda, #mapa .hondo { stroke-linejoin: round; }
+#mapa .rio { stroke: #8fc0cb; stroke-width: calc(var(--u) * 3px); stroke-linejoin: round; }
+#mapa .otra { stroke: #f4f1dc; stroke-width: calc(var(--u) * 1.6px); stroke-linejoin: round; opacity: .6; }
+#mapa .ruta, #mapa .funda { stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: trazar .9s cubic-bezier(.3, 0, .2, 1) both; } #mapa .ruta { stroke: var(--via); stroke-width: calc(var(--u) * 5px); } #mapa .funda { stroke: #0b211a; stroke-width: calc(var(--u) * 10px); opacity: .75; }
+@keyframes trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+#mapa text { fill: var(--senal); font-weight: 600; font-size: calc(var(--u) * 15px); paint-order: stroke; stroke: rgba(11,33,26,.7); stroke-width: calc(var(--u) * 3.5px); stroke-linejoin: round; }
+#mapa .rotulo { fill: #133f4d; stroke: none; font-style: italic; font-weight: 400; font-size: calc(var(--u) * 19px); letter-spacing: .04em; }
+#mapa circle { r: calc(var(--u) * 6px); fill: #0b211a; stroke: var(--senal); stroke-width: calc(var(--u) * 3px); } #mapa .fin { fill: var(--senal); stroke: #0b211a; } #mapa .guia { r: calc(var(--u) * 8px); fill: var(--via); stroke: var(--senal); }
+#menu::before { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(90deg, rgba(10,32,25,.94) 12%, rgba(10,32,25,.7) 30%, transparent 52%); pointer-events: none; }
+#mapa { z-index: 0; } #menu::before { z-index: 1; } #panel, #ayuda, #ficha { position: relative; z-index: 2; } #ayuda { z-index: 3; }
+#panel { --lado: max(clamp(20px, 3.6vw, 56px), env(safe-area-inset-left)); width: min(440px, 100%); padding: clamp(22px, 4.6vh, 48px) 0 0 var(--lado); }
+h1 { margin: 0 0 clamp(14px, 3.6vh, 36px); font-weight: 300; font-size: clamp(38px, 4.5vw, 64px); line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.destino { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 16px; width: 100%; min-height: 44px; padding: 8px 0 4px; text-align: left; color: var(--niebla); font-size: 20px; line-height: 1.2; transition: color .15s; } .destino b { font-weight: 400; } .destino em { font-style: normal; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.destino:hover { color: var(--senal); } .destino[aria-checked=true] { color: var(--via); } .destino[aria-checked=true] b { font-weight: 700; } .destino[aria-checked=true] em { font-weight: 600; }
+#datos { margin: clamp(10px, 2vh, 18px) 0 0; font-size: 15px; line-height: 1.5; color: #dbe5dc; text-wrap: pretty; } #datos b { display: inline-block; margin-right: 5px; padding: 3px 6px 0; border-radius: 3px; background: var(--via); color: var(--tinta); font-weight: 700; font-size: 13px; line-height: 1.35; }
+#ayuda { display: flex; gap: 22px; padding: clamp(16px, 3.4vh, 30px) max(clamp(20px, 3.6vw, 56px), env(safe-area-inset-right)) 0 0; height: max-content; font-size: 15px; } #ayuda details { position: relative; } #ayuda summary { padding: 8px 0 6px; list-style: none; cursor: pointer; font-weight: 600; text-shadow: 0 0 6px #0b211a, 0 1px 2px #0b211a; } #ayuda summary::-webkit-details-marker { display: none; } #ayuda summary:hover, #ayuda [open] summary { color: var(--via); }
+#ayuda details p { position: absolute; right: 0; top: 100%; width: min(380px, calc(100vw - 40px)); margin: 4px 0 0; padding: 16px 18px 14px; border-radius: 4px; background: var(--suelo); font-size: 14px; line-height: 1.55; }
+#ficha { grid-column: 1 / -1; align-self: end; }
+#perfil { display: block; width: 100%; height: clamp(96px, 20vh, 170px); overflow: visible; touch-action: pan-y; cursor: crosshair; } #perfil .a { fill: var(--suelo); } #perfil .l { stroke: var(--via); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; } #perfil .k { stroke: #6f8f7f; stroke-width: 1.5; }
+#perfil text { font-size: 14px; font-weight: 600; fill: var(--senal); paint-order: stroke; stroke: rgba(11,33,26,.75); stroke-width: 4px; stroke-linejoin: round; } #perfil .cursor path { stroke: var(--via); opacity: .5; } #perfil .cursor circle { fill: var(--via); stroke: var(--senal); stroke-width: 2; } #perfil.midiendo > text { opacity: 0; }
+#mandos { display: grid; grid-template-columns: auto auto auto 1fr; align-items: end; gap: clamp(18px, 4vw, 64px); padding: 6px max(clamp(20px, 3.6vw, 56px), env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(clamp(20px, 3.6vw, 56px), env(safe-area-inset-left)); background: var(--suelo); }
+.mando { display: grid; gap: 2px; } .mando > span { font-size: 14px; color: var(--niebla); }
+#coche { display: grid; grid-template-columns: auto max-content minmax(0, auto); justify-content: start; align-items: center; column-gap: 9px; min-height: 44px; padding: 2px 0 0; text-align: left; } #coche b { font-weight: 600; font-size: 17px; white-space: nowrap; } #coche span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #coche span { font-size: 15px; color: var(--niebla); } #coche:hover b { color: var(--via); }
+#volante { display: flex; gap: 20px; } #volante button { min-height: 44px; padding: 4px 0 0; font-size: 17px; color: var(--niebla); border-bottom: 2px solid transparent; } #volante button:hover { color: var(--senal); } #volante [aria-checked=true] { color: var(--senal); font-weight: 600; border-color: var(--via); }
+#camara select { appearance: none; min-height: 44px; padding: 4px 24px 0 0; border: 0; border-radius: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23b9cbbf' stroke-width='1.8'/%3E%3C/svg%3E") right 60% / 12px no-repeat; color: var(--senal); font: inherit; font-weight: 600; font-size: 17px; cursor: pointer; } #camara option { background: var(--suelo); color: var(--senal); }
+#salida { justify-self: end; position: relative; } #salir { min-height: 58px; min-width: clamp(150px, 16vw, 210px); padding: 6px 24px 2px; border-radius: 4px; background: var(--via); color: var(--tinta); font-weight: 700; font-size: 21px; transition: background .15s; } #salir:hover { background: #ffe266; }
+#ficha #volar { position: absolute; right: 100%; bottom: 14px; width: max-content; min-height: 0; margin: 0 28px 0 0; padding: 4px 0; background: none; color: var(--niebla); font-weight: 400; font-size: 14px; } #ficha #volar:hover { color: var(--senal); }
+.botones button { min-height: 48px; padding: 6px 22px 2px; border-radius: 5px; background: var(--tinta); color: var(--senal); font-weight: 700; font-size: 18px; }
+#coche i, #colores i { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(20,24,26,.35), inset 0 6px 8px rgba(255,255,255,.25); } #coche i { width: 22px; height: 22px; margin-top: -3px; }
+#garaje { position: fixed; inset: 0; pointer-events: none; }
+#garaje > div { position: absolute; left: max(clamp(18px, 3.4vw, 48px), env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: 340px; max-height: calc(100% - 24px); overflow: hidden auto; pointer-events: auto; padding: 20px; border-radius: 6px; background: var(--senal); color: var(--tinta); }
+#garaje h2 { margin: 0; font-size: 32px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; } #garaje p { margin: 6px 0 14px; font-size: 15px; line-height: 1.4; }
+#colores { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #colores button { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 4px 8px; border-radius: 6px; background: #e6eae3; font-weight: 600; font-size: 15px; line-height: 1.15; text-align: left; } #colores i { flex: none; } #colores button:hover { background: #d5dbd4; } #colores [aria-checked=true], #colores [aria-checked=true]:hover { background: var(--via); }
+#vistas { display: flex; gap: 4px; margin: 14px 0 10px; } #vistas button { flex: 1 1 auto; min-height: 42px; padding: 4px 8px 2px; border-radius: 4px; background: #e6eae3; font-weight: 600; font-size: 15px; } #vistas button:hover { background: #d5dbd4; }
+#garaje :focus-visible { outline-color: var(--tinta); outline-offset: 1px; }
+#listo { width: 100%; min-height: 48px; padding: 6px 22px 2px; border-radius: 5px; background: var(--tinta); color: var(--senal); font-weight: 700; font-size: 18px; }
+#listo:hover, .botones button:hover { background: #2f383c; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.55); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #hud b, #hud i { font-style: normal; font-variant-numeric: tabular-nums; }
@@ -51,28 +59,55 @@ h1 { font-weight: 800; font-size: clamp(34px, 4.4vw, 52px); line-height: 1.02; l
 #mini { position: absolute; left: 22px; bottom: 22px; width: clamp(110px, 15vw, 190px); height: clamp(110px, 15vw, 190px); overflow: visible; }
 #mini path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; } #mini .f { stroke: rgba(20,24,26,.6); stroke-width: 8; } #mini .l { stroke: var(--senal); stroke-width: 3.5; } #mini .agua { fill: rgba(143,199,222,.55); }
 #mini circle { fill: var(--via); stroke: var(--tinta); }
-#cuadro { position: absolute; right: 18px; bottom: 14px; width: clamp(210px, 27vw, 340px); overflow: visible; text-shadow: none; }
-#cuadro .caja { fill: rgba(16,19,20,.86); stroke: #6d7578; stroke-width: 2.5; } #cuadro .g { stroke: var(--senal); stroke-width: 2; } #cuadro .p { stroke: #9aa3a5; stroke-width: 1; } #cuadro .rojo { stroke: #e5352b; stroke-width: 5; }
-#cuadro text { fill: var(--senal); font-size: 11px; font-weight: 600; text-anchor: middle; } #cuadro #vel { font-size: 27px; font-weight: 800; } #cuadro #marcha { font-size: 25px; font-weight: 800; fill: var(--via); } #cuadro .ud { font-size: 10px; } #cuadro .aguja { fill: #ff5a36; } #cuadro .eje { fill: #30373a; stroke: #6d7578; }
+/* cuadro del Orion: grises, blanco y crema de la foto del original */
+#cuadro { position: absolute; right: 18px; bottom: 14px; width: clamp(300px, 37vw, 520px); overflow: visible; text-shadow: none; }
+#cuadro .caja { fill: url(#cFondo); stroke: #0f0e10; stroke-width: 2.5; } #cuadro .cara { fill: url(#cCara); stroke: #2a282b; stroke-width: 1.2; } #cuadro .bajo { fill: #474b4d; } #cuadro .negro { fill: #161517; }
+#cuadro .g { stroke: #f1f3f2; stroke-width: 2.3; } #cuadro .m { stroke: #eceeee; stroke-width: 1.5; } #cuadro .p { stroke: #dfe3e3; stroke-width: .9; } #cuadro .rojo { fill: url(#cRojo); } #cuadro .frio { fill: #dfe4e5; } #cuadro .banda { stroke: #c9cfd0; stroke-width: .7; } #cuadro .icono { stroke: #eef0ef; stroke-width: 1.1; stroke-linejoin: round; }
+#cuadro text { fill: #f1f3f2; font: 400 10.5px Helvetica, Arial, sans-serif; text-anchor: middle; } #cuadro .ud { font-size: 8.5px; } #cuadro .kmh { font-size: 11px; } #cuadro .normal { font-size: 5.4px; letter-spacing: .8px; }
+#cuadro .bulbo { fill: #eef0ef; } #cuadro .testigo { fill: #2b2a2d; stroke: #232124; } #cuadro #marcha { font-size: 14px; font-weight: 700; fill: #ffb52e; }
+#cuadro .tambor { fill: #19181a; } #cuadro .cifras { font-size: 9.5px; } #cuadro .cifras tspan { fill: #e8c02c; } #cuadro .pomo { fill: #1a191b; stroke: #6b686c; } #cuadro .hueco { fill: #0a0a0b; }
+#cuadro .eje { fill: #2c3032; opacity: .75; } #cuadro .aguja { fill: #f0edcd; } #cuadro .sombra { fill: #000; opacity: .28; }
+#cuadro.corto #marcha { font-size: 16px; } #cuadro.corto #vel { font-size: 27px; font-weight: 700; }
 #fuerza { position: absolute; left: 22px; top: 92px; width: 74px; } #fuerza circle { fill: rgba(20,24,26,.35); stroke: rgba(251,251,247,.7); stroke-width: 1.5; } #fuerza path { stroke: rgba(251,251,247,.35); } #fuerza #bola { fill: var(--via); stroke: none; } #fuerza.limite #bola { fill: #ff4a35; } #fuerza text { fill: var(--senal); font-size: 17px; font-weight: 700; text-anchor: middle; }
 #donde { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
 #senal { position: absolute; left: 0; top: 0; } #senal b { position: absolute; left: -29px; top: -78px; width: 58px; height: 58px; border-radius: 50%; border: 7px solid #d3202a; background: #fff; color: var(--tinta); display: grid; place-items: center; padding-top: 3px; font-size: 23px; font-weight: 800; letter-spacing: -.04em; text-shadow: none; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
 #senal svg { position: absolute; left: 34px; top: -66px; width: 34px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.7)); } #senal.izq svg { left: -68px; transform: scaleX(-1); } #senal path { stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; } #senal.urge b { background: #d3202a; color: #fff; border-color: #fff; }
-#pausa { position: absolute; right: 18px; top: 14px; width: 46px; height: 46px; pointer-events: auto; border-radius: 6px; background: rgba(20,24,26,.45); } svg { fill: none; } #pausa path, #tactil path { stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#pausa { position: absolute; right: 18px; top: 14px; width: 46px; height: 46px; pointer-events: auto; border-radius: 6px; background: rgba(20,24,26,.45); } svg { fill: none; } #pausa path { stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 #pausa svg { width: 22px; } #aviso { position: absolute; left: 0; right: 0; top: 22%; margin: 0; text-align: center; font-size: 22px; }
-#cuenta { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; font-weight: 800; font-size: min(38vw, 260px); color: var(--via); text-shadow: 0 4px 24px rgba(0,0,0,.45); padding-bottom: 22vh; }
+#cuenta { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; font-weight: 800; font-size: min(38vw, 45vh, 260px); color: var(--via); text-shadow: 0 4px 24px rgba(0,0,0,.45); padding-bottom: 22vh; }
 #cartel { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(12,28,20,.55); padding: 18px; }
-#cartel > div { background: var(--senal); color: var(--tinta); border: 5px solid #c8202c; border-radius: 10px; padding: 26px 30px; width: min(480px, 100%); text-align: center; }
+#cartel > div { background: var(--senal); color: var(--tinta); border: 5px solid #c8202c; border-radius: 10px; padding: 26px 30px; width: min(480px, 100%); max-height: 100%; overflow: auto; text-align: center; }
 #cartel h2 { margin: 0; font-size: 38px; line-height: 1.1; font-weight: 800; } #cartel p { margin: 10px 0 20px; font-size: 18px; white-space: pre-line; } .botones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; } .botones button + button { background: #dfe4de; color: var(--tinta); } .botones button + button:hover { background: #cdd4cd; }
 #carga { position: fixed; inset: 0; background: var(--monte); display: grid; place-content: center; gap: 12px; font-weight: 700; font-size: 22px; text-align: center; padding: 20px; } #carga p { margin: 0; } #carga > div { width: 260px; max-width: 80vw; height: 10px; background: var(--curva); border-radius: 5px; overflow: hidden; margin: auto; } #carga > div > div { height: 100%; background: var(--via); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
-#tactil { position: fixed; inset: 0; pointer-events: none; } #tactil button { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); width: 78px; height: 78px; border-radius: 50%; background: rgba(20,24,26,.42); border: 2px solid rgba(251,251,247,.55); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; font-weight: 700; font-size: 15px; } #tactil button.on { background: var(--via); color: var(--tinta); } #tactil svg { width: 34px; }
-#tactil [data-t=gas] { right: 18px; } #tactil [data-t=freno] { left: 18px; } #tactil [data-t=izq], #tactil [data-t=der] { display: none; }
-.manual #tactil [data-t=izq] { display: block; left: 18px; } .manual #tactil [data-t=der] { display: block; left: 104px; } .manual #tactil [data-t=freno] { left: auto; right: 18px; bottom: calc(110px + env(safe-area-inset-bottom)); }
-.manual.tactil #cuadro { bottom: 112px; }
-.tactil #mini { bottom: auto; top: 76px; left: auto; right: 18px; width: 84px; height: 84px; } .tactil #cuadro { right: 50%; transform: translateX(50%); bottom: 40px; width: min(210px, 42vw); }
+/* Mandos en pantalla. --b*: margen con cada borde, contando la muesca y la barra de gestos */
+:root { --bi: max(18px, env(safe-area-inset-left)); --bd: max(18px, env(safe-area-inset-right)); --ba: max(14px, env(safe-area-inset-top)); --bb: calc(18px + env(safe-area-inset-bottom)); --pedal: 78px; }
+#tactil { position: fixed; inset: 0; pointer-events: none; } #tactil button, #giro { position: absolute; bottom: var(--bb); height: var(--pedal); background: rgba(20,24,26,.46); border: 2px solid rgba(251,251,247,.55); pointer-events: auto; touch-action: none; }
+#tactil button { width: var(--pedal); border-radius: 50%; font-weight: 700; font-size: 15px; } #tactil button.on { background: var(--via); color: var(--tinta); border-color: var(--via); }
+#tactil [data-t=gas] { right: var(--bd); } #tactil [data-t=freno] { left: var(--bi); } #tactil [data-t=mano], #giro { display: none; }
+#giro { left: var(--bi); width: min(210px, 100vw - 2 * var(--pedal) - var(--bi) - var(--bd) - 24px); border-radius: 39px; align-items: center; justify-content: space-between; padding: 0 6px; } #giro svg { width: 32px; flex: none; } #giro::before { content: ''; position: absolute; left: 50%; top: 12px; bottom: 12px; width: 2px; margin-left: -1px; background: rgba(251,251,247,.35); }
+#giro i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(251,251,247,.9); translate: calc(var(--giro, 0) * (min(210px, 100vw - 2 * var(--pedal) - var(--bi) - var(--bd) - 24px) / 2 - 30px)); } #giro.on i { background: var(--via); }
+.manual #giro { display: flex; } .manual #tactil [data-t=freno] { left: auto; right: calc(var(--bd) + var(--pedal) + 10px); } .manual #tactil [data-t=mano] { display: block; --pedal: 58px; right: calc(var(--bd) + 10px); bottom: calc(var(--bb) + 90px); padding: 0; font-size: 12px; white-space: nowrap; }
+#atajos { display: none; } .tactil #atajos { position: absolute; display: flex; gap: 8px; right: calc(var(--bd) + 54px); top: var(--ba); } #atajos button { width: 46px; height: 46px; display: grid; place-items: center; pointer-events: auto; border-radius: 6px; background: rgba(20,24,26,.45); } #atajos svg { width: 24px; } #atajos path { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } #tactil path { stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+html:not(.manual) #atajos [data-a=volver] { display: none; }
+
+.tactil #hud { padding: 0; } .tactil #crono { left: var(--bi); top: var(--ba); } .tactil #pausa { right: var(--bd); top: var(--ba); } .tactil #fuerza { left: var(--bi); top: calc(var(--ba) + 74px); width: 64px; } .tactil #donde { left: var(--bi); top: calc(var(--ba) + 46px); transform: none; font-size: 14px; }
+.tactil #mini { bottom: auto; top: calc(var(--ba) + 58px); left: auto; right: var(--bd); width: 84px; height: 84px; } .tactil #tiempo { font-size: 30px; } .tactil #avance { display: none; } .tactil #aviso { font-size: 20px; padding: 0 20px; }
+.tactil #cuadro { right: 50%; transform: translateX(50%); bottom: calc(var(--bb) + 92px); width: min(230px, 100vw - 120px); } .manual.tactil #cuadro { right: auto; left: var(--bi); transform: none; }
+@media (orientation: landscape) { .tactil #cuadro, .manual.tactil #cuadro { left: auto; right: 50%; transform: translateX(50%); bottom: max(8px, env(safe-area-inset-bottom)); width: clamp(150px, 100vw - 470px, 176px); } .manual.tactil #cuadro { right: calc((100vw + var(--bd) + 2 * var(--pedal) + 10px - 210px - var(--bi)) / 2); } } /* apaisado cabe entre los mandos y no tapa el coche */
+@media (max-width: 760px) and (min-height: 521px), (max-width: 1100px) and (orientation: portrait) { /* el mismo corte que `estrecho` en crearMenu */
+  #menu { --alto: clamp(130px, 100svh - 500px, min(67vw, 46svh)); grid-template: auto 1fr auto auto / minmax(0, 1fr); } #mapa { top: 58px; height: var(--alto); } #menu::before { inset: 58px 0 auto; height: var(--alto); background: linear-gradient(#0f2f24, transparent 26px, transparent calc(100% - 26px), #0f2f24); }
+  #panel { grid-row: 1; width: 100%; padding: max(16px, env(safe-area-inset-top)) 20px 0; } h1 { margin: 0 0 calc(var(--alto) + 6px); font-size: 34px; } #mapa text { font-size: calc(var(--u) * 12px); } #mapa .rotulo { font-size: calc(var(--u) * 14px); } .destino { min-height: 40px; font-size: 18px; } #datos { margin-top: 8px; }
+  #ficha { grid-row: 3; } #perfil { height: 72px; } #mandos { grid-template-columns: 1fr auto; gap: 8px 20px; padding: 4px 20px 10px; } #mandos .mando:nth-child(1) { order: 1; } #camara { order: 2; } #mandos .mando:nth-child(2) { order: 3; grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; column-gap: 20px; } #mandos .mando:nth-child(2) > span { padding-top: 4px; } #salida { order: 4; grid-column: 1 / -1; justify-self: stretch; margin-top: 8px; } #salir { width: 100%; } #ficha #volar { position: static; display: block; margin: 8px auto 0; }
+  #ayuda { grid-row: 4; height: auto; justify-content: center; gap: 28px; padding: 0 20px calc(12px + env(safe-area-inset-bottom)); background: var(--suelo); } #ayuda details { position: static; } #ayuda details p { left: 20px; right: 20px; top: auto; bottom: 100%; width: auto; background: #163c2e; }
+}
 @media (max-width: 760px) {
-  #menu::before { display: none; } #mapa { position: relative; display: block; height: 40vh; } #panel { min-height: 0; padding: 14px 16px 24px; width: 100%; } h1 { font-size: 32px; margin-bottom: 12px; } #postes::before { bottom: -20px; } #ficha, #teclas, details { width: 100%; }
   #avance { display: none; } #donde { top: 62px; left: 22px; transform: none; } #tiempo { font-size: 30px; }
 }
-@media (prefers-reduced-motion: reduce) { .flecha, #carga > div > div { transition: none; } }
-@media (max-height: 520px) and (min-width: 761px) { #perfil { display: none; } #panel { padding-top: 12px; padding-bottom: 12px; } h1 { font-size: 28px; margin-bottom: 8px; } #postes { gap: 5px; } .flecha > span { padding-block: 7px 5px; } #ficha { margin-top: 8px; padding: 9px 12px; } #datos { margin: 0 0 7px; font-size: 14px; } }
+@media (max-width: 760px) and (orientation: portrait) { #garaje > div { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: 62%; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 12px 12px 0 0; } #garaje h2 { font-size: 26px; } #garaje p { margin-bottom: 10px; font-size: 14px; } #vistas { margin: 10px 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .destino, #salir, #carga > div > div { transition: none; } #mapa .ruta, #mapa .funda { animation: none; } }
+@media (max-height: 520px) and (orientation: landscape) { #cartel { padding: 8px; } #cartel > div { padding: 16px 22px; } #cartel h2 { font-size: 30px; } #cartel p { margin: 4px 0 12px; font-size: 16px; line-height: 1.35; } #garaje > div { padding: 14px 16px; } #garaje h2 { font-size: 24px; } #garaje p { margin: 2px 0 8px; font-size: 13px; } #vistas { margin: 7px 0; } #vistas button { min-height: 38px; } #colores { gap: 5px; } #colores button { min-height: 40px; } #listo { min-height: 42px; }
+  #mandos { gap: clamp(14px, 2.6vw, 64px); } #coche span { display: none; } #ayuda { padding-top: 8px; } #mapa { height: calc(100% - 96px); } #mapa text { font-size: calc(var(--u) * 13px); } #mapa .rotulo { font-size: calc(var(--u) * 16px); } #panel { width: 340px; padding-top: 14px; } h1 { font-size: 28px; margin-bottom: 6px; } .destino { min-height: 34px; padding: 5px 0 2px; font-size: 17px; } #datos { margin-top: 4px; font-size: 13px; line-height: 1.35; } #perfil { height: 56px; } #mandos { padding-top: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); } #salir { min-height: 48px; } }
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: landscape), (max-width: 760px) and (max-height: 520px) { #ficha #volar { right: 0; bottom: 100%; margin: 0 0 4px; } }
+@media (max-height: 760px) and (orientation: portrait) { h1 { font-size: 30px; } .destino { min-height: 36px; padding: 6px 0 2px; } #ficha #perfil { height: 52px; } #salida { margin-top: 2px; } } /* que «Conducir» se vea sin bajar */
+@media (max-height: 350px) and (orientation: landscape) { #panel { padding-top: 8px; } h1 { font-size: 24px; margin-bottom: 2px; } .destino { min-height: 31px; padding: 4px 0 1px; } #ficha #perfil { height: 44px; } .mando > span, #garaje p { display: none; } }
+@media (max-width: 640px) and (max-height: 520px) and (orientation: landscape) { #panel { width: 292px; } #mandos { gap: 12px; } #coche b, #volante button, #camara select { font-size: 15px; } #volante { gap: 12px; } #coche { column-gap: 6px; } #salir { min-width: 110px; padding: 4px 14px 2px; font-size: 18px; } }

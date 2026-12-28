@@ -1,20 +1,21 @@
 // Robledal, matorral y bolos de granito. Los árboles lejanos son láminas pintadas a partir del árbol 3D.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar } from './mundo.js';
 import { perforable } from './maqueta.js';
 import { enCalle } from './asentar.js';
+import { corteza } from './texturas.js';
 
 // Matas de hierba alrededor de la cámara, en teselas que se reciclan
 export class Hierba {
-  constructor(mundo, grupo) {
-    this.m = mundo; this.L = 14; this.R = 3; this.libres = []; this.act = new Map();
+  constructor(mundo, grupo, calidad = 1) {
+    this.m = mundo; this.L = 14; this.R = calidad < 1 ? 2 : 3; this.matas = Math.round(620 * calidad); this.libres = []; this.act = new Map();
     const p = [], n = [], c = [], r = azar(8);
     for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = r() * .42, x = Math.cos(a) * d, z = Math.sin(a) * d, g = r() * 3.14, w = .018 + r() * .014, h = .16 + r() * .3, ix = (r() - .5) * .22, iz = (r() - .5) * .22; p.push(x - Math.cos(g) * w, -.05, z - Math.sin(g) * w, x + Math.cos(g) * w, -.05, z + Math.sin(g) * w, x + ix, h, z + iz); for (let k = 0; k < 3; k++) { n.push(ix, 1, iz); c.push(...(k < 2 ? [.42, .42, .4] : [1.2, 1.15, 1])); } }
     const g = new THREE.BufferGeometry(); for (const [k, l] of [['position', p], ['normal', n], ['color', c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, 3));
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-    for (let i = 0; i < (2 * this.R + 1) ** 2; i++) { const o = new THREE.InstancedMesh(g, mat, 620); o.count = 0; o.receiveShadow = true; o.setColorAt(0, new THREE.Color()); o.boundingSphere = new THREE.Sphere(); grupo.add(o); this.libres.push(o); }
+    for (let i = 0; i < (2 * this.R + 1) ** 2; i++) { const o = new THREE.InstancedMesh(g, mat, this.matas); o.count = 0; o.receiveShadow = true; o.setColorAt(0, new THREE.Color()); o.boundingSphere = new THREE.Sphere(); grupo.add(o); this.libres.push(o); }
   }
   actualizar(cam, cupo = 2) {
     const { L, R, m } = this, ci = Math.floor(cam.x / L), cj = Math.floor(cam.z / L); let faltan = 0;
@@ -23,7 +24,7 @@ export class Hierba {
     for (let d = 0; d <= R; d++) for (let a = -d; a <= d; a++) for (let b = -d; b <= d; b++) {
       if (Math.max(Math.abs(a), Math.abs(b)) !== d) continue; const i = ci + a, j = cj + b, k = i * 10000 + j; if (this.act.has(k)) continue; if (cupo-- <= 0) { faltan++; continue; }
       const o = this.libres.pop(), r = azar(i * 5171 + j * 91193), x0 = i * L, z0 = j * L; let n = 0, y0 = m.altura(x0 + L / 2, z0 + L / 2);
-      for (let q = 0; q < 620; q++) {
+      for (let q = 0; q < this.matas; q++) {
         const x = r() * L, z = r() * L, g = r() * 6.283, s = .6 + r() * .9, t = r(), X = x0 + x, Z = z0 + z, rc = m.mascara(m.roca, X, Z), bo = m.mascara(m.bosque, X, Z);
         if (t < rc * .7 + bo * .55) continue; let e = 99; for (const p of m.cerca(X, Z, 12)) e = Math.min(e, p.d); if (e < 4.3 + t * .9) continue; if (enCalle(m, X, Z) === 2) continue; const y = m.altura(X, Z); if (y < m.nivelEn(X, Z) + .5) continue;
         const cs = Math.cos(g) * s, sn = Math.sin(g) * s; M.set(cs, 0, sn, x, 0, s * (e < 7 ? .6 : 1), 0, y - y0 - .04, -sn, 0, cs, z, 0, 0, 0, 1); o.setMatrixAt(n, M); o.setColorAt(n++, c.setRGB(.27 + t * .20, .26 + t * .13, .11 + t * .07));
@@ -70,7 +71,7 @@ function helecho(r) { // roseta de frondas arqueadas
   return geometria(p, n, u, c, idx);
 }
 export function tronco(tramos, abajo, arriba) { // tramos: x, y, z, largo, radio abajo, radio arriba, giro x, giro z
-  const l = tramos.map(([x, y, z, h, r1, r2, rx, rz]) => { const g = new THREE.CylinderGeometry(r2, r1, h, 7, 1, true); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return g; }), g = mergeGeometries(l);
+  const l = tramos.map(([x, y, z, h, r1, r2, rx, rz]) => { const g = new THREE.CylinderGeometry(r2, r1, h, 9, 1, true), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * Math.max(1, Math.round(r1 * 9)), u.getY(i) * h / 1.5); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return g; }), g = mergeGeometries(l);
   const p = g.attributes.position, c = [], A = new THREE.Color(abajo), B = new THREE.Color(arriba), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { q.lerpColors(A, B, Math.min(1, Math.max(0, p.getY(i) / 5))); c.push(q.r, q.g, q.b); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
 }
@@ -89,25 +90,59 @@ function especies(k) {
 }
 const manchaPino = (x, z) => Math.sin(x * .0071 + 1.3) + Math.sin(z * .0093 - x * .0031) + Math.sin((x + z) * .0173) * .6; // pinos en rodales
 const especie = (x, z, t) => manchaPino(x, z) + (t - .5) * .9 > 1.25 ? 2 : (t * 13.7) % 1 < .6 ? 0 : 1;
+let matTronco = null; // uno para todos los árboles; el tono sale de los vértices y la textura solo lo modula
+export const materialTronco = () => matTronco ||= perforable(new THREE.MeshLambertMaterial({ ...corteza(), vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }));
+// Granito de los bolos: grano, manchas de humedad y líquenes, proyectados desde los tres ejes y fijos al mundo
+function granito(ruido) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xa89d8c, roughness: 1, envMapIntensity: .4 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.ruido = { value: ruido };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR, vRn; varying float vAlto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = (instanceMatrix * vec4(position, 1.)).xyz; vRn = mat3(instanceMatrix) * normal; vAlto = position.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+      uniform sampler2D ruido; varying vec3 vR, vRn; varying float vAlto;
+      vec3 tresEjes(vec3 p, vec3 w){ return texture2D(ruido, p.zy).rgb * w.x + texture2D(ruido, p.xz).rgb * w.y + texture2D(ruido, p.xy).rgb * w.z; }`)
+      .replace('#include <map_fragment>', /* glsl */`vec3 rn = normalize(vRn), rw = pow(abs(rn), vec3(4.)); rw /= rw.x + rw.y + rw.z;
+        vec3 ra = smoothstep(.25, .75, tresEjes(vR * .16, rw)), rb = smoothstep(.22, .78, tresEjes(vR * .55 + 3.1, rw)); // el ruido queda cerca de la media: se abre el contraste
+        float grieta = 1. - smoothstep(.0, .05, abs(ra.r - .5 + (rb.g - .5) * .16));
+        diffuseColor.rgb *= (.74 + .46 * ra.r + .16 * rb.r) * (.88 + .22 * rb.b) * (1. - .45 * grieta) * mix(vec3(1.), vec3(1.06, 1., .90), ra.g);
+        float liquen = smoothstep(.54, .68, ra.g * .4 + rb.g * .6) * smoothstep(-.1, .6, rn.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .37, .22) * (.7 + .6 * rb.b), liquen * .6);
+        diffuseColor.rgb *= mix(vec3(.50, .47, .38), vec3(1.), smoothstep(-.05, .30, vAlto + (rb.g - .5) * .3)); // el pie, manchado de tierra
+        float alt = (rb.r * .06 - grieta * .035) * exp(-length(vViewPosition) * .022); // de lejos el relieve centellearía`)
+      .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float de = dot(sx, q1) * faceDirection;
+          vec3 nn = abs(de) * normal - sign(de) * (dFdx(alt) * q1 + dFdy(alt) * q2); float ln = length(nn); if (ln > 1e-9) normal = nn / ln; }`);
+  };
+  return m;
+}
 export const NORMAL = 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;';
+// Las hojas dejan pasar luz: a contraluz brillan, y la cara en sombra se tiñe de verde claro
+export const traslucida = (f) => f.replace('#include <lights_lambert_pars_fragment>', /* glsl */`#include <lights_lambert_pars_fragment>
+  void RE_Direct_Hoja(const in IncidentLight luz, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in LambertMaterial m, inout ReflectedLight r) {
+    RE_Direct_Lambert(luz, p, n, v, cn, m, r);
+    float detras = saturate(-dot(n, luz.direction) * .75 + .25), contra = pow(saturate(-dot(v, luz.direction)), 3.);
+    r.directDiffuse += luz.color * BRDF_Lambert(m.diffuseColor) * detras * (.35 + 1.1 * contra) * vec3(1.10, 1.12, .50);
+  }
+  #undef RE_Direct
+  #define RE_Direct RE_Direct_Hoja`);
 const MEDIO = 4.7, CENTRO = 4.25, ALTA = .62; // encuadre de las láminas lejanas y ángulo (rad) de la vista desde arriba
 
 export class Vegetacion {
-  constructor(mundo, grupo, renderer, hojas, calidad = 1) {
+  constructor(mundo, grupo, renderer, hojas, ruido, calidad = 1) {
     this.m = mundo; this.g = grupo; this.teselas = new Map(); this.ult = new THREE.Vector3(1e9, 0, 0); this.calidad = calidad;
     this.radio = RADIO * (calidad < 1 ? .6 : 1); this.t = { value: 0 };
     const viento = (m, k) => { m.onBeforeCompile = (s) => { s.uniforms.t = this.t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n float fa = instanceMatrix[3].x*.35 + instanceMatrix[3].z*.21; transformed.xz += vec2(sin(t*1.3+fa+position.y), cos(t*1.1+fa))*${k}*max(position.y-1.,0.);\n#endif`);
-      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL); }; return perforable(m); };
+      s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL)); }; return perforable(m); };
     const follaje = (color) => new THREE.MeshLambertMaterial({ map: hojas, alphaTest: .4, side: THREE.DoubleSide, color, vertexColors: true, alphaToCoverage: calidad === 1 });
-    const mHoja = viento(follaje(0xffffff), '.012'), mBaja = viento(follaje(0xffffff), '.03'), mTronco = perforable(new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const mHoja = viento(follaje(0xffffff), '.012'), mBaja = viento(follaje(0xffffff), '.03'), mTronco = materialTronco();
     const inst = (g, m, sombra, max = TOPE) => { const o = new THREE.InstancedMesh(g, m, max); o.count = 0; o.frustumCulled = false; o.castShadow = sombra; o.receiveShadow = true; o.setColorAt(0, new THREE.Color(1, 1, 1)); grupo.add(o); return o; };
     const esp = especies(calidad < 1 ? .55 : 1);
     this.arboles = esp.map((e) => ({ copas: inst(e.copa, mHoja, true), troncos: inst(e.tronco, mTronco, true) }));
     this.matas = inst(copa(azar(5), [[0, .35, 0, .6], [.55, .25, .3, .45], [-.45, .25, -.35, .48], [.1, .25, -.6, .4], [-.3, .3, .5, .42]], 26, .3, 'mata', { sombra: .35 }), mBaja, true);
     this.helechos = inst(helecho(azar(6)), mBaja, false);
-    const gRoca = new THREE.IcosahedronGeometry(1, 3), pr = gRoca.attributes.position, sem = (x, y, z) => Math.sin(x * 2.3 + y * 1.7) * .13 + Math.sin(z * 3.1 - x * 1.9) * .1 + Math.sin(y * 4.3 + z * 2.2) * .06 + Math.sin(x * 9 + z * 7) * Math.sin(y * 8) * .02;
+    const ico = new THREE.IcosahedronGeometry(1, 5); ico.deleteAttribute('uv'); ico.deleteAttribute('normal'); const gRoca = mergeVertices(ico, 1e-3), pr = gRoca.attributes.position, sem = (x, y, z) => Math.sin(x * 2.3 + y * 1.7) * .13 + Math.sin(z * 3.1 - x * 1.9) * .1 + Math.sin(y * 4.3 + z * 2.2) * .06 + Math.sin(x * 9 + z * 7) * Math.sin(y * 8) * .02 - Math.max(0, x * .8 + z * .5 - .62) * .55 - Math.max(0, z * .85 - x * .4 - .7) * .6; // bolo redondeado, con un par de caras partidas
     for (let i = 0; i < pr.count; i++) { const x = pr.getX(i), y = pr.getY(i), z = pr.getZ(i), k = 1 + sem(x, y, z); pr.setXYZ(i, x * k, y * k * .72, z * k); } gRoca.computeVertexNormals();
-    this.rocas = inst(gRoca, new THREE.MeshStandardMaterial({ color: 0xa89d8c, roughness: 1, envMapIntensity: .4 }), true);
+    this.rocas = inst(gRoca, granito(ruido), true);
     this.#lamina(renderer, esp, hojas, mTronco);
   }
   // Árboles lejanos: láminas que miran a la cámara, pintadas a partir de los árboles 3D de lado y desde arriba
@@ -130,7 +165,7 @@ export class Vegetacion {
         gl_Position = projectionMatrix * mvPosition; if (distance(pie.xz, ojo.xz) < ${CERCA.toFixed(1)}) gl_Position = vec4(2., 2., 2., 1.);
         vMapUv = (uv + vec2(esp, step(.33, haciaCam.y))) / vec2(3., 2.);
         vNormal = normalize(mat3(viewMatrix) * (der * position.x * .8 + arr * position.y * .6 + haciaCam * .35 + vec3(0., .55, 0.)));`);
-      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL);
+      s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL));
     };
     perforable(this.mLam);
   }

@@ -4,6 +4,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { PaseContacto } from './contacto.js';
+import { PaseEstela } from './estela.js';
+import { PaseResplandor } from './resplandor.js';
 
 export const VISTAS = [
   { nombre: 'De cerca', dist: 42, alza: .52, fov: 24 },
@@ -32,12 +35,16 @@ export function perforable(mat) {
   return mat;
 }
 
+// Color: los verdes chillones se acercan al oliva, para que el coche y las señales manden; el amarillo de la hierba seca y el de la vía no cambian
+const COLOR = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)), verde = smoothstep(.04, .42, (c.g - max(c.r, c.b)) / max(c.g, 1e-3));
+  c = mix(c, vec3(1.08, 1., .62) * l, verde * .42); c *= mix(.90, 1.03, smoothstep(.0, .30, l)); }`;
 const desenfoque = (dx, dy, extra = '') => ({
-  uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, centro: { value: .5 }, fuerza: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, centro: { value: .5 }, fuerza: { value: 0 }, brillo: { value: null }, derrame: { value: 0 } },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; uniform vec2 px; uniform float centro, fuerza;
+  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse, brillo; uniform vec2 px; uniform float centro, fuerza, derrame;
     void main(){ float k = fuerza * smoothstep(.22, .7, abs(u.y - centro)); vec3 c = vec3(0.); float s = 0.;
-      for (int i = -4; i <= 4; i++) { float x = float(i), w = exp(-x * x * .14); c += min(texture2D(tDiffuse, u + vec2(${dx}., ${dy}.) * px * x * k).rgb, vec3(8.)) * w; s += w; }
+      if (k <= 0.) { c = min(texture2D(tDiffuse, u).rgb, vec3(8.)); s = 1.; } // zona nítida: basta una lectura
+      else for (int i = -4; i <= 4; i++) { float x = float(i), w = exp(-x * x * .14); c += min(texture2D(tDiffuse, u + vec2(${dx}., ${dy}.) * px * x * k).rgb, vec3(8.)) * w; s += w; }
       c /= s; ${extra} gl_FragColor = vec4(c, 1.); }`,
 });
 
@@ -45,18 +52,22 @@ export class Maqueta {
   constructor(gl, esc, cam, mundo, simple) {
     Object.assign(this, { gl, esc, cam, m: mundo, simple });
     this.foco = new THREE.Vector3(); this.reinicia = true; this.arrastre = { giro: 0, alza: 0, activo: false };
-    this.comp = new EffectComposer(gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: simple ? 0 : 4 }));
+    this.comp = new EffectComposer(gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: simple ? 0 : 4, depthTexture: simple ? null : new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }));
     this.comp.addPass(new RenderPass(esc, cam));
+    if (!simple) this.comp.addPass(this.contacto = new PaseContacto(cam)); // en el móvil no hay sombra de contacto, estela ni resplandor
+    if (!simple) this.comp.addPass(this.estela = new PaseEstela(cam, this.contacto.rt.texture));
+    if (!simple) this.comp.addPass(this.resplandor = new PaseResplandor());
     this.h = new ShaderPass(desenfoque(1, 0));
-    this.v = new ShaderPass(desenfoque(0, 1, 'c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * pow(length((u - .5) * vec2(1., .85)), 2.6));'));
+    this.v = new ShaderPass(desenfoque(0, 1, `c += texture2D(brillo, u).rgb * derrame; ${COLOR} c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * pow(length((u - .5) * vec2(1., .85)), 2.6));`));
+    if (!simple) { this.v.uniforms.brillo.value = this.resplandor.textura; this.v.uniforms.derrame.value = .4; }
     this.comp.addPass(this.h); this.comp.addPass(this.v); this.comp.addPass(new OutputPass());
     this.#raton(gl.domElement);
   }
   #raton(el) { // arrastrar gira la vista
-    let x, y; const a = this.arrastre;
-    el.addEventListener('pointerdown', (e) => { a.activo = true; x = e.clientX; y = e.clientY; try { el.setPointerCapture(e.pointerId); } catch {} });
-    el.addEventListener('pointermove', (e) => { if (!a.activo) return; a.giro -= (e.clientX - x) * .006; a.alza = Math.min(.6, Math.max(-.35, a.alza + (e.clientY - y) * .004)); x = e.clientX; y = e.clientY; });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => { a.activo = false; });
+    let x, y, dedo = null; const a = this.arrastre; // solo cuenta el primer dedo
+    el.addEventListener('pointerdown', (e) => { if (a.activo) return; a.activo = true; dedo = e.pointerId; x = e.clientX; y = e.clientY; try { el.setPointerCapture(e.pointerId); } catch {} });
+    el.addEventListener('pointermove', (e) => { if (!a.activo || e.pointerId !== dedo) return; a.giro -= (e.clientX - x) * .006; a.alza = Math.min(.6, Math.max(-.35, a.alza + (e.clientY - y) * .004)); x = e.clientX; y = e.clientY; });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, (e) => { if (e.pointerId === dedo) { a.activo = false; dedo = null; } });
   }
   medir(w, h, pr) { this.comp.setPixelRatio(pr); this.comp.setSize(w, h); for (const p of [this.h, this.v]) p.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); this.alto = h * pr; this.ancho = w * pr; }
 
@@ -85,5 +96,6 @@ export class Maqueta {
   // Las vistas desde el coche no llevan corte ni desenfoque
   quitar() { agujero.value.z = 0; this.h.uniforms.fuerza.value = this.v.uniforms.fuerza.value = 0; this.reinicia = true; this.cam.near = .25; }
   pantalla(f, alto = .6) { return (this.q ||= new THREE.Vector3()).set(f.x, f.y + alto, f.z).project(this.cam); }
-  dibujar() { this.comp.render(); }
+  // coche: su matriz en las vistas desde dentro o desde atrás, donde el paisaje deja estela; en la maqueta, nada
+  dibujar(dt, coche = null) { this.estela?.preparar(dt, coche); this.h.enabled = this.h.uniforms.fuerza.value > 0; this.comp.render(); } // la pasada vertical queda siempre: también da el color
 }

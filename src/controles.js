@@ -1,5 +1,6 @@
 // Teclado, mando y pantalla táctil en una sola lectura.
 // Con el piloto al volante, main.js solo hace caso al gas y al freno.
+import { crearTactil } from './tactil.js';
 const TECLAS = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'freno', KeyS: 'freno', Space: 'mano' };
 export function crearControles(accion) {
   const p = {}, antes = {};
@@ -10,15 +11,12 @@ export function crearControles(accion) {
   });
   addEventListener('keyup', (e) => { if (TECLAS[e.code]) p[TECLAS[e.code]] = 0; });
   addEventListener('blur', () => { for (const k in p) p[k] = 0; });
-  const tactil = matchMedia('(pointer: coarse)').matches, caja = document.getElementById('tactil');
+  const tactil = matchMedia('(pointer: coarse)').matches, dedos = crearTactil(document.getElementById('tactil'));
   if (tactil) document.documentElement.classList.add('tactil');
-  for (const b of caja.querySelectorAll('button')) {
-    const pon = (v) => (e) => { e.preventDefault(); p[b.dataset.t] = v; b.classList.toggle('on', !!v); if (v) try { b.setPointerCapture(e.pointerId); } catch {} };
-    b.addEventListener('pointerdown', pon(1)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, pon(0));
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
-  }
-  return { tactil, leer() {
-    const o = { giro: (p.izq || 0) - (p.der || 0), gas: p.gas || 0, freno: p.freno || 0, mano: !!p.mano, fino: false };
+  addEventListener('blur', dedos.soltar);
+  return { tactil, soltar: dedos.soltar, leer() {
+    const t = dedos.o, o = { giro: (p.izq || 0) - (p.der || 0), gas: Math.max(p.gas || 0, t.gas), freno: Math.max(p.freno || 0, t.freno), mano: !!(p.mano || t.mano), fino: false, dedo: false };
+    if (dedos.gira) { o.giro = t.giro; o.dedo = true; }
     let g; try { g = [...navigator.getGamepads()].find(Boolean); } catch {}
     if (g) {
       const x = g.axes[0] || 0, v = (i) => g.buttons[i]?.value || 0;

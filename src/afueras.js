@@ -2,7 +2,7 @@
 const CREMA = 0xe6dcc6, BLANCO = 0xebe8df, TABLA = 0xa87a4c, TEJO = 0x7a3a2a;
 const cabana = (x, z) => ({ en: [x, z], color: TABLA, plantas: ['vp'], altura: 2.4, tejado: 'dos', marco: 0x5b3b28 });
 export const AFUERAS = {
-  ruta: 'lomba', tramo: [360, 660], despeje: 12,
+  nombre: 'Afueras', ruta: 'lomba', tramo: [360, 660], despeje: 12,
   edificios: [
     // izquierda: chalés tras la tapia y bloques de pisos
     { en: [1305, -1102.9], muro: 'sillar', plantas: ['v.pv', 'vbbv'], tejado: 'cuatro', marco: TEJO },
@@ -35,7 +35,7 @@ export const AFUERAS = {
 };
 
 export const FINCAS = {
-  ruta: 'lomba', tramo: [1470, 2215], despeje: 11,
+  nombre: 'Fincas', ruta: 'lomba', tramo: [1470, 2215], despeje: 11,
   edificios: [
     { en: [440.4, -619.3], color: 0xe2d8c0, plantas: ['.G.'], altura: 4.4, tejado: 'hastial' },
     { en: [365, -579.4], muro: 'ladrillo', color: 0xc9b596, plantas: ['p'], altura: 2.6, tejado: 'dos' },

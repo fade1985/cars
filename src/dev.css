@@ -1,0 +1,10 @@
+/* Panel del modo dev (src/dev.js) */
+#dev { position: fixed; left: 14px; top: 14px; width: 270px; max-height: calc(100% - 28px); overflow: hidden auto; padding: 12px; border-radius: 6px; background: var(--senal); color: var(--tinta); font-size: 14px; line-height: 1.35; display: grid; gap: 8px; }
+#dev select, #dev button { font: inherit; font-weight: 600; min-height: 34px; padding: 4px 9px 2px; border: 0; border-radius: 4px; background: #e6eae3; color: var(--tinta); }
+#dev select, #dev input { width: 100%; margin: 0; } #dev input { accent-color: var(--monte); }
+#dev button:hover { background: #d5dbd4; } #dev [aria-pressed=true], #dev [aria-pressed=true]:hover { background: var(--via); } #dev .fuerte, #dev .fuerte:hover { background: var(--tinta); color: var(--senal); }
+#dev .sitios { display: flex; flex-wrap: wrap; gap: 4px; } #dev .sitios button { min-height: 30px; font-size: 13px; }
+#dev .modos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } #dev .modos button { padding-inline: 4px; font-size: 13px; }
+#dev pre { margin: 0; font: 500 13px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; user-select: text; } #dev .punto { display: grid; gap: 6px; padding: 8px; border-radius: 4px; border: 2px solid #ff2fa0; }
+#dev p { margin: 0; font-size: 13px; } #dev :focus-visible { outline-color: var(--tinta); outline-offset: 1px; }
+#volar { width: 100%; min-height: 42px; margin-top: 8px; padding: 5px 12px 2px; border-radius: 5px; background: #e6eae3; font-weight: 700; font-size: 16px; } #volar:hover { background: #d5dbd4; }

@@ -8,8 +8,25 @@ import { asfalto, piedra, pizarra, lienzo, textura } from './texturas.js';
 
 const RAIL = 4.25; // distancia del quitamiedos al eje
 
-export function crearVias(mundo, grupo, matSuelo) {
-  const mat = new THREE.MeshStandardMaterial({ map: asfalto(), roughness: .93, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+// Rompe la repetición del asfalto (cada 12 m) con manchas fijas al mundo: zonas gastadas, polvo en los bordes y pintura comida
+function gastar(mat, ruido) {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.ruido = { value: ruido };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSuelo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuelo = (modelMatrix * vec4(position, 1.)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ruido; varying vec2 vSuelo;')
+      .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+        vec3 g1 = texture2D(ruido, vSuelo * .013).rgb, g2 = texture2D(ruido, vSuelo.yx * .11).rgb;
+        float pintura = smoothstep(.36, .60, diffuseColor.g), mancha = g1.r * .6 + g2.r * .4;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13), pintura * smoothstep(.55, .74, g2.g * .7 + g1.g * .3) * .7);
+        diffuseColor.rgb *= mix(vec3(.74, .75, .78), vec3(1.20, 1.18, 1.13), smoothstep(.28, .72, mancha));
+        float borde = abs(vMapUv.x - .5) * 2.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .17, .125), smoothstep(.80, 1.08, borde + (g2.r - .5) * .5) * .55 * (1. - pintura * .6));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (mancha - .5) * .35, .55, 1.);');
+  };
+  return mat;
+}
+
+export function crearVias(mundo, grupo, matSuelo, ruido) {
+  const mat = gastar(new THREE.MeshStandardMaterial({ ...asfalto(), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido);
   for (const v of mundo.vias) {
     const TR = 60, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012; // cada ramal, un pelo por debajo de la carretera de la que sale
     for (let a = ini; a < v.n - 1; a += TR) {
@@ -72,7 +89,7 @@ function quitamiedos(mundo, grupo) {
 }
 // Tablero de hormigón con estribos y pilas de piedra
 function puentes(mundo, grupo) {
-  const horm = new THREE.MeshStandardMaterial({ color: 0xa8a497, roughness: .95, envMapIntensity: .4, side: THREE.DoubleSide }), sill = new THREE.MeshStandardMaterial({ map: piedra(), roughness: 1, envMapIntensity: .4 }), q = {};
+  const horm = new THREE.MeshStandardMaterial({ color: 0xa8a497, roughness: .95, envMapIntensity: .4, side: THREE.DoubleSide }), sill = new THREE.MeshStandardMaterial({ ...piedra(), roughness: 1, envMapIntensity: .4 }), q = {};
   for (const v of mundo.vias) for (const [a, b] of v.puentes) {
     const p = [], idx = [], n = Math.ceil((b - a) / 2);
     for (let i = 0; i <= n; i++) { for (const [lat, y] of [[-TABLERO, -.06], [-TABLERO, -.95], [TABLERO, -.95], [TABLERO, -.06]]) { mundo.punto(v, a + (b - a) * i / n, lat, q); p.push(q.x, q.y + y, q.z); }
@@ -137,7 +154,7 @@ export function letrero(mundo, v, s, texto) {
 }
 
 export function crearPueblos(mundo, grupo) {
-  const mm = perforable(new THREE.MeshStandardMaterial({ map: piedra(), roughness: 1, envMapIntensity: .4, vertexColors: true })), mt = perforable(new THREE.MeshStandardMaterial({ map: pizarra(), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }));
+  const mm = perforable(new THREE.MeshStandardMaterial({ ...piedra(), roughness: 1, envMapIntensity: .4, vertexColors: true })), mt = perforable(new THREE.MeshStandardMaterial({ ...pizarra(), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }));
   const bloques = new Map(), r = azar(31), q = {};
   for (const e of mundo.edificios) {
     if (e.hecha) continue; // modelado aparte, en calle.js
