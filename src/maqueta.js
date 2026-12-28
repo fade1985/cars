@@ -38,14 +38,15 @@ export function perforable(mat) {
 // Color: los verdes chillones se acercan al oliva, para que el coche y las señales manden; el amarillo de la hierba seca y el de la vía no cambian
 const COLOR = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)), verde = smoothstep(.04, .42, (c.g - max(c.r, c.b)) / max(c.g, 1e-3));
   c = mix(c, vec3(1.08, 1., .62) * l, verde * .42); c *= mix(.90, 1.03, smoothstep(.0, .30, l)); }`;
-const desenfoque = (dx, dy, extra = '') => ({
+const desenfoque = (dx, dy, extra = '', final = false) => // final: sale ya a la pantalla, con su curva de tonos, y se ahorra la última pasada
+  ({
   uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, centro: { value: .5 }, fuerza: { value: 0 }, brillo: { value: null }, derrame: { value: 0 } },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse, brillo; uniform vec2 px; uniform float centro, fuerza, derrame;
     void main(){ float k = fuerza * smoothstep(.22, .7, abs(u.y - centro)); vec3 c = vec3(0.); float s = 0.;
       if (k <= 0.) { c = min(texture2D(tDiffuse, u).rgb, vec3(8.)); s = 1.; } // zona nítida: basta una lectura
       else for (int i = -4; i <= 4; i++) { float x = float(i), w = exp(-x * x * .14); c += min(texture2D(tDiffuse, u + vec2(${dx}., ${dy}.) * px * x * k).rgb, vec3(8.)) * w; s += w; }
-      c /= s; ${extra} gl_FragColor = vec4(c, 1.); }`,
+      c /= s; ${extra} gl_FragColor = vec4(c, 1.);${final ? '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n' : ''} }`,
 });
 
 export class Maqueta {
@@ -58,9 +59,9 @@ export class Maqueta {
     if (!simple) this.comp.addPass(this.estela = new PaseEstela(cam, this.contacto.rt.texture));
     if (!simple) this.comp.addPass(this.resplandor = new PaseResplandor());
     this.h = new ShaderPass(desenfoque(1, 0));
-    this.v = new ShaderPass(desenfoque(0, 1, `c += texture2D(brillo, u).rgb * derrame; ${COLOR} c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * pow(length((u - .5) * vec2(1., .85)), 2.6));`));
+    this.v = new ShaderPass(desenfoque(0, 1, `c += texture2D(brillo, u).rgb * derrame; ${COLOR} c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * pow(length((u - .5) * vec2(1., .85)), 2.6));`, simple));
     if (!simple) { this.v.uniforms.brillo.value = this.resplandor.textura; this.v.uniforms.derrame.value = .4; }
-    this.comp.addPass(this.h); this.comp.addPass(this.v); this.comp.addPass(new OutputPass());
+    this.comp.addPass(this.h); this.comp.addPass(this.v); if (!simple) this.comp.addPass(new OutputPass());
     this.#raton(gl.domElement);
   }
   #raton(el) { // arrastrar gira la vista
@@ -69,6 +70,8 @@ export class Maqueta {
     el.addEventListener('pointermove', (e) => { if (!a.activo || e.pointerId !== dedo) return; a.giro -= (e.clientX - x) * .006; a.alza = Math.min(.6, Math.max(-.35, a.alza + (e.clientY - y) * .004)); x = e.clientX; y = e.clientY; });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, (e) => { if (e.pointerId === dedo) { a.activo = false; dedo = null; } });
   }
+  // Al soltar, la vista vuelve sola a su sitio; con el coche parado se queda donde la dejes
+  recoger(dt, v) { const a = this.arrastre, k = Math.exp(-dt * .5); if (!a.activo && v > 3) { a.giro = ang(a.giro) * k; a.alza *= k; } }
   medir(w, h, pr) { this.comp.setPixelRatio(pr); this.comp.setSize(w, h); for (const p of [this.h, this.v]) p.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); this.alto = h * pr; this.ancho = w * pr; }
 
   // Coloca la cámara y el corte. `s` es el punto de la vía por el que va el coche.
@@ -78,7 +81,7 @@ export class Maqueta {
     if (ya) { this.rumbo = quiere; this.alza = V.alza; this.dist = V.dist; arrastre.giro = arrastre.alza = 0; }
     const tope = .5 * dt, e = ang(quiere - this.rumbo), sobra = Math.sign(e) * Math.max(0, Math.abs(e) - HOLGURA);
     this.rumbo += ya ? 0 : Math.max(-tope, Math.min(tope, sobra * k(1.4)));
-    if (!arrastre.activo && v > 3) { arrastre.giro = ang(arrastre.giro) * Math.exp(-dt * .5); arrastre.alza *= Math.exp(-dt * .5); }
+    this.recoger(dt, v);
     // vista adelantada: a más velocidad, más carretera por delante
     const p = m.punto(via, s + Math.min(V.dist * .3, v * .85)); const t = k(3);
     foco.x += ((fis.x * .35 + p.x * .65) - foco.x) * t; foco.z += ((fis.z * .35 + p.z * .65) - foco.z) * t; foco.y += (fis.y * .5 + p.y * .5 + .5 - foco.y) * t;

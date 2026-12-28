@@ -6,6 +6,7 @@ import { perforable } from './maqueta.js';
 import { enCalle } from './asentar.js';
 import { medidosEn } from './medidos.js';
 import { corteza } from './texturas.js';
+import { barajar, sombraLigera } from './ligero.js';
 
 // Matas de hierba alrededor de la cámara, en teselas que se reciclan
 export class Hierba {
@@ -131,14 +132,15 @@ const MEDIO = 4.7, CENTRO = 4.25, ALTA = .62; // encuadre de las láminas lejana
 export class Vegetacion {
   constructor(mundo, grupo, renderer, hojas, ruido, calidad = 1) {
     this.m = mundo; this.g = grupo; this.teselas = new Map(); this.ult = new THREE.Vector3(1e9, 0, 0); this.calidad = calidad;
-    this.radio = RADIO * (calidad < 1 ? .6 : 1); this.t = { value: 0 };
+    this.radio = RADIO * (calidad < 1 ? .6 : 1); this.cerca = calidad < 1 ? 100 : CERCA; this.t = { value: 0 };
     const viento = (m, k) => { m.onBeforeCompile = (s) => { s.uniforms.t = this.t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n float fa = instanceMatrix[3].x*.35 + instanceMatrix[3].z*.21; transformed.xz += vec2(sin(t*1.3+fa+position.y), cos(t*1.1+fa))*${k}*max(position.y-1.,0.);\n#endif`);
       s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL)); }; return perforable(m); };
     const follaje = (color) => new THREE.MeshLambertMaterial({ map: hojas, alphaTest: .4, side: THREE.DoubleSide, color, vertexColors: true, alphaToCoverage: calidad === 1 });
     const mHoja = viento(follaje(0xffffff), '.012'), mBaja = viento(follaje(0xffffff), '.03'), mTronco = materialTronco();
     const inst = (g, m, sombra, max = TOPE) => { const o = new THREE.InstancedMesh(g, m, max); o.count = 0; o.frustumCulled = false; o.castShadow = sombra; o.receiveShadow = true; o.setColorAt(0, new THREE.Color(1, 1, 1)); grupo.add(o); return o; };
-    const esp = especies(calidad < 1 ? .55 : 1);
+    const esp = especies(calidad < 1 ? .55 : 1); if (calidad < 1) for (const e of esp) barajar(e.copa, azar(3));
     this.arboles = esp.map((e) => ({ copas: inst(e.copa, mHoja, true), troncos: inst(e.tronco, mTronco, true) }));
+    if (calidad < 1) for (const a of this.arboles) sombraLigera(a.copas, .45);
     this.matas = inst(copa(azar(5), [[0, .35, 0, .6], [.55, .25, .3, .45], [-.45, .25, -.35, .48], [.1, .25, -.6, .4], [-.3, .3, .5, .42]], 26, .3, 'mata', { sombra: .35 }), mBaja, true);
     this.helechos = inst(helecho(azar(6)), mBaja, false);
     const ico = new THREE.IcosahedronGeometry(1, 5); ico.deleteAttribute('uv'); ico.deleteAttribute('normal'); const gRoca = mergeVertices(ico, 1e-3), pr = gRoca.attributes.position, sem = (x, y, z) => Math.sin(x * 2.3 + y * 1.7) * .13 + Math.sin(z * 3.1 - x * 1.9) * .1 + Math.sin(y * 4.3 + z * 2.2) * .06 + Math.sin(x * 9 + z * 7) * Math.sin(y * 8) * .02 - Math.max(0, x * .8 + z * .5 - .62) * .55 - Math.max(0, z * .85 - x * .4 - .7) * .6; // bolo redondeado, con un par de caras partidas
@@ -163,11 +165,12 @@ export class Vegetacion {
         vec3 cen = pie.xyz + vec3(0., ${CENTRO.toFixed(2)} * alt, 0.), haciaCam = normalize(cameraPosition - cen);
         vec3 der = normalize(cross(vec3(0., 1., 0.), haciaCam)), arr = cross(haciaCam, der);
         vec4 mvPosition = viewMatrix * vec4(cen + der * position.x * ${MEDIO.toFixed(2)} * tam + arr * position.y * ${MEDIO.toFixed(2)} * alt, 1.);
-        gl_Position = projectionMatrix * mvPosition; if (distance(pie.xz, ojo.xz) < ${CERCA.toFixed(1)}) gl_Position = vec4(2., 2., 2., 1.);
+        gl_Position = projectionMatrix * mvPosition; if (distance(pie.xz, ojo.xz) < ${this.cerca.toFixed(1)}) gl_Position = vec4(2., 2., 2., 1.);
         vMapUv = (uv + vec2(esp, step(.33, haciaCam.y))) / vec2(3., 2.);
         vNormal = normalize(mat3(viewMatrix) * (der * position.x * .8 + arr * position.y * .6 + haciaCam * .35 + vec3(0., .55, 0.)));`);
       s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL));
     };
+    if (this.calidad < 1) this.mLam.color.setRGB(.86, .80, .60); // más cerca se nota la diferencia de tono con los de verdad
     perforable(this.mLam);
   }
   #tesela(i, j) {
@@ -207,7 +210,7 @@ export class Vegetacion {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const t = this.teselas.get((ci + a) * 1000 + cj + b); if (!t) continue;
       const cada = (l, d, f) => { for (let k = 0; k < l.length / 6; k++) if ((l[k * 6] - cam.x) ** 2 + (l[k * 6 + 2] - cam.z) ** 2 < d * d) f(k, l[k * 6 + 5]); };
-      cada(t.arb, CERCA, (k, q) => { const e = especie(t.arb[k * 6], t.arb[k * 6 + 2], q), o = this.arboles[e], i = na[e]; if (i >= TOPE) return; na[e]++; matriz(M, t.arb, k); o.copas.setMatrixAt(i, M); o.troncos.setMatrixAt(i, M); o.copas.setColorAt(i, tinte(c, q, e)); });
+      cada(t.arb, this.cerca, (k, q) => { const e = especie(t.arb[k * 6], t.arb[k * 6 + 2], q), o = this.arboles[e], i = na[e]; if (i >= TOPE) return; na[e]++; matriz(M, t.arb, k); o.copas.setMatrixAt(i, M); o.troncos.setMatrixAt(i, M); o.copas.setColorAt(i, tinte(c, q, e)); });
       cada(t.mat, 120, (k, q) => { matriz(M, t.mat, k); if ((q * 7.1) % 1 < .42) { if (nh < TOPE) { this.helechos.setMatrixAt(nh, M); this.helechos.setColorAt(nh++, (q * 3.3) % 1 < .45 ? c.setRGB(1.25, .60, .28) : c.setRGB(.72, .72, .46)); } } else if (nm < TOPE) { this.matas.setMatrixAt(nm, M); this.matas.setColorAt(nm++, c.setRGB(.72 + q * .5, .78 + q * .22, .5 + q * .15)); } });
       cada(t.roc, 190, (k) => { if (nr >= TOPE) return; matriz(M, t.roc, k); this.rocas.setMatrixAt(nr++, M); });
     }

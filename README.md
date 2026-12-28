@@ -20,7 +20,7 @@ npm run dev
 
 ## Elegir coche
 
-En el menú, «Ver y elegir» abre el garaje: el Orion de cerca, en seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los colores están en `COCHES`, en `src/garaje.js`.
+En el menú, «Ver y elegir» abre el garaje: el coche de cerca, con dos modelos (Ford Orion y Ford Orion Ghia) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
 ## Modo dev: ver la ruta volando
 
@@ -56,10 +56,13 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas y suelos se generan por código, sin imágenes externas.
 - `src/medidos.js`: árboles medidos. En toda la ruta de El Puente a San Miguel, cada árbol está donde lo midió el IGN y con su altura; en las demás rutas se siembran con la máscara de bosque.
 - `src/coche.js`: modelo del coche, un Ford Orion de 1990-93 hecho por código a partir de fotos.
+- `tools/blender/cero/coche.py`: el Orion Ghia, modelado en Blender desde cero con seis fotos y las medidas oficiales. `blender -b --factory-startup -P tools/blender/cero/coche.py -- modelos/orion_cero.blend --juego` lo rehace y deja `public/datos/orion-ghia.glb`; después hay que ejecutar `node tools/sombras.mjs ghia`. La chapa está en `piel.py`, las ruedas en `rueda.py` y, en `medir/`, los puntos marcados en las fotos y el cálculo de las cámaras.
 - `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. `src/mapa.js` sombrea el relieve del mapa a partir de `relieve.bin`.
 - `crearCuadro`, en `src/interfaz.js`: cuadro de instrumentos del Orion, dibujado en SVG con las medidas de una foto. El cuentakilómetros total se guarda entre partidas; gasolina y temperatura son solo decorativas.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
+- `src/ligero.js`: lo que aligera el juego en el móvil: coche sencillo para las cámaras de lejos, un solo bulto para su sombra y menos hojas en la de los árboles.
 - `src/tactil.js`: banda de giro y pedales en pantalla. `src/movil.js`: pantalla completa y que no se apague al conducir. `public/manifest.webmanifest` y `public/iconos/` (de `tools/iconos.py`) son para instalarlo.
+- `tools/sombras.mjs`: calcula las sombras que el coche se da a sí mismo (`public/datos/orion.bin` y `orion-ghia.bin`). Hay que ejecutarlo con `node tools/sombras.mjs` cada vez que cambie la forma en `src/coche.js` o en el modelo de Blender; una prueba avisa si se olvida.
 - `tools/`: generación de `public/datos/` a partir de datos abiertos. Solo hace falta para cambiar las zonas (`lago` y `lomba`) o sus rutas:
 
 ```bash

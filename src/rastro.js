@@ -71,7 +71,7 @@ function crearTrozos(esc, altura) {
 function crearHuellas(esc, altura) {
   const N = 900, p = new Float32Array(N * 12), o = new Float32Array(N * 12), idx = []; for (let i = 0; i < N; i++) { const a = i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const g = new THREE.BufferGeometry(), ap = new THREE.BufferAttribute(p, 3), ao = new THREE.BufferAttribute(o, 3); g.setAttribute('position', ap); g.setAttribute('o', ao); g.setIndex(idx); // o: fuerza, lado y si es tierra
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
     vertexShader: 'attribute vec3 o; varying vec3 v; void main(){ v = o; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec3 v; void main(){ float a = v.x * smoothstep(1., .55, abs(v.y)); gl_FragColor = vec4(mix(vec3(1.), mix(vec3(.16, .16, .18), vec3(.42, .36, .30), v.z), a), 1.); }' })); m.frustumCulled = false; esc.add(m);
   let k = 0, antes = null; const ult = [null, null];

@@ -1,8 +1,9 @@
-// Garaje: el coche solo, de cerca, para elegir el color. Arrastrar lo rodea; rueda del ratón o pellizco, acerca.
+// Garaje: el coche solo, de cerca, para elegir modelo y color. Arrastrar lo rodea; rueda del ratón o pellizco, acerca.
 import * as THREE from 'three';
 import { lienzo, textura } from './texturas.js';
+import { MODELOS } from './modelos.js';
 
-// Coches que se pueden elegir. De momento hay un modelo, el Orion, en varios colores. `metal`: cuánto metalizado lleva la pintura
+// Colores que se pueden elegir; los modelos están en modelos.js. `metal`: cuánto metalizado lleva la pintura
 export const COCHES = [
   { id: 'azul', nombre: 'Azul grisáceo', color: 0x6a7f9c, metal: .45 },
   { id: 'plata', nombre: 'Plateado', color: 0xa4abb0, metal: .6 },
@@ -11,10 +12,12 @@ export const COCHES = [
   { id: 'verde', nombre: 'Verde oscuro', color: 0x1f4a38, metal: .4 },
   { id: 'negro', nombre: 'Negro', color: 0x15171a, metal: 0 },
 ];
-const CLAVE = 'sanabria.coche';
+const CLAVE = 'sanabria.coche', CLAVE_MODELO = 'sanabria.modelo';
 export const elegido = {
   get coche() { let id = this.id; try { id = localStorage.getItem(CLAVE) || id; } catch {} return COCHES.find(c => c.id === id) || COCHES[0]; },
   set coche(c) { this.id = c.id; try { localStorage.setItem(CLAVE, c.id); } catch {} },
+  get modelo() { let id = this.idModelo; try { id = localStorage.getItem(CLAVE_MODELO) || id; } catch {} return MODELOS.find(m => m.id === id) || MODELOS[0]; },
+  set modelo(m) { this.idModelo = m.id; try { localStorage.setItem(CLAVE_MODELO, m.id); } catch {} },
 };
 
 const VISTAS = { delante: [Math.PI - .62, .17], costado: [Math.PI / 2, .1], detras: [.62, .2] }; // giro y altura de la cámara; el morro mira a -z
@@ -74,15 +77,23 @@ export function crearGaraje(gl, coche) {
 // Panel del garaje y botón del menú
 export function crearSelector(coche, garaje, abrir, cerrar) {
   const $ = (i) => document.getElementById(i), css = (c) => '#' + c.color.toString(16).padStart(6, '0');
+  const marca = (l, k) => l.forEach((b, i) => { b.setAttribute('aria-checked', i === k); b.tabIndex = i === k ? 0 : -1; });
+  const flechas = (caja, l) => caja.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const b = l[(l.indexOf(document.activeElement) + d + l.length) % l.length]; b.focus(); b.click(); });
+  const modelos = MODELOS.map((m) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.textContent = m.nombre; b.onclick = () => cambiar(m); return b; });
+  const puesto = () => { const m = coche.modelo; marca(modelos, MODELOS.indexOf(m)); $('nombre').textContent = m.nombre; $('coche').querySelector('b').textContent = m.nombre; };
+  async function cambiar(m) {
+    marca(modelos, MODELOS.indexOf(m)); $('nombre').textContent = coche.modelo === m ? m.nombre : 'Cargando…';
+    try { if (await coche.usar(m)) { elegido.modelo = m; puesto(); } } catch (e) { console.warn(e); puesto(); $('nombre').textContent = 'No se ha podido cargar'; }
+  }
   const botones = COCHES.map((c) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.innerHTML = `<i style="background:${css(c)}"></i>${c.nombre}`; b.onclick = () => elegir(c); return b; });
   function elegir(c) {
     elegido.coche = c; coche.pintar(c.color, c.metal);
-    botones.forEach((b, i) => { const on = COCHES[i] === c; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+    marca(botones, COCHES.indexOf(c));
     $('coche').querySelector('i').style.background = css(c); $('coche').querySelector('span').textContent = c.nombre;
   }
   $('colores').append(...botones);
-  $('colores').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = (COCHES.indexOf(elegido.coche) + d + COCHES.length) % COCHES.length; elegir(COCHES[i]); botones[i].focus(); });
+  $('modelos').append(...modelos); flechas($('modelos'), modelos); flechas($('colores'), botones);
   for (const b of $('vistas').children) b.onclick = () => b.dataset.v ? garaje.vista(b.dataset.v) : garaje.acercar(+b.dataset.z);
-  $('coche').onclick = abrir; $('listo').onclick = cerrar; elegir(elegido.coche);
+  $('coche').onclick = abrir; $('listo').onclick = cerrar; elegir(elegido.coche); puesto();
   return { mostrar(v) { const e = $('garaje'), antes = !e.hidden; if (v === antes) return; e.hidden = !v; if (v) botones.find(b => b.tabIndex === 0).focus(); else $('coche').focus(); } };
 }

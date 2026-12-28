@@ -104,6 +104,7 @@ export function crearMenu(zonas, conducir, camara) {
 // Cuadro del Ford Orion, con las posiciones y los ángulos medidos sobre una foto del original (0° arriba).
 // En pantalla táctil sale recortado a las dos esferas grandes y con la velocidad también en cifras.
 const KM = 'sanabria.km', KM0 = 19210; // el cuentakilómetros arranca donde el de la foto y sigue entre partidas
+const cambia = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); }; // escribir lo mismo también obliga a repintar
 function crearCuadro() {
   const corto = document.documentElement.classList.contains('tactil'), X = corto ? 336 : 490, W = X - 8;
   const en = (cx, cy, r, a) => { a = (a - 90) * Math.PI / 180; return `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`; };
@@ -128,7 +129,7 @@ function crearCuadro() {
       + sector('rojo', 432, 229, 34, 41, aTemp(1), aTemp(.88)) + sector('frio', 432, 229, 34, 41, aTemp(.1), aTemp(0)) + sector('banda', 432, 229, 34, 41, aTemp(.88), aTemp(.1)) + `<path id="cArco" d="M${en(432, 229, 36, aTemp(.86))}A36 36 0 0 1 ${en(432, 229, 36, aTemp(.12))}"/><text class="normal"><textPath href="#cArco" startOffset="50%">NORMAL</textPath></text>`
       + '<path class="icono" d="M433 214V205M434 207H437M434 210H437M425.5 214.5Q427 213 428.5 214.5T431 214.5M435.5 214.5Q437 213 438.5 214.5T441 214.5M425.5 218.5Q427.5 217 429.5 218.5T433.5 218.5T437.5 218.5T441 218.5"/><circle class="bulbo" cx="433" cy="213.6" r="2"/>' + aguja('aTemp', 432, 229, 34, 9));
   const cifras = (id, x, n) => $(id)?.setAttribute('x', Array.from({ length: n }, (_, i) => (x + 3.9 + i * 8.4).toFixed(1)).join(' ')); cifras('total', 265, 5); cifras('parcial', 265, 4);
-  const gira = (id, cx, cy, a) => $(id).setAttribute('transform', `rotate(${a.toFixed(1)} ${cx} ${cy})`);
+  const gira = (id, cx, cy, a) => cambia($(id), 'transform', `rotate(${(corto ? Math.round(a * 2) / 2 : a).toFixed(1)} ${cx} ${cy})`);
   let km = 0, sAnt = 0, tAnt = 0, temp = .05, ultP = -1; try { km = +localStorage.getItem(KM) || 0; } catch {}
   return {
     empezar(s) { sAnt = s; tAnt = 0; ultP = -1; },
@@ -160,10 +161,10 @@ export function crearHud() {
       if (v !== ultV) { ultV = v; if ($('vel')) $('vel').textContent = v; } if (T !== ultT) $('tiempo').textContent = ultT = T; if (M !== ultM) $('marcha').textContent = ultM = M;
       cuadro.poner(f.rpm, Math.abs(f.velocidad) * 3.6, s, t, s - ruta.ini);
       gl += (f.axLargo / 9.81 - gl) * .15; gt += (-f.velocidad * f.giro / 9.81 - gt) * .15; const g = Math.hypot(gl, gt), q = 40 / Math.max(1.1, g);
-      $('bola').setAttribute('transform', `translate(${(-gt * q).toFixed(1)} ${(gl * q).toFixed(1)})`); $('fuerza').classList.toggle('limite', Math.abs(gt) > .62); const G = g.toFixed(1).replace('.', ',') + ' g'; if ($('ge').textContent !== G) $('ge').textContent = G;
+      cambia($('bola'), 'transform', `translate(${(-gt * q).toFixed(1)} ${(gl * q).toFixed(1)})`); $('fuerza').classList.toggle('limite', Math.abs(gt) > .62); const G = g.toFixed(1).replace('.', ',') + ' g'; if ($('ge').textContent !== G) $('ge').textContent = G;
       const D = `${ruta.ref}, km ${km(Math.max(0, s - ruta.ini))}. ${vista}`; if (D !== ultD) $('donde').textContent = ultD = D;
-      $('rec').firstElementChild.setAttribute('width', Math.max(0, Math.min(100, (s - ruta.ini) / (ruta.fin - ruta.ini) * 100)).toFixed(1));
-      const c = $('mini').lastElementChild; c.setAttribute('cx', f.x.toFixed(0)); c.setAttribute('cy', f.z.toFixed(0));
+      cambia($('rec').firstElementChild, 'width', Math.max(0, Math.min(100, (s - ruta.ini) / (ruta.fin - ruta.ini) * 100)).toFixed(1));
+      const c = $('mini').lastElementChild; cambia(c, 'cx', f.x.toFixed(0)); cambia(c, 'cy', f.z.toFixed(0));
     },
     // señal de velocidad junto al coche cuando toca frenar
     senal(a, x, y) {

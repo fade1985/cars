@@ -10,8 +10,8 @@ import { crearCielo, crearAgua, SOL, BRUMA } from './cielo.js';
 import { crearVias, crearPueblos, arco, letrero, chocarVia } from './via.js';
 import { asentar } from './asentar.js';
 import { crearCalles } from './calle.js';
-import { crearCoche } from './coche.js';
-import { crearGaraje, crearSelector } from './garaje.js';
+import { crearFlota } from './modelos.js';
+import { crearGaraje, crearSelector, elegido } from './garaje.js';
 import { crearControles } from './controles.js';
 import { crearMovil } from './movil.js';
 import { Sonido } from './sonido.js';
@@ -57,6 +57,7 @@ async function arrancar() {
     const e = { agua: crearAgua(m, nz), terreno: new Terreno(m, g, suelo, nz), veg: new Vegetacion(m, g, gl, hoja, nz, movil ? .6 : 1), hierba: new Hierba(m, g, movil ? .5 : 1) }; g.add(crearHorizonte(m, lejos), e.agua);
     crearVias(m, g, e.terreno.mat, nz); avance();
     for (const [id, s, t] of z.letreros) { const r = m.rutas.find(r => r.id === id); g.add(letrero(m, r.via, r.ini + s, t)); }
+    g.traverse(o => { if (!e.hierba.libres.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); // nada de esto se mueve: no hace falta recalcular dónde está
     g.visible = false; esc.add(g); z.escena = Object.assign(e, { g });
   }
   function activar(z) {
@@ -65,7 +66,7 @@ async function arrancar() {
   }
   let maq, fis; await montar(zonas[0], suma); activar(zonas[0]);
   maq = new Maqueta(gl, esc, cam, mundo, movil); await espera();
-  const coche = crearCoche(), garaje = crearGaraje(gl, coche); suma();
+  const coche = crearFlota(movil), garaje = crearGaraje(gl, coche); await coche.usar(elegido.modelo).catch(e => console.warn('Se queda el Orion:', e)); suma();
 
   fis = new Fisica(mundo); fis.obstaculos = (x, z, r, f) => { chocarVia(mundo, x, z, r, (nx, nz, d) => f(nx, nz, d, true)); veg.chocar(x, z, r, f); }; // contra hierro o piedra saltan chispas
   const son = new Sonido(), hud = crearHud(), arcos = new THREE.Group(); esc.add(arcos);
@@ -77,7 +78,7 @@ async function arrancar() {
 
   // Deja la ruta lista y cargada, con el coche en el punto s
   async function preparar(r, s) {
-    esc.add(coche.raiz); J.ruta = r; J.manual = volante.modo === 'yo'; document.documentElement.classList.toggle('manual', J.manual); J.t = 0; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
+    esc.add(coche.raiz); J.ruta = r; J.manual = volante.modo === 'yo'; document.documentElement.classList.toggle('manual', J.manual); J.t = 0; if (a30) { a30 = false; toca = crearRitmo(60); } lento = 1 / 60; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
     if (!r.zona.escena) { let n = 0; try { await montar(r.zona, () => carga(++n / 5 * .5)); } catch (e) { console.error(e); carga(1); estado('menu'); dev?.cerrar(); cartel('Sin carretera', 'No se han podido cargar los datos de esta ruta. Comprueba la conexión y vuelve a intentarlo.', [['Volver', () => {}]]); return false; } }
     if (mundo !== r.zona.mundo) activar(r.zona);
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
@@ -136,18 +137,19 @@ async function arrancar() {
     if (J.s >= J.ruta.fin) llegada();
   }
 
-  const ojo = new THREE.Vector3(), mira = new THREE.Vector3(), q = new THREE.Vector3(); let rumboCam = 0, yCam = 0, temblor = 0;
+  const ojo = new THREE.Vector3(), mira = new THREE.Vector3(), q = new THREE.Vector3(); let rumboCam = 0, rumboVe = 0, yCam = 0, temblor = 0; // rumboVe: hacia donde mira la cámara, con lo que se haya girado a mano
   function encuadrar(dt, fis) {
     if (J.camara < VISTAS.length) { maq.encuadrar(dt, J.camara, fis, J.ruta.via, J.s); return; }
     maq.quitar();
     const v = Math.abs(fis.velocidad), rapido = Math.min(1, v / 45);
     const marcha = v > 3 ? Math.atan2(-fis.vx, -fis.vz) : fis.rumbo; let obj = fis.velocidad < -1 ? fis.rumbo : fis.rumbo + ang(marcha - fis.rumbo) * .45;
-    if (camReinicia) { rumboCam = obj; yCam = fis.y; camReinicia = false; } rumboCam += ang(obj - rumboCam) * (1 - Math.exp(-dt * 5.5)); yCam += (fis.y - yCam) * (1 - Math.exp(-dt * 12));
+    const a = maq.arrastre; if (camReinicia) { rumboCam = obj; yCam = fis.y; a.giro = a.alza = 0; camReinicia = false; } rumboCam += ang(obj - rumboCam) * (1 - Math.exp(-dt * 5.5)); yCam += (fis.y - yCam) * (1 - Math.exp(-dt * 12));
     temblor = Math.max(fis.golpe * .12, temblor * Math.exp(-dt * 8), (fis.firme === 'campo' ? .02 : fis.firme === 'grava' ? .008 : 0) * rapido); const tb = () => (Math.random() - .5) * temblor;
-    if (J.camara === VISTAS.length) {
-      const d = 5.1 + rapido * .7, h = 1.72, s = Math.sin(rumboCam), c = Math.cos(rumboCam);
+    rumboVe = rumboCam;
+    if (J.camara === VISTAS.length) { // arrastrar la hace rodear el coche; desde más alto mira más cerca, para no perderlo por abajo
+      maq.recoger(dt, v); rumboVe += a.giro; const D = 5.1 + rapido * .7, sube = Math.atan2(1.72, D) + a.alza, R = Math.hypot(1.72, D), d = R * Math.cos(sube), h = R * Math.sin(sube), lejos = 6 * (1 - Math.max(0, a.alza) * 1.5), s = Math.sin(rumboVe), c = Math.cos(rumboVe);
       ojo.set(fis.x + s * d, yCam + h, fis.z + c * d); const suelo = mundo.altura(ojo.x, ojo.z) + .7; if (ojo.y < suelo) ojo.y = suelo;
-      mira.set(fis.x - s * 6, yCam + 1.0 + Math.tan(fis.pend) * 6 * .8, fis.z - c * 6); if (movil && cam.aspect > 1) mira.y -= .9; cam.position.copy(ojo).add(q.set(tb(), tb(), tb())); cam.up.set(0, 1, 0); cam.lookAt(mira); cam.fov = 58 + rapido * 13;
+      mira.set(fis.x - s * lejos, yCam + 1.0 + Math.tan(fis.pend) * lejos * .8 * Math.cos(a.giro), fis.z - c * lejos); if (movil && cam.aspect > 1) mira.y -= .9; cam.position.copy(ojo).add(q.set(tb(), tb(), tb())); cam.up.set(0, 1, 0); cam.lookAt(mira); cam.fov = 58 + rapido * 13;
     } else { coche.caja.updateWorldMatrix(true, false); cam.position.set(0, 1.13, -.72).applyMatrix4(coche.caja.matrixWorld).add(q.set(tb(), tb(), tb())); mira.set(0, .98, -10).applyMatrix4(coche.caja.matrixWorld); cam.up.set(0, 1, 0).transformDirection(coche.caja.matrixWorld); cam.lookAt(mira); cam.fov = 68 + rapido * 8; }
     if (cam.aspect < 1) cam.fov = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.min(1.5, 1 / cam.aspect)) * 360 / Math.PI; // de pie, el coche no llena el ancho y se ven las cunetas
     cam.updateProjectionMatrix();
@@ -174,10 +176,10 @@ async function arrancar() {
   let toca = crearRitmo(60), a30 = false; const MINIMO = movil ? 1 : .8; let ult = performance.now(), lento = 0, tAgua = 0;
   function cuadro(ahora) {
     requestAnimationFrame(cuadro); if (!toca(ahora)) return; const real = (ahora - ult) / 1000; ult = ahora; const dt = Math.min(.05, Math.max(0, real)), activo = ['cuenta', 'marcha', 'meta'].includes(J.estado);
-    son.actualizar(fis, activo); const mando = J.mando ? J.mando() : ctl.leer(); if (J.estado === 'garaje') { sinNubes(); garaje.dibujar(dt); } if (J.estado === 'volar') dibujar(dt); if (!activo) return;
+    son.actualizar(fis, activo); const mando = J.mando ? J.mando() : ctl.leer(); if (J.estado === 'garaje') { sinNubes(); coche.deLejos(false); garaje.dibujar(dt); } if (J.estado === 'volar') dibujar(dt); if (!activo) return;
     mover(dt, mando); dibujar(dt);
-    lento = lento * .97 + real * .03; if (lento > 1 / 38 && J.t > 3) { // si va justo, baja la resolución; y si en el móvil no basta, mejor 30 fps fijos que saltos entre 30 y 60
-      if (pr > MINIMO) { pr = Math.max(MINIMO, pr * .85); lento = 1 / 60; medir(); } else if (movil && !a30) { a30 = true; toca = crearRitmo(30); }
+    lento = lento * .97 + Math.min(real, 1 / 15) * .03; if (lento > 1 / (movil && pr > MINIMO ? 50 : 38) && J.t > 3) { // si va justo, baja la resolución; y si en el móvil no basta, mejor 30 fps fijos que saltos entre 30 y 60
+      if (pr > MINIMO) { pr = Math.max(MINIMO, pr * .85); lento = 1 / 60; medir(); } else if (movil && !a30) { a30 = true; toca = crearRitmo(30); } // hasta la próxima salida
     }
   }
   function dibujar(dt) {
@@ -185,11 +187,11 @@ async function arrancar() {
     const vuela = J.estado === 'volar'; if (vuela) dev.mover(dt); else { coche.actualizar(f, 1 - Math.exp(-dt * 22)); encuadrar(dt, f); hud.actualizar(f, J.s, J.t, nombreVista()); }
     if (J.freno && !vuela) { cam.updateMatrixWorld(); pt.set(f.x, f.y + 1.6, f.z).project(cam); hud.senal(J.freno, (pt.x * .5 + .5) * innerWidth, (.5 - pt.y * .5) * innerHeight); } else hud.senal(null);
     const foco = vuela ? dev.foco : J.camara < VISTAS.length ? maq.foco : cam.position;
-    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco, 2); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
+    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco, movil ? 1 : 2); coche.deLejos(vuela || J.camara < VISTAS.length); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
     cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
     const S = vuela ? dev.sombra : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = vuela || J.camara < VISTAS.length ? 0 : 28;
     if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
-    sol.target.position.set(Math.round((foco.x - Math.sin(rumboCam) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboCam) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
+    sol.target.position.set(Math.round((foco.x - Math.sin(rumboVe) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboVe) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
     maq.dibujar(dt, !vuela && J.camara >= VISTAS.length ? coche.raiz.matrixWorld : null);
   }
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('volar')) {
