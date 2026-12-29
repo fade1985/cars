@@ -136,6 +136,25 @@ function suelo(base, sem, pinta) {
   }));
 }
 const guijarros = (g, r, vuelta, n, cuantos) => { for (let i = 0; i < cuantos; i++) { const a = 2 + r() * r() * 9, v = 120 + r() * 80, k = r() * 3; vuelta(r() * n, r() * n, 14, () => { g.rotate(k); g.fillStyle = 'rgba(25,18,10,.45)'; g.beginPath(); g.ellipse(1.5, 2, a, a * .7, 0, 0, 6.3); g.fill(); g.fillStyle = `rgb(${v | 0},${v * .95 | 0},${v * .85 | 0})`; g.beginPath(); g.ellipse(0, 0, a, a * .68, 0, 0, 6.3); g.fill(); }); } };
+// Jabre, la arena que suelta el granito, con piedras a medio enterrar. Las piedras son lo más claro: terreno.js usa esa claridad como altura para que asomen antes que la arena.
+export const roquedo = () => suelo('#74634a', 45, (g, r, vuelta, n) => {
+  const mota = (cuantas, tam, tinta) => g.createPattern(lienzo(256, 256, (p) => { for (let i = 0; i < cuantas; i++) { p.fillStyle = tinta(r()); const t = tam * (.6 + r() * .8); p.fillRect(r() * 256, r() * 256, t, t); } }), 'repeat'); // el grano va en un dibujo repetido: punto a punto tardaba demasiado al cargar
+  g.fillStyle = mota(1100, 2.8, (v) => `rgba(${70 + v * 120 | 0},${63 + v * 108 | 0},${52 + v * 89 | 0},.38)`); g.fillRect(0, 0, n, n); const grano = mota(3600, 1.6, (v) => v < .4 ? 'rgba(52,48,44,.38)' : 'rgba(224,214,198,.30)');
+  guijarros(g, r, vuelta, n, 1000);
+  for (let i = 0; i < 190; i++) { // primero los bloques grandes; los pequeños caen encima y entre medias
+    const R = i < 16 ? 95 + r() * 75 : i < 60 ? 32 + r() * 42 : 8 + r() ** 2 * 26, a = r() * 6.283, chato = .60 + r() * .38, v = 128 + r() * 42, cal = r() * .07, lados = 5 + r() * 3.4 | 0, borde = Array.from({ length: lados }, () => .72 + r() * .42), gajo = r() * .5, liq = Array.from({ length: 2 + R / 9 | 0 }, () => [r() * 6.283, Math.sqrt(r()) * .8, .05 + r() * .20, r()]), grietas = Array.from({ length: R > 80 ? 3 : R > 40 ? 1 : 0 }, () => [r() * 3.14, (r() - .5) * .9, (r() - .5) * .3]);
+    const forma = (k) => { const p = (j) => { const q = (j % lados) / lados * 6.283, d = R * k * borde[j % lados]; return [Math.cos(q) * d, Math.sin(q) * d * chato]; }; g.beginPath(); for (let j = 0; j < lados; j++) { const [x, y] = p(j), [X, Y] = p(j + 1); const f = .14; if (j) g.lineTo(x + (p(j - 1)[0] - x) * f, y + (p(j - 1)[1] - y) * f); else g.moveTo(x, y); g.quadraticCurveTo(x, y, x + (X - x) * f, y + (Y - y) * f); } g.closePath(); }; // bloque anguloso de cantos apenas matados
+    vuelta(r() * n, r() * n, R * 1.4, () => { g.rotate(a);
+      for (const [k, o] of [[1.14, .20], [1.07, .32], [1.02, .5]]) { g.fillStyle = `rgba(30,22,13,${o})`; forma(k); g.fill(); } // la tierra se hunde alrededor
+      const q = g.createRadialGradient(0, 0, R * .2, 0, 0, R); q.addColorStop(0, `rgb(${v + 16 | 0},${(v + 14) * (1 - cal) | 0},${(v + 8) * (1 - cal * 2.4) | 0})`); q.addColorStop(1, `rgb(${v - 26 | 0},${(v - 28) * (1 - cal) | 0},${(v - 33) * (1 - cal * 2.4) | 0})`); g.fillStyle = q; forma(1); g.fill();
+      g.save(); forma(1); g.clip();
+      g.fillStyle = 'rgba(40,34,28,.26)'; g.fillRect(-R * 1.2, R * chato * gajo, R * 2.4, R); // una cara más hundida
+      g.fillStyle = grano; g.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
+      for (const [b, d, t, c] of liq) { g.fillStyle = c < .55 ? 'rgba(150,158,126,.42)' : c < .8 ? 'rgba(66,68,56,.42)' : 'rgba(182,150,62,.45)'; g.beginPath(); g.ellipse(Math.cos(b) * d * R, Math.sin(b) * d * R * chato, t * R, t * R * .7, b, 0, 6.3); g.fill(); }
+      for (const [b, d, c] of grietas) { g.save(); g.rotate(b); g.strokeStyle = 'rgba(34,28,22,.75)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(-R * 1.2, d * R); g.lineTo(0, (d + c) * R); g.lineTo(R * 1.2, d * R); g.stroke(); g.restore(); }
+      g.restore(); });
+  }
+});
 export const pradera = () => suelo('#7d6b41', 41, (g, r, vuelta, n) => {
   guijarros(g, r, vuelta, n, 260); g.lineCap = 'round';
   for (let i = 0; i < 5200; i++) { // matas de briznas: verdes abajo, pajizas encima

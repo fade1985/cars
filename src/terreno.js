@@ -1,6 +1,7 @@
 // Terreno en árbol de cuadrantes: cuanto más cerca de la cámara, malla más fina.
 import * as THREE from 'three';
-import { pradera, hojarasca } from './texturas.js';
+import { pradera, hojarasca, roquedo } from './texturas.js';
+let suelos; const pintados = () => suelos ||= { prado: { value: pradera() }, hojar: { value: hojarasca() }, roque: { value: roquedo() } }; // todas las zonas comparten los mismos dibujos
 const SEG = 50, NIVELES = [2000, 1000, 500, 250, 125]; // lado de las teselas en metros
 
 export class Terreno {
@@ -11,9 +12,9 @@ export class Terreno {
     const mascara = new THREE.DataTexture(tr, mundo.nm, mundo.nm); mascara.magFilter = mascara.minFilter = THREE.LinearFilter; mascara.needsUpdate = true;
     this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35 });
     this.mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, prado: { value: pradera() }, hojar: { value: hojarasca() }, nivel: { value: mundo.nivel } }); // el nivel va como uniforme: Three comparte el programa entre zonas
+      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, ...pintados(), nivel: { value: mundo.nivel } }); // el nivel va como uniforme: Three comparte el programa entre zonas
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float via; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix*vec4(position,1.)).xyz; vN = normal; vVia = via;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar; varying float vVia; varying vec3 vP; varying vec3 vN;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar, roque; varying float vVia; varying vec3 vP; varying vec3 vN;')
         .replace('#include <map_fragment>', /* glsl */`
           vec2 u = (vP.xz + ${mundo.medio.toFixed(1)}) / ${(mundo.medio * 2).toFixed(1)};
           float dist = length(vP - cameraPosition), cer = exp(-dist*.012), med = exp(-dist*.0022);
@@ -22,15 +23,30 @@ export class Terreno {
           vec3 sat = texture2D(suelo, vec2(uw.x, 1.-uw.y)).rgb; sat = pow(sat, vec3(1.3)) * .85;
           vec3 mk = texture2D(masc, uw).rgb;
           float pend = 1. - normalize(vN).y;
-          float roca = clamp(smoothstep(.55,.95, mk.g*.9 + (r2.g-.5)*1.1) * .8 + smoothstep(.16,.34, pend + (r2.r-.5)*.12), 0., 1.);
-          float bos = smoothstep(.2,.6, mk.r);
+          float bos = smoothstep(.15,.5, mk.r);
+          // la máscara «roca» viene del satélite y solo dice que ahí hay poco verde: es pasto seco, brezo y, a corros o en lo empinado, granito y jabre
+          float seco = smoothstep(.3,.8, mk.g + (r2.g-.5)*.5), corro = smoothstep(.50,.66, r3.r*.55 + r2.r*.45 + (r1.r-.5)*.12);
+          float roca = clamp(seco * corro * (1. - bos*.45) + smoothstep(.17,.36, pend + (r2.r-.5)*.30), 0., 1.);
           // cada textura se lee a dos escalas y girada para que no se note la repetición
           vec2 g1 = vP.xz / 6., g2 = mat2(.8, .6, -.6, .8) * vP.xz / 14.5; float mz = smoothstep(.35, .65, r2.g);
           vec3 pr = mix(texture2D(prado, g1).rgb, texture2D(prado, g2).rgb, mz), hj = mix(texture2D(hojar, g1).rgb, texture2D(hojar, g2).rgb, mz);
+          // en lo empinado la roca se proyecta de lado, que desde arriba saldría estirada
+          vec3 an = abs(normalize(vN)); float lado = smoothstep(.10,.20, pend), eje = smoothstep(.42,.58, an.x / (an.x + an.z + 1e-4));
+          vec3 rq = vec3(.19), px = dFdx(vP), py = dFdy(vP); mat2 gi = mat2(.8, .6, -.6, .8); // solo se lee donde hay roca, y de lado solo en lo empinado; por eso el nivel de detalle va a mano
+          if (roca > .001) {
+            if (lado < .999) rq = mix(textureGrad(roque, g1, px.xz / 6., py.xz / 6.).rgb, textureGrad(roque, g2, gi * px.xz / 14.5, gi * py.xz / 14.5).rgb, mz);
+            if (lado > .001) rq = mix(rq, mix(textureGrad(roque, vP.xy / 11., px.xy / 11., py.xy / 11.).rgb, textureGrad(roque, vP.zy / 11., px.zy / 11., py.zy / 11.).rgb, eje) * (.62 + .76*r2.b), lado);
+          }
           vec3 hierba = pr * mix(vec3(.62,.80,.52), vec3(1.06,.98,.92), smoothstep(.3, .7, r2.r*.7 + r3.g*.35));
           vec3 hoja = hj * mix(vec3(.66,.76,.66), vec3(1.0,.95,.90), r2.r);
-          vec3 gran = mix(vec3(.12,.11,.095), vec3(.27,.255,.225), r1.r*.5 + r2.g*.5) * (.72 + .5*r1.b);
-          float bh = smoothstep(.25, .75, bos + (r1.g - .5) * .5);
+          float calva = smoothstep(.44,.64, r2.g*.5 + r1.r*.3 + r3.g*.2) * seco;
+          float brezo = smoothstep(.50,.62, r3.b*.4 + r2.b*.2 + r2.r*.4) * seco;
+          hierba = mix(hierba, pr * vec3(.98,.93,.80), seco * .7); hierba = mix(hierba, hj * vec3(.60,.53,.48), brezo * .5); hierba = mix(hierba, vec3(.30,.245,.17) * (.62 + .7*r1.b), calva * .7);
+          float alto = dot(rq, vec3(.33)); // en la textura, lo claro son las piedras: asoman antes que la arena
+          vec3 gran = rq * mix(vec3(.70,.68,.64), vec3(.98,.94,.87), r2.g);
+          float musgo = smoothstep(.50,.66, r2.g*.6 + r1.r*.4) * bos; gran = mix(gran, vec3(.56,.62,.27) * (alto + .02), musgo * .6); gran = mix(hj * .75, gran, max(1. - bos, smoothstep(.10,.19, alto))); // bajo los árboles, los huecos se llenan de hojas hoja = mix(hoja, vec3(.55,.72,.26) * (dot(hj, vec3(.4)) + .02), musgo * .35);
+          roca = smoothstep(.0, 1., clamp(roca * 2.2 - .6 + (alto - .19) * 2.4 * (1. - abs(roca*2. - 1.)), 0., 1.));
+          float bh = smoothstep(.25, .75, bos + (r1.g - .5) * .5 + (dot(hj, vec3(.33)) - .12) * 1.2);
           vec3 cerca = mix(mix(hierba, hoja, bh * .85), gran, roca);
           float lum = dot(sat, vec3(.33));
           cerca *= mix(1., clamp(lum/.06, .6, 1.6), .5);
