@@ -180,6 +180,19 @@ export function crearPueblos(mundo, grupo) {
   }
 }
 
+// Metros libres desde (x, z) en la dirección (dx, dz), hasta `d`, antes de topar con una casa o una tapia más alta que `alto`
+export function despejado(mundo, x, z, dx, dz, d, alto, margen = .35) {
+  for (const e of mundo.casasCerca(x, z)) {
+    if ((e.objeto ? 2.2 : e.alto) < alto) continue;
+    const c = Math.cos(e.ang), s = Math.sin(e.ang), ox = x - e.x, oz = z - e.z; let entra = 0, sale = d;
+    for (const [o, v, m] of [[ox * c + oz * s, dx * c + dz * s, e.a / 2 + margen], [-ox * s + oz * c, -dx * s + dz * c, e.b / 2 + margen]]) {
+      if (Math.abs(v) < 1e-6) { if (Math.abs(o) > m) sale = -1; continue; }
+      const p = (-m - o) / v, q = (m - o) / v; entra = Math.max(entra, Math.min(p, q)); sale = Math.min(sale, Math.max(p, q));
+    }
+    if (entra > 0 && entra < sale) d = entra; // si ya se está dentro del margen (pegado a la pared), no cuenta
+  }
+  return d;
+}
 // Choques con quitamiedos y casas
 export function chocarVia(mundo, x, z, r, golpe) {
   for (const p of mundo.cerca(x, z, 9)) {

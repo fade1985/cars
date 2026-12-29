@@ -7,7 +7,7 @@ import { Terreno, crearHorizonte } from './terreno.js';
 import { Vegetacion, Hierba } from './vegetacion.js';
 import { moverNubes, sinNubes } from './nubes.js';
 import { crearCielo, crearAgua, SOL, BRUMA } from './cielo.js';
-import { crearVias, crearPueblos, arco, letrero, chocarVia } from './via.js';
+import { crearVias, crearPueblos, arco, letrero, chocarVia, despejado } from './via.js';
 import { asentar } from './asentar.js';
 import { crearCalles } from './calle.js';
 import { crearFlota } from './modelos.js';
@@ -137,17 +137,19 @@ async function arrancar() {
     if (J.s >= J.ruta.fin) llegada();
   }
 
-  const ojo = new THREE.Vector3(), mira = new THREE.Vector3(), q = new THREE.Vector3(); let rumboCam = 0, rumboVe = 0, yCam = 0, temblor = 0; // rumboVe: hacia donde mira la cámara, con lo que se haya girado a mano
+  const ojo = new THREE.Vector3(), mira = new THREE.Vector3(), q = new THREE.Vector3(); let rumboCam = 0, rumboVe = 0, yCam = 0, temblor = 0, salva = 0; // salva: lo que sube la cámara para no meterse en una casa; rumboVe: hacia donde mira la cámara, con lo que se haya girado a mano
   function encuadrar(dt, fis) {
     if (J.camara < VISTAS.length) { maq.encuadrar(dt, J.camara, fis, J.ruta.via, J.s); return; }
     maq.quitar();
     const v = Math.abs(fis.velocidad), rapido = Math.min(1, v / 45);
     const marcha = v > 3 ? Math.atan2(-fis.vx, -fis.vz) : fis.rumbo; let obj = fis.velocidad < -1 ? fis.rumbo : fis.rumbo + ang(marcha - fis.rumbo) * .45;
-    const a = maq.arrastre; if (camReinicia) { rumboCam = obj; yCam = fis.y; a.giro = a.alza = 0; camReinicia = false; } rumboCam += ang(obj - rumboCam) * (1 - Math.exp(-dt * 5.5)); yCam += (fis.y - yCam) * (1 - Math.exp(-dt * 12));
+    const a = maq.arrastre; if (camReinicia) { rumboCam = obj; yCam = fis.y; a.giro = a.alza = salva = 0; camReinicia = false; } rumboCam += ang(obj - rumboCam) * (1 - Math.exp(-dt * 5.5)); yCam += (fis.y - yCam) * (1 - Math.exp(-dt * 12));
     temblor = Math.max(fis.golpe * .12, temblor * Math.exp(-dt * 8), (fis.firme === 'campo' ? .02 : fis.firme === 'grava' ? .008 : 0) * rapido); const tb = () => (Math.random() - .5) * temblor;
     rumboVe = rumboCam;
     if (J.camara === VISTAS.length) { // arrastrar la hace rodear el coche; desde más alto mira más cerca, para no perderlo por abajo
-      maq.recoger(dt, v); rumboVe += a.giro; const D = 5.1 + rapido * .7, sube = Math.atan2(1.72, D) + a.alza, R = Math.hypot(1.72, D), d = R * Math.cos(sube), h = R * Math.sin(sube), lejos = 6 * (1 - Math.max(0, a.alza) * 1.5), s = Math.sin(rumboVe), c = Math.cos(rumboVe);
+      maq.recoger(dt, v); rumboVe += a.giro; const D = 5.1 + rapido * .7, R = Math.hypot(1.72, D), base = Math.atan2(1.72, D), s = Math.sin(rumboVe), c = Math.cos(rumboVe), llano = R * Math.cos(base + a.alza);
+      const falta = Math.abs(a.giro) < .15 ? 0 : Math.max(0, Math.acos(despejado(mundo, fis.x, fis.z, s, c, llano, R * Math.sin(base + a.alza)) / R) - base - a.alza); salva += (falta - salva) * (1 - Math.exp(-dt * (falta > salva ? 14 : 3)));
+      const alza = a.alza + salva, d = R * Math.cos(base + alza), h = R * Math.sin(base + alza), lejos = 6 * Math.max(.05, 1 - Math.max(0, alza) * 1.5);
       ojo.set(fis.x + s * d, yCam + h, fis.z + c * d); const suelo = mundo.altura(ojo.x, ojo.z) + .7; if (ojo.y < suelo) ojo.y = suelo;
       mira.set(fis.x - s * lejos, yCam + 1.0 + Math.tan(fis.pend) * lejos * .8 * Math.cos(a.giro), fis.z - c * lejos); if (movil && cam.aspect > 1) mira.y -= .9; cam.position.copy(ojo).add(q.set(tb(), tb(), tb())); cam.up.set(0, 1, 0); cam.lookAt(mira); cam.fov = 58 + rapido * 13;
     } else { coche.caja.updateWorldMatrix(true, false); cam.position.set(0, 1.13, -.72).applyMatrix4(coche.caja.matrixWorld).add(q.set(tb(), tb(), tb())); mira.set(0, .98, -10).applyMatrix4(coche.caja.matrixWorld); cam.up.set(0, 1, 0).transformDirection(coche.caja.matrixWorld); cam.lookAt(mira); cam.fov = 68 + rapido * 8; }
