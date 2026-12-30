@@ -13,7 +13,7 @@ export const COCHES = [
   { id: 'verde', nombre: 'Verde oscuro', color: 0x1f4a38, metal: .4 },
   { id: 'negro', nombre: 'Negro', color: 0x15171a, metal: 0 },
 ];
-const CLAVE = 'sanabria.coche', CLAVE_MODELO = 'sanabria.modelo';
+const CLAVE = 'sanabria.coche', CLAVE_MODELO = 'sanabria.modelo.2'; // la clave cambió al cambiar el coche principal, para que quien tenía guardado uno legacy vea el nuevo
 export const elegido = {
   get coche() { let id = this.id; try { id = localStorage.getItem(CLAVE) || id; } catch {} return COCHES.find(c => c.id === id) || COCHES[0]; },
   set coche(c) { this.id = c.id; try { localStorage.setItem(CLAVE, c.id); } catch {} },
@@ -80,7 +80,7 @@ export function crearSelector(coche, garaje, abrir, cerrar) {
   const $ = (i) => document.getElementById(i), css = (c) => '#' + c.color.toString(16).padStart(6, '0');
   const marca = (l, k) => l.forEach((b, i) => { b.setAttribute('aria-checked', i === k); b.tabIndex = i === k ? 0 : -1; });
   const flechas = (caja, l) => caja.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const b = l[(l.indexOf(document.activeElement) + d + l.length) % l.length]; b.focus(); b.click(); });
-  const modelos = MODELOS.map((m) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.textContent = m.nombre; b.onclick = () => cambiar(m); return b; });
+  const modelos = MODELOS.map((m) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.textContent = m.nombre; if (m.legacy) b.append(Object.assign(document.createElement('small'), { textContent: 'legacy' })); b.onclick = () => cambiar(m); return b; });
   const puesto = () => { const m = coche.modelo; marca(modelos, MODELOS.indexOf(m)); $('nombre').textContent = m.nombre; $('coche').querySelector('b').textContent = m.nombre; };
   async function cambiar(m) {
     marca(modelos, MODELOS.indexOf(m)); $('nombre').textContent = coche.modelo === m ? m.nombre : 'Cargando…';

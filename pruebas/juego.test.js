@@ -132,3 +132,8 @@ for (const [r, mundo] of rutas) test(`se puede conducir a mano con teclas en ${r
   console.log(`${r.nombre} a mano: ${t.toFixed(0)} s, desvío máx ${lejos.toFixed(1)} m`);
   assert.ok(s >= r.fin, `se quedó en ${s.toFixed(0)}`); assert.ok(lejos < 9);
 });
+
+test('están las texturas de los firmes, y las del móvil pesan mucho menos', () => {
+  const peso = (cola) => ['asfalto', 'gastado', 'gravilla'].flatMap(n => [n, n + '-relieve']).reduce((s, n) => s + readFileSync(new URL(`../public/datos/firmes/${n}${cola}.jpg`, import.meta.url)).length, 0);
+  assert.ok(peso('') < 3.2e6); assert.ok(peso('-512') < peso('') / 4);
+});

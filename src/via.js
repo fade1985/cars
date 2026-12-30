@@ -5,30 +5,39 @@ import { azar, enPuente, riel, tablero } from './mundo.js';
 import { enCalle, enPueblo } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { calzada } from './nieve.js';
-import { asfalto, piedra, pizarra, lienzo, textura } from './texturas.js';
+import { colorAsfalto, usarAsfalto } from './firmes.js';
+import { piedra, pizarra, lienzo, textura } from './texturas.js';
 
 // Rayas de la carretera medida, pintadas donde están: trazos de 1 m cada 3 en el eje y de medio metro cada uno en los bordes con entradas
+const TAPA = '\n#define TAPA(x, a, b, w) clamp((min(x + (w) * .5, b) - max(x - (w) * .5, a)) / (w), 0., 1.)\n';
 const RAYAS = /* glsl */`
   { vec2 af = max(fwidth(cinta.xy), vec2(.004)); float md = cinta.z;
-    #define TAPA(x, a, b, w) clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.)
     #define TRAZO(per, lar) mix(TAPA(mod(cinta.y, per), 0., lar, min(af.y, per)), lar / per, smoothstep(.35, 1., af.y / per))
     float eje = pinta.x > 1.5 ? 1. : pinta.x > .5 ? TRAZO(3., 1.) : 0., bi = pinta.y > 1.5 ? 1. : pinta.y > .5 ? TRAZO(1., .5) : 0., bd = pinta.z > 1.5 ? 1. : pinta.z > .5 ? TRAZO(1., .5) : 0.;
-    float ra = eje * TAPA(cinta.x, -.055, .055, af.x) + bi * TAPA(cinta.x + md - pinta.w, -.05, .05, af.x) + bd * TAPA(cinta.x - md + pinta.w, -.05, .05, af.x);
-    diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(1.), vec3(1.42, 1.36, 1.27), cinta.w), vec3(.80, .80, .76), min(1., ra) * .9); }`;
+    raya = eje * TAPA(cinta.x, -.055, .055, af.x) + bi * TAPA(cinta.x + md - pinta.w, -.05, .05, af.x) + bd * TAPA(cinta.x - md + pinta.w, -.05, .05, af.x); raya = min(1., raya); }`;
 
-// Rompe la repetición del asfalto (cada 12 m) con manchas fijas al mundo: zonas gastadas, polvo en los bordes y pintura comida
+// Rayas de las demás vías, que no están medidas: bordes continuos y eje de 4,6 m cada 12, sobre una calzada de 6,8 m
+const RAYAS_TIPO = /* glsl */`
+  { vec2 p = vec2(abs(vMapUv.x - .5) * 6.8, fract(vMapUv.y) * 12.), af = max(fwidth(vec2(vMapUv.x * 6.8, vMapUv.y * 12.)), vec2(.004));
+    float t = mix(TAPA(p.y, 1.2, 5.76, min(af.y, 12.)), .38, smoothstep(2., 6., af.y));
+    raya = max(TAPA(p.x, 3.07, 3.18, af.x), TAPA(p.x, -.055, .055, af.x) * t); }`;
+
+// La calzada: asfalto escaneado con zonas gastadas y manchas fijas al mundo, rodadas pulidas y algo más oscuras, tierra en los bordes y pintura comida por el grano
 function gastar(mat, ruido, medida) {
   mat.onBeforeCompile = (s) => {
-    s.uniforms.ruido = { value: ruido };
+    s.uniforms.ruido = { value: ruido }; usarAsfalto(s, '(1. - .45 * huella) * (1. - .5 * raya) * (1. - nieve)');
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSuelo;' + (medida ? 'attribute vec4 trazo, tinta; varying vec4 cinta, pinta;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuelo = (modelMatrix * vec4(position, 1.)).xz;' + (medida ? 'cinta = trazo; pinta = tinta;' : ''));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ruido; varying vec2 vSuelo;' + (medida ? 'varying vec4 cinta, pinta;' : ''))
-      .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>${medida ? RAYAS : ''}
-        vec3 g1 = texture2D(ruido, vSuelo * .013).rgb, g2 = texture2D(ruido, vSuelo.yx * .11).rgb;
-        float pintura = smoothstep(.36, .60, diffuseColor.g), mancha = g1.r * .6 + g2.r * .4;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13), pintura * smoothstep(.55, .74, g2.g * .7 + g1.g * .3) * .7);
-        diffuseColor.rgb *= mix(vec3(.74, .75, .78), vec3(1.20, 1.18, 1.13), smoothstep(.28, .72, mancha));
-        float borde = abs(vMapUv.x - .5) * 2.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .17, .125), smoothstep(.80, 1.08, borde + (g2.r - .5) * .5) * .55 * (1. - pintura * .6));`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (mancha - .5) * .35, .55, 1.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ruido; varying vec2 vSuelo;' + TAPA + (medida ? 'varying vec4 cinta, pinta;' : ''))
+      .replace('#include <map_fragment>', /* glsl */`
+        vec3 g1 = texture2D(ruido, vSuelo * .013).rgb, g2 = texture2D(ruido, vSuelo.yx * .11).rgb; float raya = 0., mancha = g1.r * .6 + g2.r * .4;
+        float rueda = abs(abs(abs(vMapUv.x - .5) * 6.8 - 1.625) - .775), huella = 1. - smoothstep(.08, .52, rueda + (g2.r - .5) * .25);
+        firme(vSuelo, smoothstep(.46, .62, mancha) * (1. - .55 * huella)); diffuseColor.rgb = fmColor;
+        diffuseColor.rgb *= mix(vec3(.74, .75, .78), vec3(1.20, 1.18, 1.13), smoothstep(.28, .72, mancha)) * (1. - .16 * huella)${medida ? ' * mix(vec3(1.), vec3(1.38, 1.36, 1.31), cinta.w)' : ''};
+        ${medida ? RAYAS : RAYAS_TIPO}
+        float hondo = smoothstep(.55, 1.25, dot(fmColor, vec3(.33)) / mix(.117, .147, fmGasto)), comida = smoothstep(.50, .74, g2.g * .7 + g1.g * .3); // la pintura aguanta en lo alto del grano y se va de los huecos
+        raya *= mix(1., hondo, .25 + .65 * comida) * (1. - .35 * comida); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.76, .76, .72), raya * .9);
+        float borde = abs(vMapUv.x - .5) * 2.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.20, .185, .155), smoothstep(.80, 1.08, borde + (g2.r - .5) * .5) * .5 * (1. - raya * .6));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(.42 + .58 * fmRugoso + (mancha - .5) * .25 - .05 * huella, .62, 1.);');
   };
   return mat;
 }
@@ -42,8 +51,8 @@ function rayasEn(v, s) {
 // Arcén y cuneta de una vía medida, siguiendo el terreno de verdad: metros desde el asfalto, altura, grava y nieve. Llega hasta donde la malla del terreno deja de ir hundida
 const CUNETA = [[-.1, -.012, 1, 0], [.7, -.03, .9, .05], [1.5, -.035, .6, .62], [2.5, -.035, .25, .5], [3.8, -.035, 0, .1], [4.9, -.03, 0, 0], [5.8, -.7, 0, 0]], ARCEN = [[3.3, -.012, 1, 0], [4.1, -.05, 1, .05], [5.2, -.12, .45, .62], [6.1, -.16, .1, .5], [7, -.7, 0, .1]]; // lo último, altura del montón de nieve
 export function crearVias(mundo, grupo, matSuelo, ruido) {
-  const material = (medida) => calzada(gastar(new THREE.MeshStandardMaterial({ ...asfalto(!medida), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido, medida)), normal = material(false), medida = mundo.medida && material(true);
-  if (medida) medida.customProgramCacheKey = () => 'calzada medida';
+  const material = (medida) => calzada(gastar(new THREE.MeshStandardMaterial({ map: colorAsfalto(), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido, medida)), normal = material(false), medida = mundo.medida && material(true);
+  normal.customProgramCacheKey = () => 'calzada sin medir'; if (medida) medida.customProgramCacheKey = () => 'calzada medida';
   for (const v of mundo.vias) {
     const mat = v.medido ? medida : normal, perf = v.medido ? CUNETA : ARCEN, C = perf.length, trazo = [], tinta = [];
     const TR = 60, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012; // cada ramal, un pelo por debajo de la carretera de la que sale

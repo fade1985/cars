@@ -6,7 +6,8 @@ import { escalones, ladoEn } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { copa, tronco, NORMAL, traslucida, materialTronco } from './vegetacion.js';
 import { cartel, instancias } from './via.js';
-import { lienzo, textura, pizarra, mamposteria, ladrillo, losas, aglomerado, sillares } from './texturas.js';
+import { deFirme } from './firmes.js';
+import { lienzo, textura, pizarra, mamposteria, ladrillo, losas, sillares } from './texturas.js';
 
 const C = new THREE.Color(), rgb = (h) => C.set(h).toArray();
 // Acumula cajas y polígonos por material para dibujar toda la calle con unas pocas mallas
@@ -260,11 +261,11 @@ function mobiliario(o, grupo, m, { D, v, sitio }, r) {
   }
 }
 
-export function crearCalles(m, grupo, hojas) {
+export function crearCalles(m, grupo, hojas, ruido) {
   if (!m.calles.length) return;
   const S = (x) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x }), M = (x) => perforable(S(x)), // S, los suelos: nunca tapan el coche
     metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
-  const mats = { lisa: M({}), piedra: M({ ...metros(mamposteria(false), 2.6) }), seca: M({ ...metros(mamposteria(true), 2.4) }), sillar: M({ ...metros(sillares(), 2.8) }), ladrillo: M({ ...metros(ladrillo(), 1.6) }), teja: M({ ...metros(pizarra(), 3), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), vidrio: M({ vertexColors: false, color: 0x26323b, roughness: .1, metalness: .3, envMapIntensity: 1.3 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: S({ ...metros(aglomerado(), 5) }), acera: S({ ...metros(losas(), 2.4) }), cemento: S({ ...metros(aglomerado(), 6), color: new THREE.Color(2.2, 2.05, 1.8) }), tierra: S({ ...metros(aglomerado(), 6), color: new THREE.Color(1.75, 1.42, 1.05), roughness: 1 }), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
+  const mats = { lisa: M({}), piedra: M({ ...metros(mamposteria(false), 2.6) }), seca: M({ ...metros(mamposteria(true), 2.4) }), sillar: M({ ...metros(sillares(), 2.8) }), ladrillo: M({ ...metros(ladrillo(), 1.6) }), teja: M({ ...metros(pizarra(), 3), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), vidrio: M({ vertexColors: false, color: 0x26323b, roughness: .1, metalness: .3, envMapIntensity: 1.3 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: deFirme(S({}), ruido), acera: S({ ...metros(losas(), 2.4) }), cemento: deFirme(S({}), ruido, 'cemento'), tierra: deFirme(S({ roughness: 1 }), ruido, 'tierra'), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
   for (const K of m.calles) crearCalle(m, K, mats, grupo, hojas);
 }
 function crearCalle(m, K, mats, grupo, hojas) {

@@ -36,11 +36,20 @@ export function crearDeFotos(escena) {
   const lod = new THREE.LOD(); lod.addLevel(piezas.getObjectByName('carroceria'), 0); lod.addLevel(piezas.getObjectByName('lejos'), LEJOS, .1); caja.add(lod, ...piezas.children); interior(caja);
 
   const coche = montar(raiz, caja, mats, { modelo: rueda });
-  // la pieza del piloto trae un trozo de chapa alrededor: lo gris se tiñe con la carrocería y lo rojo y ámbar se queda
-  const antes = mats.piloto.onBeforeCompile; mats.piloto.customProgramCacheKey = () => 'piloto de las fotos';
-  mats.piloto.onBeforeCompile = (s, r) => { antes(s, r); s.uniforms.tinte = { value: mats.chapa.color };
-    s.fragmentShader = 'uniform vec3 tinte;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { float M = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), m = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); diffuseColor.rgb *= mix(tinte, vec3(1.), smoothstep(.2, .45, (M - m) / max(M, .001))); }`); };
-  coche.pintar = (c) => { const q = mats.chapa.color.set(c); q.setRGB(q.r / PLATA.r, q.g / PLATA.g, q.b / PLATA.b); };
+  // el color del coche solo tiñe la pintura; en los huecos no entra la luz del cielo ni hay barniz que la refleje. La máscara la pinta tools/orion_fotos.py
+  const tinte = { value: new THREE.Color(1, 1, 1) };
+  for (const k of ['chapa', 'piloto', 'faro']) {
+    const antes = mats[k].onBeforeCompile; mats[k].customProgramCacheKey = () => 'pintura de las fotos' + (k === 'chapa');
+    mats[k].onBeforeCompile = (s, r) => { antes(s, r); s.uniforms.tinte = tinte;
+      s.fragmentShader = 'uniform vec3 tinte;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float mascara = texture2D(metalnessMap, vMetalnessMapUv).r, abierto = smoothstep(.08, .42, mascara), pintado = smoothstep(.55, .92, mascara); diffuseColor.rgb *= mix(vec3(1.), tinte, pintado);`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nmaterial.clearcoat *= ${k === 'chapa' ? 'pintado' : 'abierto'};`)
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(.25, 1., abierto); reflectedLight.indirectSpecular *= mix(.06, 1., abierto);'); };
+  }
+  for (const k of ['negro', 'forro']) { // marcos de las lunas y forro: con todo el reflejo del cielo se ven beige
+    const antes = mats[k].onBeforeCompile; mats[k].customProgramCacheKey = () => 'mate de las fotos';
+    mats[k].onBeforeCompile = (s, r) => { antes(s, r); s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= .2;'); };
+  }
+  coche.pintar = (c) => { const q = tinte.value.set(c); q.setRGB(q.r / PLATA.r, q.g / PLATA.g, q.b / PLATA.b); };
   return coche;
 }

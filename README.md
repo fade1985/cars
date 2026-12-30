@@ -55,11 +55,15 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/rastro.js`: humo, polvo, piedrecillas, chispas y huellas. `src/estela.js`: desenfoque de movimiento de las vistas «Desde atrás» y «Desde dentro»; no se aplica en el móvil ni si el sistema pide menos movimiento.
 - `src/nieve.js`: capa de nieve sobre cualquier material, rodadas, hielo y sombras con penumbra. Todo depende de un uniforme compartido, `nieve`: a 0, el escenario queda como si no existiera. La luz de cada estación está en `LUZ`, en `src/cielo.js`, y el cambio lo hace `ponerEstacion`, en `main.js`.
 - `src/efectos.js`: lo que solo se ve con nieve: haces de los faros, reflejo del lago helado y nieve que levantan las ruedas. En el móvil no hay haces ni reflejo.
-- `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas y suelos se generan por código, sin imágenes externas.
+- `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas, campo y muros se generan por código, sin imágenes externas.
+- `src/firmes.js`: asfalto, cemento y gravilla a partir de fotos escaneadas (`public/datos/firmes/`; en el móvil, las de 512 px). Se leen en metros del mundo, así que casan entre carreteras, cruces y arcenes.
 - `src/medidos.js`: árboles medidos. En toda la ruta de El Puente a San Miguel, cada árbol está donde lo midió el IGN y con su altura; en las demás rutas se siembran con la máscara de bosque.
-- `src/coche.js`: modelo del coche, un Ford Orion de 1990-93 hecho por código a partir de fotos.
-- `src/orion.js`: el Orion de las fotos, `public/datos/orion-fotos.glb`, generado con Tripo, corregido de medidas y aligerado.
-- `tools/blender/cero/coche.py`: el Orion Ghia, modelado en Blender desde cero con seis fotos y las medidas oficiales. `blender -b --factory-startup -P tools/blender/cero/coche.py -- modelos/orion_cero.blend --juego` lo rehace y deja `public/datos/orion-ghia.glb`; después hay que ejecutar `node tools/sombras.mjs ghia`. La chapa está en `piel.py`, las ruedas en `rueda.py` y, en `medir/`, los puntos marcados en las fotos y el cálculo de las cámaras.
+- `src/modelos.js`: lista de coches. El principal es el Orion de las fotos; los marcados `legacy` se pueden elegir, pero ya no se trabaja en ellos.
+- `src/coche.js`: el Ford Orion de 1990-93 hecho por código a partir de fotos (legacy). También monta las ruedas y el manejo de todos los coches.
+- `src/orion.js`: el Orion de las fotos, el coche principal: `public/datos/orion-fotos.glb`, generado con Tripo, corregido de medidas y aligerado.
+- `tools/firmes.py`: prepara esas texturas desde los JPG de 2K de Poly Haven: iguala el tono al que tienen la calzada y el arcén en la ortofoto, quita las manchas grandes para que no se note la repetición y las comprime.
+- `tools/orion_fotos.py`: repinta las texturas del Orion de las fotos a partir del original, `modelos/orion_tripo.glb`: qué se tiñe con el color del coche, ópticas, juntas, rótulos y huecos; y rehace la carrocería sencilla que se ve de lejos (con `tools/orion_lejos.mjs`). `python3 tools/orion_fotos.py` rehace `public/datos/orion-fotos.glb`; no se retoca a mano.
+- `tools/blender/cero/coche.py`: el Orion Ghia (legacy), modelado en Blender desde cero con seis fotos y las medidas oficiales. `blender -b --factory-startup -P tools/blender/cero/coche.py -- modelos/orion_cero.blend --juego` lo rehace y deja `public/datos/orion-ghia.glb`; después hay que ejecutar `node tools/sombras.mjs ghia`. La chapa está en `piel.py`, las ruedas en `rueda.py` y, en `medir/`, los puntos marcados en las fotos y el cálculo de las cámaras.
 - `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. `src/mapa.js` sombrea el relieve del mapa a partir de `relieve.bin`.
 - `crearCuadro`, en `src/interfaz.js`: cuadro de instrumentos del Orion, dibujado en SVG con las medidas de una foto. El cuentakilómetros total se guarda entre partidas; gasolina y temperatura son solo decorativas.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
@@ -79,6 +83,7 @@ pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba
 - Relieve de la zona de San Miguel (`lomba`): modelos digitales del terreno MDT02 y MDT05 del Instituto Geográfico Nacional (LiDAR-PNOA), CC-BY 4.0 scne.es, los mismos que consulta Iberpix. La altitud de las carreteras sale del de 2 m.
 - Eje, anchura, rayas y arcenes de la ZA-P-2667 (El Puente a San Miguel): medidos sobre la ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es. Están en `tools/eje_lomba.json`; `tools/calzada.mjs` los aplica al trazado de OpenStreetMap y guarda en `franja.bin` el relieve de 2 m junto a la carretera.
 - Árboles de El Puente a San Miguel: altura de la vegetación MDSnV025 (LiDAR-PNOA) y ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es.
+- Asfalto y gravilla: Asphalt Pit Lane, Asphalt 02 y Gravel Ground 01 de [Poly Haven](https://polyhaven.com), CC0.
 - Relieve de la zona del lago y horizontes: Terrain Tiles de Mapzen en AWS (EU-DEM, SRTM y otras fuentes).
 
 La altura de la calzada en las rutas del lago, los ríos y puentes, los quitamiedos, las señales y las fachadas son aproximaciones, no datos medidos.

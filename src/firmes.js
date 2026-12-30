@@ -1,0 +1,47 @@
+// Asfalto y gravilla de fotos escaneadas (tools/firmes.py). Se leen en metros del mundo, así que casan solos entre carreteras, cruces y arcenes.
+import * as THREE from 'three';
+
+const NOMBRES = ['asfalto', 'gastado', 'gravilla'], mapas = {}; // de cada uno, el color y su relieve: normal en RG y rugosidad en B
+for (const n of NOMBRES) { mapas[n] = { value: null }; mapas[n + 'R'] = { value: null }; }
+
+export async function cargarFirmes(movil) {
+  const c = new THREE.TextureLoader(), lee = async (n, color) => { const t = await c.loadAsync(`./datos/firmes/${n}${movil ? '-512' : ''}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = movil ? 4 : 12; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  await Promise.all(NOMBRES.flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })]));
+}
+export const colorAsfalto = () => mapas.asfalto.value;
+export const usarGravilla = (s) => { s.uniforms.gravilla = mapas.gravilla; s.uniforms.gravillaR = mapas.gravillaR; };
+
+// firme(): asfalto a dos escalas y giros, para que no se vea la repetición, y a manchas el gastado, con el árido al aire. Llena fmColor, fmRelieve (inclinación en el mundo) y fmRugoso
+const PARS = /* glsl */`
+uniform sampler2D asfalto, asfaltoR, gastado, gastadoR; vec3 fmColor; vec2 fmRelieve; float fmRugoso, fmGasto;
+void firme(vec2 p, float gasto) {
+  const mat2 G = mat2(.8, .6, -.6, .8), H = mat2(.28, .96, -.96, .28);
+  vec2 a = p / 2., b = G * p / 2.7, c = H * p / 3.;
+  float mz = smoothstep(.4, .6, sin(p.x * .83 + sin(p.y * .41) * 2.) * .25 + sin(p.y * .67 + p.x * .29) * .25 + .5);
+  vec3 r1 = texture2D(asfaltoR, a).rgb, r2 = texture2D(asfaltoR, b).rgb, r3 = texture2D(gastadoR, c).rgb, g = texture2D(gastado, c).rgb;
+  vec3 r = mix(r1, r2, mz); fmColor = mix(texture2D(asfalto, a).rgb, texture2D(asfalto, b).rgb, mz);
+  vec2 n = mix(r1.xy * 2. - 1., (r2.xy * 2. - 1.) * G, mz);
+  fmGasto = smoothstep(.0, 1., clamp(gasto * 1.6 - .3 + (dot(g, vec3(.33)) - .15) * 2., 0., 1.)); // el borde de la mancha lo recortan las piedras
+  fmColor = mix(fmColor, g, fmGasto); fmRelieve = mix(n, (r3.xy * 2. - 1.) * H, fmGasto); fmRugoso = mix(r.b, r3.b, fmGasto);
+}`;
+const NORMAL = '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(fmRelieve.x, 0., fmRelieve.y) * FUERZA);';
+export function usarAsfalto(s, fuerza = '1.') {
+  for (const k of ['asfalto', 'asfaltoR', 'gastado', 'gastadoR']) s.uniforms[k] = mapas[k];
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <normal_fragment_maps>', NORMAL.replace('FUERZA', fuerza));
+}
+// Suelos sueltos de los cruces y calles: el mismo asfalto, el mismo grano más claro y menos marcado si es cemento, o la gravilla si es de tierra
+export function deFirme(mat, ruido, tipo = 'asfalto') {
+  const tierra = tipo === 'tierra', cemento = tipo === 'cemento'; mat.customProgramCacheKey = () => 'firme ' + tipo;
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.ruido = { value: ruido };
+    if (tierra) { usarGravilla(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D gravilla, gravillaR; vec2 fmRelieve;').replace('#include <normal_fragment_maps>', NORMAL.replace('FUERZA', '1.')); } else usarAsfalto(s, cemento ? '.5' : '1.');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSuelo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuelo = (modelMatrix * vec4(position, 1.)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ruido; varying vec2 vSuelo;').replace('#include <map_fragment>', /* glsl */`
+      float mancha = texture2D(ruido, vSuelo * .013).r * .6 + texture2D(ruido, vSuelo.yx * .11).r * .4;
+      ${tierra ? 'fmRelieve = texture2D(gravillaR, vSuelo / 3.).xy * 2. - 1.; diffuseColor.rgb *= texture2D(gravilla, vSuelo / 3.).rgb * mix(.8, 1.12, mancha);' : `firme(vSuelo, ${cemento ? '0.' : 'smoothstep(.46, .62, mancha)'});
+      ${cemento ? 'fmColor = mix(vec3(.117), fmColor, .6) * vec3(1.90, 1.84, 1.70);' : ''}
+      diffuseColor.rgb *= fmColor * mix(vec3(.95, .95, .96), vec3(1.45, 1.43, 1.38), smoothstep(.28, .72, mancha));`}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (tierra ? '' : '\nroughnessFactor = clamp(.45 + .55 * fmRugoso, .55, 1.);'));
+  };
+  return mat;
+}

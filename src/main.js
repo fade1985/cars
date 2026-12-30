@@ -10,9 +10,10 @@ import { crearCielo, crearAgua, ponerLuz, SOL, BRUMA } from './cielo.js';
 import { nieve, prepararNieve, nevarGrupo, sombrasSuaves } from './nieve.js';
 import { Espejo, crearVentisca } from './efectos.js';
 import { crearVias, crearPueblos, arco, letrero, chocarVia, despejado } from './via.js';
+import { cargarFirmes } from './firmes.js';
 import { asentar } from './asentar.js';
 import { crearCalles } from './calle.js';
-import { crearFlota } from './modelos.js';
+import { crearFlota, RESERVA } from './modelos.js';
 import { crearGaraje, crearSelector, elegido } from './garaje.js';
 import { crearControles } from './controles.js';
 import { crearMovil } from './movil.js';
@@ -57,14 +58,14 @@ async function arrancar() {
   }
   sol.castShadow = true; sol.shadow.mapSize.set(MAPA_SOMBRA, MAPA_SOMBRA); sol.shadow.bias = -.0004; sol.shadow.normalBias = .05;
   Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 10, far: 420 }); esc.add(sol, sol.target);
-  const nz = ruido(); prepararNieve(nz); ponerEstacion('seca');
+  await cargarFirmes(movil); const nz = ruido(); prepararNieve(nz); ponerEstacion('seca');
   const hoja = hojas(), rutas = zonas.flatMap(z => z.mundo.rutas);
   let mundo, agua, terreno, veg, hierba; // escenario de la zona activa
   // Cada zona se construye la primera vez que se conduce en ella y luego solo se muestra u oculta
   async function montar(z, avance = () => {}) {
     const m = z.mundo, g = new THREE.Group(), [, suelo, lejos] = await Promise.all([cargarRelieve(z, avance), tex(z.dir + 'suelo.webp'), tex(z.dir + 'horizonte.webp')]); avance(); await espera();
     for (const d of z.detalle || []) asentar(m, d);
-    crearPueblos(m, g); crearCalles(m, g, hoja); await espera();
+    crearPueblos(m, g); crearCalles(m, g, hoja, nz); await espera();
     const e = { agua: crearAgua(m, nz), terreno: new Terreno(m, g, suelo, nz), veg: new Vegetacion(m, g, gl, hoja, nz, movil ? .6 : 1), hierba: new Hierba(m, g, movil ? .5 : 1) }; g.add(crearHorizonte(m, lejos), e.agua);
     crearVias(m, g, e.terreno.mat, nz); avance();
     for (const [id, s, t] of z.letreros) { const r = m.rutas.find(r => r.id === id); g.add(letrero(m, r.via, r.ini + s, t)); }
@@ -77,7 +78,7 @@ async function arrancar() {
   }
   let maq, fis; await montar(zonas[0], suma); activar(zonas[0]);
   maq = new Maqueta(gl, esc, cam, mundo, movil); await espera();
-  const coche = crearFlota(movil), garaje = crearGaraje(gl, coche); await coche.usar(elegido.modelo).catch(e => console.warn('Se queda el Orion:', e)); suma();
+  const coche = crearFlota(movil), garaje = crearGaraje(gl, coche); await coche.usar(elegido.modelo).catch(e => { console.warn('Sale el coche de reserva:', e); return coche.usar(RESERVA); }); suma();
 
   fis = new Fisica(mundo); fis.obstaculos = (x, z, r, f) => { chocarVia(mundo, x, z, r, (nx, nz, d) => f(nx, nz, d, true)); veg.chocar(x, z, r, f); }; // contra hierro o piedra saltan chispas
   const son = new Sonido(), hud = crearHud(), arcos = new THREE.Group(); esc.add(arcos);

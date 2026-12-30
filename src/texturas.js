@@ -1,4 +1,4 @@
-// Texturas generadas por código: ruido, asfalto, muros, pizarra, hojas y señales.
+// Texturas generadas por código: ruido, muros, pizarra, hojas y señales.
 import * as THREE from 'three';
 import { azar } from './mundo.js';
 
@@ -37,22 +37,6 @@ export function ruido(n = 512) {
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return t;
 }
-// Las rodadas y la pintura están más pulidas que el resto: con el sol bajo, brillan
-const pulido = () => textura(lienzo(256, 4, (g, w, h) => {
-  const m = w / 6.8; g.fillStyle = gris(238); g.fillRect(0, 0, w, h);
-  for (const x of [1.0, 2.55, 4.25, 5.8]) { const l = g.createLinearGradient((x - .5) * m, 0, (x + .5) * m, 0); l.addColorStop(0, 'rgba(208,208,208,0)'); l.addColorStop(.5, 'rgba(208,208,208,1)'); l.addColorStop(1, 'rgba(208,208,208,0)'); g.fillStyle = l; g.fillRect((x - .5) * m, 0, m, h); }
-}), { color: false });
-export const asfalto = (rayas = true) => ({ roughnessMap: pulido(), ...conRelieve(512, 1024, (g, w, h) => {
-  const r = azar(5), m = w / 6.8; // px por metro a lo ancho; la textura cubre 12 m de largo
-  g.fillStyle = '#5d5f61'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26000; i++) { const v = 60 + r() * 75 | 0; g.fillStyle = `rgba(${v},${v},${v + 2},.4)`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
-  for (const x of [1.0, 2.55, 4.25, 5.8]) { const l = g.createLinearGradient((x - .4) * m, 0, (x + .4) * m, 0); l.addColorStop(0, 'rgba(30,30,32,0)'); l.addColorStop(.5, 'rgba(30,30,32,.26)'); l.addColorStop(1, 'rgba(30,30,32,0)'); g.fillStyle = l; g.fillRect((x - .4) * m, 0, .8 * m, h); }
-  g.strokeStyle = 'rgba(40,40,42,.3)'; g.lineWidth = 1.6;
-  for (let i = 0; i < 4; i++) { let x = r() * w, y = 60 + r() * (h - 260); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) g.lineTo(x += (r() - .5) * 26, y += 8 + r() * 12); g.stroke(); }
-  if (rayas) { g.fillStyle = 'rgba(232,232,226,.88)'; g.fillRect(.22 * m, 0, .11 * m, h); g.fillRect(w - .33 * m, 0, .11 * m, h); g.fillRect(w / 2 - .055 * m, h * .1, .11 * m, h * .38); } // la del eje, discontinua
-  g.globalCompositeOperation = 'source-atop';
-  for (let i = 0; i < 1800; i++) { g.fillStyle = 'rgba(80,81,83,.45)'; g.fillRect(r() * w, r() * h, 2, 2); }
-}, 2.6, { alto: false, tope: 125 }) });
 export const piedra = () => conRelieve(512, 256, (g, w, h, alto) => { // muro de granito con ventanas; 8 x 4 m
   const r = azar(9); g.fillStyle = alto ? '#000' : '#7d766b'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 9) for (let x = -r() * 20; x < w;) { const a = 9 + r() * 17, v = 112 + r() * 60; g.fillStyle = alto ? gris(v) : `rgb(${v},${v * .95 | 0},${v * .85 | 0})`; g.fillRect(x + 1, y + 1, a - 1.6, 7.6); x += a; }
@@ -77,9 +61,6 @@ export const losas = () => conRelieve(256, 256, (g, w, h, alto) => {
   const r = azar(17); g.fillStyle = alto ? gris(90) : '#8d8a82'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const v = 158 + r() * 26 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 12})`; g.fillRect(i * w / 6 + 1, j * h / 6 + 1, w / 6 - 2, h / 6 - 2); }
   for (let i = 0; i < 2500; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.08)`; g.fillRect(r() * w, r() * h, 2, 2); }
 }, 1.2);
-export const aglomerado = () => conRelieve(512, 512, (g, w, h) => {
-  const r = azar(18); g.fillStyle = '#67686a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 22000; i++) { const v = 65 + r() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v + 1},.4)`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
-}, 2.2, { alto: false });
 export const corteza = () => conRelieve(256, 512, (g, w, h, alto) => { // corteza agrietada a lo largo; clara, porque el tono lo pone cada tronco
   const r = azar(23); g.fillStyle = alto ? gris(40) : gris(120); g.fillRect(0, 0, w, h);
   for (let i = 0; i < 620; i++) { // placas alargadas entre grietas
