@@ -29,8 +29,8 @@ export class Hierba {
       const o = this.libres.pop(), r = azar(i * 5171 + j * 91193), x0 = i * L, z0 = j * L; let n = 0, y0 = m.altura(x0 + L / 2, z0 + L / 2);
       for (let q = 0; q < this.matas; q++) {
         const x = r() * L, z = r() * L, g = r() * 6.283, s = .6 + r() * .9, t = r(), X = x0 + x, Z = z0 + z, rc = m.mascara(m.roca, X, Z), bo = m.mascara(m.bosque, X, Z);
-        if (t < rc * .7 + bo * .55) continue; let e = 99; for (const p of m.cerca(X, Z, 12)) e = Math.min(e, p.d); if (e < 4.3 + t * .9) continue; if (enCalle(m, X, Z) === 2) continue; const y = m.altura(X, Z); if (y < m.nivelEn(X, Z) + .5) continue;
-        const cs = Math.cos(g) * s, sn = Math.sin(g) * s; M.set(cs, 0, sn, x, 0, s * (e < 7 ? .6 : 1), 0, y - y0 - .04, -sn, 0, cs, z, 0, 0, 0, 1); o.setMatrixAt(n, M); o.setColorAt(n++, c.setRGB(.27 + t * .20, .26 + t * .13, .11 + t * .07));
+        if (t < rc * .7 + bo * .55) continue; let e = 99; for (const p of m.cerca(X, Z, 12)) e = Math.min(e, p.d - p.m); if (e < .9 + t * .9) continue; if (enCalle(m, X, Z) === 2) continue; const y = m.altura(X, Z); if (y < m.nivelEn(X, Z) + .5) continue;
+        const cs = Math.cos(g) * s, sn = Math.sin(g) * s; M.set(cs, 0, sn, x, 0, s * (e < 3.6 ? .6 : 1), 0, y - y0 - .04, -sn, 0, cs, z, 0, 0, 0, 1); o.setMatrixAt(n, M); o.setColorAt(n++, c.setRGB(.27 + t * .20, .26 + t * .13, .11 + t * .07));
       }
       o.count = n; o.position.set(x0, y0, z0); o.boundingSphere.center.set(L / 2, 0, L / 2); o.boundingSphere.radius = L * 1.2; o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; this.act.set(k, { i, j, o });
     }

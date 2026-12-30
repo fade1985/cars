@@ -104,7 +104,7 @@ export class Terreno {
       pos[k * 3] = i * paso; pos[k * 3 + 1] = y; pos[k * 3 + 2] = j * paso;
       const nx = h[q - 1] - h[q + 1], nz = h[q - n - 2] - h[q + n + 2], l = Math.hypot(nx, 2 * paso, nz);
       nor[k * 3] = nx / l; nor[k * 3 + 1] = 2 * paso / l; nor[k * 3 + 2] = nz / l;
-      if (paso < 7) { let d = 99; for (const p of m.cerca(o.x + i * paso, o.z + j * paso, 12)) d = Math.min(d, p.d); via[k] = Math.max(0, 1 - Math.max(0, d - 3.6) / 3); }
+      if (paso < 7) { let d = 99; for (const p of m.cerca(o.x + i * paso, o.z + j * paso, 12)) d = Math.min(d, p.d - p.m); via[k] = Math.max(0, 1 - Math.max(0, d - .2) / (m.medida ? 2 : 3)); }
     }
     this.borde.forEach((q, k) => { const t = (tot + k) * 3; for (let c = 0; c < 3; c++) { pos[t + c] = pos[q * 3 + c]; nor[t + c] = nor[q * 3 + c]; } pos[t + 1] -= paso * 1.2 + .5; });
     const g = new THREE.BufferGeometry(); g.setIndex(this.idx);

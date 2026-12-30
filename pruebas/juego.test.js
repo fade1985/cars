@@ -10,7 +10,8 @@ import { chocarVia } from '../src/via.js';
 import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
 
 const lee = (f) => readFileSync(new URL('../public/datos/' + f, import.meta.url));
-const zonas = ZONAS.map(({ dir, detalle }) => { const b = lee(dir + 'relieve.bin'), m = new Mundo(JSON.parse(lee(dir + 'mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee(dir + 'mascaras.bin'))); for (const d of detalle || []) asentar(m, d); return m; });
+const entero = (b) => new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+const zonas = ZONAS.map(({ dir, detalle, medidos }) => { const b = lee(dir + 'relieve.bin'), m = new Mundo(JSON.parse(lee(dir + 'mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee(dir + 'mascaras.bin')), medidos && entero(lee(dir + 'franja.bin'))); for (const d of detalle || []) asentar(m, d); return m; });
 const mundo = zonas[0], rutas = zonas.flatMap(m => m.rutas.map(r => [r, m]));
 
 test('las rutas miden unos 5 km', () => {
@@ -18,11 +19,19 @@ test('las rutas miden unos 5 km', () => {
 });
 
 test('el suelo coincide con la calzada y la malla queda por debajo', () => {
-  for (const mundo of zonas) for (const v of mundo.vias) for (let s = 30; s < v.largo - 30; s += 23) for (const lat of [-3, 0, 3]) {
-    const p = mundo.punto(v, s, lat), h = mundo.altura(p.x, p.z);
+  for (const mundo of zonas) for (const v of mundo.vias) for (let s = 30; s < v.largo - 30; s += 23) for (const k of [-.88, 0, .88]) {
+    const lat = k * mundo.semi(v, s), p = mundo.punto(v, s, lat), h = mundo.altura(p.x, p.z);
     assert.ok(Math.abs(h - p.y) < .45, `${v.ref} s=${s} lat=${lat}: ${(h - p.y).toFixed(2)}`);
     assert.ok(mundo.altura(p.x, p.z, 2.5) < h - .1);
   }
+});
+
+test('la carretera a San Miguel tiene el ancho y el relieve medidos', () => {
+  const m = zonas[1], v = m.rutas[0].via, q = {}, de = (a, b) => Array.from(v.medio.slice(a / v.paso | 0, b / v.paso | 0));
+  assert.ok(de(110, 3270).every(a => a > 2.4 && a < 2.7), 'unos 5 m de asfalto'); assert.ok(de(20, 80).every(a => a > 3), 'la plaza, más ancha'); assert.ok(Math.min(...de(3500, 3560)) < 2, 'el estrechamiento de Riego');
+  assert.equal(m.semi(zonas[0].rutas[0].via, 500), zonas[0].rutas[0].via.medio[0]); assert.ok(m.fino.size > 200);
+  const y = (s, l) => { m.punto(v, s, l, q); return m.altura(q.x, q.z) - q.y; }; assert.ok(y(3070, 8) > 1.5 && y(3070, -10) < -.7, 'en el robledal, talud a la derecha y caída a la izquierda');
+  for (let s = 10; s < 4690; s += 7) for (const l of [-3.4, 3.4]) { const p = m.anotado(v, s, l), c = m.cerca(p.x, p.z, 8).filter(c => c.v === v).sort((a, b) => a.d - b.d)[0]; assert.ok(Math.abs(c.d - c.m) < .1, `el borde anotado cae en el borde: s=${s}`); }
 });
 
 test('los árboles medidos quedan fuera de la calzada y de las casas', () => {
@@ -33,7 +42,7 @@ test('los árboles medidos quedan fuera de la calzada y de las casas', () => {
     for (const l of [t.arb, t.mat]) for (let k = 0; k < l.length; k += 6) {
       const [x, y, z, tam] = l.slice(k, k + 4); n++;
       assert.ok(tam > .3 && tam <= 2.1 && Math.abs(y - m.altura(x, z)) < .01);
-      assert.ok(!m.cerca(x, z, 12).some(p => p.d < 5), `en la calzada: ${x}, ${z}`);
+      assert.ok(!m.cerca(x, z, 12).some(p => p.d < p.m + 1.6), `en la calzada: ${x}, ${z}`);
       for (const e of m.casasCerca(x, z)) { if (e.objeto) continue; const c = Math.cos(e.ang), s = Math.sin(e.ang), dx = x - e.x, dz = z - e.z; assert.ok(Math.abs(dx * c + dz * s) > e.a / 2 || Math.abs(dz * c - dx * s) > e.b / 2, `en una casa: ${x}, ${z}`); }
     }
   }
@@ -51,7 +60,7 @@ test('los puentes van por encima del agua y el río solo baja', () => {
 
 for (const [i, nombre] of ['El Puente', 'las afueras', 'las fincas', 'Barrio', 'el barrio viejo', 'Riego', 'San Miguel', 'la subida', 'el robledal', 'el monte'].entries()) test(`en ${nombre} nada invade la calzada, los edificios no se pisan y se cruza sin tocar nada`, () => {
   const m = zonas[1], { v, D, casas, palos, arboles } = m.calles[i], [ini, fin] = [[22, 380], [340, 680], [1460, 2235], [2200, 2690], [2680, 3050], [3170, 3750], [4215, 4655], [640, 1490], [3010, 3200], [3720, 4245]][i], q = {};
-  for (const w of m.vias) for (let s = 0; s < w.largo; s += 1) for (const l of [-3.9, 0, 3.9]) { // carril entero más medio metro
+  for (const w of m.vias) for (let s = 0; s < w.largo; s += 1) for (const k of [-1, 0, 1]) { const l = k * (m.semi(w, s) + .1); // la calzada entera
     m.punto(w, s, l, q);
     for (const e of m.casasCerca(q.x, q.z)) { if (!e.hecha) continue; const c = Math.cos(e.ang), n = Math.sin(e.ang), dx = q.x - e.x, dz = q.z - e.z; assert.ok(Math.abs(dx * c + dz * n) > e.a / 2 || Math.abs(-dx * n + dz * c) > e.b / 2, `${w.ref} s=${s} lat=${l}: ${JSON.stringify(e)}`); }
     for (const [x, z, k] of palos) assert.ok(Math.hypot(q.x - x, q.z - z) > k + .2, `poste en ${w.ref} s=${s}`);
@@ -63,7 +72,7 @@ for (const [i, nombre] of ['El Puente', 'las afueras', 'las fincas', 'Barrio', '
   for (const A of m.edificios.filter(e => e.escalera && casas.some(c => Math.hypot(c.x - e.x, c.z - e.z) < 15))) for (const B of m.edificios) if (A !== B && B.objeto) assert.ok(pisa(A, B) < .15, `una valla atraviesa la escalera: ${JSON.stringify([A, B])}`);
   const lejos = 80, hechas = m.edificios.filter(e => e.hecha && casas.some(c => Math.hypot(c.x - e.x, c.z - e.z) < lejos)); assert.equal(casas.length, D.edificios.length);
   for (const A of hechas) for (const B of m.edificios) if (A !== B && !(A.objeto && B.objeto) && !(A.bloque && A.bloque === B.bloque)) assert.ok(pisa(A, B) < .6, `se pisan ${pisa(A, B).toFixed(1)} m: ${JSON.stringify([A, B])}`);
-  for (const [s, l] of [[[60, -8], [150, 6], [60, 5]], [[500, -4.5], [580, -4.2]], [[1488, 6], [2100, 5]], [[2350, 5], [2490, -8], [2403, -18]], [[2855, 9], [2814, 15], [2749, -17]], [[3515, -8], [3560, 8]], [[4286, 7], [4576, -9], [4496, -20]], [[935, 7], [1200, 7]], [[3107, 10]], [[3848, 7], [4048, 9]]][i]) { m.punto(v, s, l, q); assert.equal(enCalle(m, q.x, q.z), 2); } m.punto(v, 1000, 6, q); assert.equal(enCalle(m, q.x, q.z), 0);
+  for (const [s, l] of [[[60, -8], [150, 6], [60, 5]], [[500, -4.5], [580, -4.2]], [[1488, 6], [2100, 5]], [[2350, 5], [2490, -8], [2403, -18]], [[2855, 9], [2814, 15], [2749, -17]], [[3515, -8], [3560, 8]], [[4286, 7], [4576, -9], [4496, -20]], [[935, 7], [1200, 7]], [[3107, 10]], [[3848, 7], [4048, 9]]][i]) { m.anotado(v, s, l, q); assert.equal(enCalle(m, q.x, q.z), 2, `s=${s} lat=${l}`); } m.punto(v, 1000, 6, q); assert.equal(enCalle(m, q.x, q.z), 0);
   if (D.ribera) assert.ok(arboles.filter(a => a.tipo === 'chopo').length > 20, 'ribera');
   for (const lado of [-1.6, 1.6]) { const f = new Fisica(m), p = m.punto(v, ini, lado); let golpes = 0; f.obstaculos = (x, z, r, g) => chocarVia(m, x, z, r, (...a) => { golpes++; g(...a); }); f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); let s = ini;
     for (let t = 0; s < fin && t < 120; t += 1 / 60) { f.avanzar(1 / 60, pilotar(f, m, v, s)); for (const c of m.cerca(f.x, f.z)) if (c.v === v && Math.abs(c.s - s) < 40) s = c.s; } assert.ok(s >= fin && !golpes, `${golpes} golpes, s=${s}`); }

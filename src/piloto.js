@@ -1,10 +1,10 @@
 // El piloto: lleva el volante solo. La velocidad la pone quien juega.
 export const LATERAL = 5.6;  // m/s² que el coche aguanta con holgura; a partir de 7 se sale
-const CARRIL = 1.6;
+const CARRIL = .47; // centro del carril derecho, en partes de la media calzada
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function guiar(fisica, mundo, via, s) {
-  const p = mundo.punto(via, s + 4 + Math.max(0, fisica.velocidad) * .42, CARRIL);
+  const d = s + 4 + Math.max(0, fisica.velocidad) * .42, p = mundo.punto(via, d, CARRIL * mundo.semi(via, d));
   return Math.max(-1, Math.min(1, ang(Math.atan2(-(p.x - fisica.x), -(p.z - fisica.z)) - fisica.rumbo) * 2.6));
 }
 const curva = (mundo, via, s) => { let k = 0; for (let d = -6; d <= 6; d += 3) k += mundo.punto(via, s + d).curva; return k / 5; };

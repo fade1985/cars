@@ -50,8 +50,8 @@ export class Fisica {
     const v = Math.hypot(vl, vt);
 
     // firme bajo el coche
-    let dmin = 1e9; for (const p of this.m.cerca(this.x, this.z)) if (p.d < dmin) dmin = p.d;
-    this.firme = dmin < ANCHO + .3 || (this.m.calles?.length && enCalle(this.m, this.x, this.z) === 2) ? 'asfalto' : dmin < 6 ? 'grava' : 'campo';
+    let borde = 1e9; for (const p of this.m.cerca(this.x, this.z)) borde = Math.min(borde, p.d - (p.m ?? ANCHO));
+    this.firme = borde < .3 || (this.m.calles?.length && enCalle(this.m, this.x, this.z) === 2) ? 'asfalto' : borde < 2.6 ? 'grava' : 'campo';
     const mu = this.firme === 'asfalto' ? 1.08 : this.firme === 'grava' ? .74 : .62;
 
     // volante: el tope baja con la velocidad y se añade algo de contravolante automático

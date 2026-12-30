@@ -1,21 +1,28 @@
 // Calzada, quitamiedos, señales, meta y pueblos.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ANCHO, TABLERO, azar, enPuente } from './mundo.js';
-import { enPueblo } from './asentar.js';
+import { azar, enPuente, riel, tablero } from './mundo.js';
+import { enCalle, enPueblo } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { calzada } from './nieve.js';
 import { asfalto, piedra, pizarra, lienzo, textura } from './texturas.js';
 
-const RAIL = 4.25; // distancia del quitamiedos al eje
+// Rayas de la carretera medida, pintadas donde están: trazos de 1 m cada 3 en el eje y de medio metro cada uno en los bordes con entradas
+const RAYAS = /* glsl */`
+  { vec2 af = max(fwidth(cinta.xy), vec2(.004)); float md = cinta.z;
+    #define TAPA(x, a, b, w) clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.)
+    #define TRAZO(per, lar) mix(TAPA(mod(cinta.y, per), 0., lar, min(af.y, per)), lar / per, smoothstep(.35, 1., af.y / per))
+    float eje = pinta.x > 1.5 ? 1. : pinta.x > .5 ? TRAZO(3., 1.) : 0., bi = pinta.y > 1.5 ? 1. : pinta.y > .5 ? TRAZO(1., .5) : 0., bd = pinta.z > 1.5 ? 1. : pinta.z > .5 ? TRAZO(1., .5) : 0.;
+    float ra = eje * TAPA(cinta.x, -.055, .055, af.x) + bi * TAPA(cinta.x + md - pinta.w, -.05, .05, af.x) + bd * TAPA(cinta.x - md + pinta.w, -.05, .05, af.x);
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(1.), vec3(1.42, 1.36, 1.27), cinta.w), vec3(.80, .80, .76), min(1., ra) * .9); }`;
 
 // Rompe la repetición del asfalto (cada 12 m) con manchas fijas al mundo: zonas gastadas, polvo en los bordes y pintura comida
-function gastar(mat, ruido) {
+function gastar(mat, ruido, medida) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.ruido = { value: ruido };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSuelo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuelo = (modelMatrix * vec4(position, 1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ruido; varying vec2 vSuelo;')
-      .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSuelo;' + (medida ? 'attribute vec4 trazo, tinta; varying vec4 cinta, pinta;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuelo = (modelMatrix * vec4(position, 1.)).xz;' + (medida ? 'cinta = trazo; pinta = tinta;' : ''));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ruido; varying vec2 vSuelo;' + (medida ? 'varying vec4 cinta, pinta;' : ''))
+      .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>${medida ? RAYAS : ''}
         vec3 g1 = texture2D(ruido, vSuelo * .013).rgb, g2 = texture2D(ruido, vSuelo.yx * .11).rgb;
         float pintura = smoothstep(.36, .60, diffuseColor.g), mancha = g1.r * .6 + g2.r * .4;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13), pintura * smoothstep(.55, .74, g2.g * .7 + g1.g * .3) * .7);
@@ -26,32 +33,48 @@ function gastar(mat, ruido) {
   return mat;
 }
 
+// Qué raya toca en cada punto de una vía medida: [eje, borde izquierdo, borde derecho] con 0 sin raya, 1 discontinua, 2 continua; y metros del borde del asfalto a su raya
+function rayasEn(v, s) {
+  let eje = 1, bi = 2, bd = 2, r = v.rayas; for (const [a, b, e] of r.eje) if (s >= a && s < b) eje = e;
+  for (const [a, b, lado, t] of r.borde) if (s >= a && s < b) { if (lado <= 0) bi = t; if (lado >= 0) bd = t; }
+  return [eje, bi, bd, s < r.claro ? .1 : .38];
+}
+// Arcén y cuneta de una vía medida, siguiendo el terreno de verdad: metros desde el asfalto, altura, grava y nieve. Llega hasta donde la malla del terreno deja de ir hundida
+const CUNETA = [[-.1, -.012, 1, 0], [.7, -.03, .9, .05], [1.5, -.035, .6, .62], [2.5, -.035, .25, .5], [3.8, -.035, 0, .1], [4.9, -.03, 0, 0], [5.8, -.7, 0, 0]], ARCEN = [[3.3, -.012, 1, 0], [4.1, -.05, 1, .05], [5.2, -.12, .45, .62], [6.1, -.16, .1, .5], [7, -.7, 0, .1]]; // lo último, altura del montón de nieve
 export function crearVias(mundo, grupo, matSuelo, ruido) {
-  const mat = calzada(gastar(new THREE.MeshStandardMaterial({ ...asfalto(), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido));
+  const material = (medida) => calzada(gastar(new THREE.MeshStandardMaterial({ ...asfalto(!medida), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido, medida)), normal = material(false), medida = mundo.medida && material(true);
+  if (medida) medida.customProgramCacheKey = () => 'calzada medida';
   for (const v of mundo.vias) {
+    const mat = v.medido ? medida : normal, perf = v.medido ? CUNETA : ARCEN, C = perf.length, trazo = [], tinta = [];
     const TR = 60, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012; // cada ramal, un pelo por debajo de la carretera de la que sale
     for (let a = ini; a < v.n - 1; a += TR) {
-      const b = Math.min(v.n - 1, a + TR), p = [], u = [], n = [], idx = [], q = {}; let desde = a;
+      const b = Math.min(v.n - 1, a + TR), p = [], u = [], n = [], idx = [], q = {}; let desde = a; trazo.length = tinta.length = 0;
       for (let i = a; i <= b; i++) {
-        const s = i * v.paso;
-        for (const [lat, baja, uu] of [[-ANCHO - .12, -.12, -.01], [-ANCHO, .02, .0], [0, .05, .5], [ANCHO, .02, 1], [ANCHO + .12, -.12, 1.01]]) {
+        const s = i * v.paso, A = v.medio[i], ry = v.medido && rayasEn(v, s);
+        for (const [lat, baja, uu] of [[-A - .12, -.12, -.01], [-A, .02, .0], [0, .05, .5], [A, .02, 1], [A + .12, -.12, 1.01]]) {
+          if (ry) { trazo.push(lat, s, A, s < v.rayas.claro ? 0 : 1); tinta.push(...ry); }
           mundo.punto(v, s, lat, q); if (ini && i === ini) { q.x -= q.tx * 7; q.z -= q.tz * 7; } // el ramal arranca metido bajo la principal
           p.push(q.x, q.y + baja - hunde, q.z); u.push(uu, s / 12); n.push(0, 1, 0);
         }
         if (i < b) { const k = (i - a) * 5; for (let c = 0; c < 4; c++) idx.push(k + c, k + c + 1, k + c + 5, k + c + 1, k + c + 6, k + c + 5); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx);
+      if (v.medido) { g.setAttribute('trazo', new THREE.Float32BufferAttribute(trazo, 4)); g.setAttribute('tinta', new THREE.Float32BufferAttribute(tinta, 4)); }
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grupo.add(m);
       for (const l of [-1, 1]) { // arcén de tierra con el mismo material que el terreno
         if (ini && a === ini) { let k = a; while (k < b && Math.min(...mundo.cerca(v.x[k], v.z[k], 30).filter(p => p.v !== v).map(p => p.d), 99) < 11) k++; desde = k; } else desde = a;
-        const ap = [], an = [], av = [], ai = [], at = [], perf = [[3.3, -.012, 1, 0], [4.1, -.05, 1, .05], [5.2, -.12, .45, .62], [6.1, -.16, .1, .5], [7, -.7, 0, .1]]; // lo último, altura del montón de nieve
-        for (let i = desde; i <= b; i++) { const aire = enPuente(v, i * v.paso), boca = mundo.punto(v, i * v.paso, l * 5, q) && mundo.cerca(q.x, q.z, 6).some(p => p.v.ramal > v.ramal && p.d < ANCHO + .6) ? .3 : 0; // donde sale un ramal, el arcén se hunde
+        const ap = [], an = [], av = [], ai = [], at = [];
+        for (let i = desde; i <= b; i++) { const aire = enPuente(v, i * v.paso), boca = mundo.punto(v, i * v.paso, l * (v.medio[i] + 1.6), q) && mundo.cerca(q.x, q.z, 6).some(p => p.v.ramal > v.ramal && p.d < p.m + .6) ? .3 : 0; // donde sale un ramal, el arcén se hunde
           const s = i * v.paso, monton = aire || boca || enPueblo(mundo, v, s) ? 0 : .8 + .45 * Math.sin(s * .37 + l) * Math.sin(s * .113 + l * 2) + .25 * Math.sin(s * 1.3 + l * 5);
-          for (const [oo, y, gr, nv] of perf) { const o = aire ? Math.min(oo, TABLERO - .1) : oo; mundo.punto(v, i * v.paso, l * o, q); ap.push(q.x, q.y + y - hunde - (oo > 4 ? boca : 0), q.z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0); }
-          if (i < b) { const k = (i - desde) * 5; for (let c = 0; c < 4; c++) l > 0 ? ai.push(k + c, k + c + 1, k + c + 5, k + c + 1, k + c + 6, k + c + 5) : ai.push(k + c, k + c + 5, k + c + 1, k + c + 1, k + c + 5, k + c + 6); } }
+          const acera = v.medido && aire && mundo.punto(v, s, l * (v.medio[i] + .7), q) && enCalle(mundo, q.x, q.z) === 2;
+          if (v.medido) for (const [oo, y, gr, nv] of perf) { // cada punto a la altura del terreno; hundido si le toca un suelo pavimentado u otra carretera
+            const pega = aire ? tablero(v, i) - .1 : 99, o = Math.min(v.medio[i] + oo, pega); mundo.punto(v, s, l * o, q); const x = q.x, z = q.z, h = oo < 0 || o === pega ? q.y : mundo.altura(x, z);
+            ap.push(x, h + y - (oo > 0 && mundo.cerca(x, z, 6).some(p => p.v !== v && p.d < p.m + .4) ? .3 : oo > .3 && (acera || enCalle(mundo, x, z) === 2) ? .1 : 0), z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0);
+          } else for (const [oo, y, gr, nv] of perf) { const o = aire ? Math.min(oo, tablero(v, i) - .1) : oo; mundo.punto(v, i * v.paso, l * o, q); ap.push(q.x, q.y + y - hunde - (oo > 4 ? boca : 0), q.z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0); }
+          if (i < b) { const k = (i - desde) * C; for (let c = 0; c < C - 1; c++) l > 0 ? ai.push(k + c, k + c + 1, k + c + C, k + c + 1, k + c + C + 1, k + c + C) : ai.push(k + c, k + c + C, k + c + 1, k + c + 1, k + c + C, k + c + C + 1); } }
         for (let i = desde; i <= b; i++) { mundo.punto(v, i * v.paso, 0, q); const f = i - desde, F = b - desde; // inclinación del montón a lo ancho y a lo largo
-          for (let c = 0; c < 5; c++) { const h = (j, e) => at[(Math.min(F, Math.max(0, j)) * 5 + Math.min(4, Math.max(0, e))) * 3], w = -(h(f, c + 1) - h(f, c - 1)) / 2 * l, t = -(h(f + 1, c) - h(f - 1, c)) / (2 * v.paso), k = (f * 5 + c) * 3; at[k + 1] = -q.tz * w + q.tx * t; at[k + 2] = q.tx * w + q.tz * t; } }
-        const ag = new THREE.BufferGeometry(); ag.setAttribute('talud', new THREE.Float32BufferAttribute(at, 3)); ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('normal', new THREE.Float32BufferAttribute(an, 3)); ag.setAttribute('via', new THREE.Float32BufferAttribute(av, 1)); ag.setIndex(ai);
+          for (let c = 0; c < C; c++) { const h = (j, e) => at[(Math.min(F, Math.max(0, j)) * C + Math.min(C - 1, Math.max(0, e))) * 3], w = -(h(f, c + 1) - h(f, c - 1)) / 2 * l, t = -(h(f + 1, c) - h(f - 1, c)) / (2 * v.paso), k = (f * C + c) * 3; at[k + 1] = -q.tz * w + q.tx * t; at[k + 2] = q.tx * w + q.tz * t; } }
+        const ag = new THREE.BufferGeometry(); ag.setAttribute('talud', new THREE.Float32BufferAttribute(at, 3)); ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('normal', new THREE.Float32BufferAttribute(an, 3)); ag.setAttribute('via', new THREE.Float32BufferAttribute(av, 1)); ag.setIndex(ai); if (v.medido) ag.computeVertexNormals();
         const am = new THREE.Mesh(ag, matSuelo); am.receiveShadow = true; grupo.add(am);
       }
     }
@@ -80,9 +103,9 @@ function quitamiedos(mundo, grupo) {
         const p = [], idx = [], perf = [[0, .78], [.07, .7], [0, .62], [.07, .53], [0, .45]];
         for (let k = i; k < j; k++) {
           const punta = k === i || k === j - 1 ? -.55 : 0;
-          for (const [o, y] of perf) { mundo.punto(v, k * v.paso, l * (RAIL - o), q); p.push(q.x, q.y + y + punta, q.z); }
+          for (const [o, y] of perf) { mundo.punto(v, k * v.paso, l * (riel(v, k) - o), q); p.push(q.x, q.y + y + punta, q.z); }
           if (k < j - 1) { const b = (k - i) * 5; for (let c = 0; c < 4; c++) idx.push(b + c, b + c + 1, b + c + 5, b + c + 1, b + c + 6, b + c + 5); }
-          mundo.punto(v, k * v.paso, l * (RAIL + .08), q); postes.push(q.x, q.y + punta, q.z);
+          mundo.punto(v, k * v.paso, l * (riel(v, k) + .08), q); postes.push(q.x, q.y + punta, q.z);
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
         const m = new THREE.Mesh(g, acero); m.castShadow = true; grupo.add(m); i = j;
@@ -96,11 +119,11 @@ function puentes(mundo, grupo) {
   const horm = new THREE.MeshStandardMaterial({ color: 0xa8a497, roughness: .95, envMapIntensity: .4, side: THREE.DoubleSide }), sill = new THREE.MeshStandardMaterial({ ...piedra(), roughness: 1, envMapIntensity: .4 }), q = {};
   for (const v of mundo.vias) for (const [a, b] of v.puentes) {
     const p = [], idx = [], n = Math.ceil((b - a) / 2);
-    for (let i = 0; i <= n; i++) { for (const [lat, y] of [[-TABLERO, -.06], [-TABLERO, -.95], [TABLERO, -.95], [TABLERO, -.06]]) { mundo.punto(v, a + (b - a) * i / n, lat, q); p.push(q.x, q.y + y, q.z); }
+    for (let i = 0; i <= n; i++) { const T = tablero(v, Math.round((a + b) / 2 / v.paso)); for (const [lat, y] of [[-T, -.06], [-T, -.95], [T, -.95], [T, -.06]]) { mundo.punto(v, a + (b - a) * i / n, lat, q); p.push(q.x, q.y + y, q.z); }
       if (i) { const k = i * 4; for (let c = 0; c < 3; c++) idx.push(k + c - 4, k + c - 3, k + c, k + c - 3, k + c + 1, k + c); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); const gs = g.toNonIndexed(); gs.computeVertexNormals();
     const t = new THREE.Mesh(gs, horm); t.castShadow = t.receiveShadow = true; grupo.add(t);
-    for (const [f, grueso, ancho] of [[0, 2.4, 9.6], [.36, 1, 7.4], [.64, 1, 7.4], [1, 2.4, 9.6]]) {
+    for (const [f, grueso, ancho] of [[0, 2.4, 1], [.36, 1, .77], [.64, 1, .77], [1, 2.4, 1]].map(([f, g, k]) => [f, g, k * (2 * tablero(v, Math.round(a / v.paso)) + .4)])) {
       mundo.punto(v, a + (b - a) * f, 0, q); const pie = Math.min(mundo.relieve(q.x, q.z), q.y - 2) - 1.5, alto = q.y - (f % 1 ? .9 : .12) - pie;
       const c = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, grueso), sill); c.position.set(q.x, pie + alto / 2, q.z); c.rotation.y = Math.atan2(q.tx, q.tz); c.castShadow = c.receiveShadow = true; grupo.add(c);
     }
@@ -118,11 +141,11 @@ function balizas(mundo, grupo) {
   for (const v of mundo.vias) for (let s = 20; s < v.largo; s += 20) {
     if (enPueblo(mundo, v, s)) continue; // en el pueblo no hay hitos ni paneles
     for (const l of [-1, 1]) {
-      mundo.punto(v, s, l * 4.05, q);
+      const A = mundo.semi(v, s); mundo.punto(v, s, l * (A + .65), q); if (v.medido && enCalle(mundo, q.x, q.z) === 2) mundo.punto(v, s, l * (A + 2), q); // por fuera del arcén de hormigón
       const k = v.curva[Math.round(s / v.paso)] || 0;
       if (s % 40 === 0 && !v.rail[l][Math.round(s / v.paso)]) { hitos.push(q.x, mundo.altura(q.x, q.z), q.z); gh.push(Math.atan2(q.tx, q.tz)); }
       if (Math.abs(k) > .022 && Math.sign(k) === -l) { // panel direccional por fuera de la curva, mirando al que llega
-        mundo.punto(v, s, l * 5, q); chev.push(q.x, mundo.altura(q.x, q.z), q.z); gc.push(Math.atan2(-q.tx, -q.tz) + l * -.5 + (l > 0 ? 0 : 0));
+        mundo.punto(v, s, l * (A + 1.6), q); chev.push(q.x, mundo.altura(q.x, q.z), q.z); gc.push(Math.atan2(-q.tx, -q.tz) + l * -.5 + (l > 0 ? 0 : 0));
       }
     }
   }
@@ -144,13 +167,13 @@ export function arco(mundo, v, s, texto) {
   for (const x of [-4.7, 4.7]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.22, 5.6, .22), hierro); m.position.set(x, 2.6, 0); m.castShadow = true; g.add(m); }
   const tela = cartel(1024, 128, (c, w, h) => { c.fillStyle = '#ffd21f'; c.fillRect(0, 0, w, h); c.fillStyle = '#15171a'; for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) for (const b of [0, w - 128]) if ((i + j) % 2) c.fillRect(b + j * 32, i * 64, 32, 64); c.font = '800 84px Overpass, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texto, w / 2, h / 2 + 8); });
   const t = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.2, .1), tela); t.position.y = 4.9; t.castShadow = true; g.add(t);
-  const raya = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1), new THREE.MeshStandardMaterial({ roughness: .9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: textura(lienzo(256, 32, (c) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#e8e8e2' : '#1b1c1e'; c.fillRect(i * 16, j * 16, 16, 16); } }), { repetir: false }) }));
+  const raya = new THREE.Mesh(new THREE.PlaneGeometry(2 * mundo.semi(v, s) - .2, 1), new THREE.MeshStandardMaterial({ roughness: .9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, map: textura(lienzo(256, 32, (c) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#e8e8e2' : '#1b1c1e'; c.fillRect(i * 16, j * 16, 16, 16); } }), { repetir: false }) }));
   raya.rotation.x = -Math.PI / 2; raya.position.y = .07; g.add(raya);
   g.position.set(p.x, p.y, p.z); g.rotation.y = Math.atan2(-p.tx, -p.tz); return g;
 }
 // Cartel de entrada a población
 export function letrero(mundo, v, s, texto) {
-  const p = mundo.punto(v, s, 5), g = new THREE.Group();
+  const p = mundo.punto(v, s, mundo.semi(v, s) + 1.6), g = new THREE.Group();
   const m = cartel(1024, 256, (c, w, h) => { c.fillStyle = '#fbfbf8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c8202c'; c.lineWidth = 18; c.strokeRect(14, 14, w - 28, h - 28); c.fillStyle = '#15171a'; c.textAlign = 'center'; c.textBaseline = 'middle'; let t = 112; do { c.font = `700 ${t}px Overpass, sans-serif`; t -= 4; } while (c.measureText(texto).width > w - 110); c.fillText(texto, w / 2, h / 2 + 10); });
   const b = new THREE.Mesh(new THREE.BoxGeometry(2.8, .7, .05), m); b.position.y = 1.9; b.castShadow = true; g.add(b);
   for (const x of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(.08, 2.6, .06), new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: .6, roughness: .5 })); q.position.set(x, .6, -.05); g.add(q); }
@@ -201,9 +224,9 @@ export function despejado(mundo, x, z, dx, dz, d, alto, margen = .35) {
 export function chocarVia(mundo, x, z, r, golpe) {
   for (const p of mundo.cerca(x, z, 9)) {
     const l = p.lat > 0 ? 1 : -1, i = Math.min(p.v.n - 1, Math.round(p.s / p.v.paso)); if (!p.v.rail || !p.v.rail[l][i]) continue;
-    const h = p.d + r - RAIL; if (p.d > 7.5) continue;
+    const R = riel(p.v, i), h = p.d + r - R; if (p.d > 7.5) continue;
     const nx = -p.v.tz[i] * l, nz = p.v.tx[i] * l;
-    if (p.d <= RAIL + .1 && h > 0) golpe(-nx, -nz, h); else if (p.d > RAIL + .1 && p.d - r < RAIL + .1) golpe(nx, nz, RAIL + .1 - p.d + r);
+    if (p.d <= R + .1 && h > 0) golpe(-nx, -nz, h); else if (p.d > R + .1 && p.d - r < R + .1) golpe(nx, nz, R + .1 - p.d + r);
   }
   for (const c of mundo.calles) for (const [a, b, k] of c.palos) { const dx = x - a, dz = z - b, d = Math.hypot(dx, dz); if (d < r + k) golpe(dx / (d || 1), dz / (d || 1), r + k - d); }
   for (const e of mundo.casasCerca(x, z)) {

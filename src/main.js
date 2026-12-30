@@ -25,7 +25,7 @@ import { guiar, proximaFrenada } from './piloto.js';
 import { crearMenu, crearHud, cartel, carga, crono, marcas, km, volante, estacion, camaraGuardada } from './interfaz.js';
 
 const $ = (i) => document.getElementById(i);
-const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 1, lado: 1.6 }; // lado: carril derecho
+const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 1, lado: .47 }; // lado: carril derecho, en partes de la media calzada
 const movil = matchMedia('(pointer: coarse)').matches, SOMBRA = 90, MAPA_SOMBRA = movil ? 2048 : 4096, CAMARAS = [...VISTAS.map(v => v.nombre), 'Desde atrás', 'Desde dentro'], nombreVista = () => CAMARAS[J.camara];
 const camara = { nombres: CAMARAS, get actual() { return J.camara; }, set actual(i) { J.camara = i; camaraGuardada.poner(i); } }; J.camara = camaraGuardada.leer(CAMARAS.length, J.camara);
 const espera = () => new Promise(r => setTimeout(r));
@@ -84,7 +84,7 @@ async function arrancar() {
   const rastro = crearRastro(esc, nz, (x, z) => mundo.altura(x, z)), ventisca = crearVentisca(esc, SOL), espejo = movil ? null : new Espejo(gl);
 
   const estado = (e) => { J.estado = e; menu.mostrar(e === 'menu'); selector.mostrar(e === 'garaje'); hud.mostrar(!['menu', 'garaje', 'cargando', 'volar'].includes(e)); dev?.mostrar(e === 'volar'); if (['menu', 'garaje', 'cargando'].includes(e)) $('cuenta').hidden = true; const vivo = e === 'marcha' || e === 'cuenta'; $('tactil').hidden = !(ctl.tactil && vivo); if (!vivo) ctl.soltar(); tel?.despierta(vivo); };
-  const colocar = (s) => { const p = mundo.punto(J.ruta.via, s, J.lado); fis.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); J.s = s; camReinicia = true; };
+  const colocar = (s) => { const p = mundo.punto(J.ruta.via, s, J.lado * mundo.semi(J.ruta.via, s)); fis.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); J.s = s; camReinicia = true; };
   let camReinicia = true, dev = null;
 
   // Deja la ruta lista y cargada, con el coche en el punto s

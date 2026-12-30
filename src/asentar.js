@@ -1,11 +1,11 @@
 // Coloca sobre el mundo las calles anotadas a mano (elpuente.js, sanmiguel.js): edificios, suelos y todo aquello con lo que se puede chocar. Sin dependencia de Three.js.
 import { azar } from './mundo.js';
 
-const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas'].map(k => [k, []]));
+const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas'].map(k => [k, []]));
 export function asentar(mundo, datos) {
   const D = { ...VACIO, ...datos }, ruta = mundo.rutas.find(r => r.id === D.ruta), v = ruta.via, q = {}, r = azar(77), o = { D, v, casas: [], cierres: [], arboles: [], coches: [], sendas: [] };
   mundo.calles.push(o);
-  const sitio = (s, lat) => { const p = mundo.punto(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
+  const sitio = (s, lat) => { const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
   o.sitio = sitio;
   const encara = (fi0, dx, dz) => { let k = 0, mejor = -1e9; for (let i = 0; i < 4; i++) { const f = fi0 + i * Math.PI / 2, d = Math.sin(f) * dx + Math.cos(f) * dz; if (d > mejor + 1e-6) { mejor = d; k = i; } } return k; }; // cuartos de vuelta para mirar hacia (dx, dz)
   for (const e of D.edificios) {
@@ -18,7 +18,7 @@ export function asentar(mundo, datos) {
       c.fi = -c.ang + k * Math.PI / 2; c.ancho = k % 2 ? c.b : c.a; c.fondo = k % 2 ? c.a : c.b;
       if (e.ocupa) { const [w, f] = e.ocupa, d = (c.fondo - f) / 2; c.x += Math.sin(c.fi) * d; c.z += Math.cos(c.fi) * d; Object.assign(c, { ancho: w, fondo: f, a: w, b: f, ang: -c.fi }); }
     } else {
-      const base = sitio(e.s, e.lat).fi, k = e.mira ? encara(base, ...e.mira) : 0, hondo = k % 2 ? e.ancho : e.fondo, p = sitio(e.s, Math.sign(e.lat) * (Math.abs(e.lat) + hondo / 2)), fi = p.fi + k * Math.PI / 2; // `lat` es siempre la cara que da a la calle
+      const base = sitio(e.s, e.lat).fi, k = e.mira ? encara(base, ...e.mira) : 0, hondo = k % 2 ? e.ancho : e.fondo, p = sitio(e.s, e.lat), fuera = Math.sign(e.lat) * hondo / 2, fi = p.fi + k * Math.PI / 2; p.x -= p.tz * fuera; p.z += p.tx * fuera; // `lat` es siempre la cara que da a la calle
       c = { x: p.x, z: p.z, a: e.ancho, b: e.fondo, ang: -fi, alto: 6, fi, ancho: e.ancho, fondo: e.fondo }; mundo.anadir(c);
     }
     c.hecha = true; if (e.bloque) c.bloque = e.bloque; const casa = { ...e, ...c }; o.casas.push(casa);
@@ -27,7 +27,7 @@ export function asentar(mundo, datos) {
   const caja = (x, z, a, b, ang) => mundo.anadir({ x, z, a, b, ang, alto: 1, hecha: true, objeto: true });
   for (const [s0, s1, lat, alto, tipo, remate] of D.cierres) {
     const n = Math.max(1, Math.round((s1 - s0) / 3)); o.cierres.push({ s0, s1, lat, alto, tipo, remate, n });
-    for (let i = 0; i < n; i++) { const a = mundo.punto(v, s0 + (s1 - s0) * i / n, lat, {}), b = mundo.punto(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}); caja((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(b.x - a.x, b.z - a.z), remate === 'seto' ? .9 : .35, Math.atan2(b.z - a.z, b.x - a.x)); }
+    for (let i = 0; i < n; i++) { const a = mundo.anotado(v, s0 + (s1 - s0) * i / n, lat, {}), b = mundo.anotado(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}); caja((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(b.x - a.x, b.z - a.z), remate === 'seto' ? .9 : .35, Math.atan2(b.z - a.z, b.x - a.x)); }
   }
   for (const [s, lat, giro, color] of D.coches) { const p = sitio(s, lat), ang = Math.atan2(p.tz, p.tx) + giro * Math.PI / 180; o.coches.push({ ...p, ang, color }); caja(p.x, p.z, 4.2, 1.75, ang); }
   for (const [s, lat] of D.contenedores) { const p = sitio(s, lat); caja(p.x, p.z, 1.6, 1.1, -p.fi); }
@@ -43,7 +43,7 @@ export function asentar(mundo, datos) {
     o.sendas.push({ ancho, suelo, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
   } // en coordenadas del mundo o, con `por`, en metros de la vía
   const palos = o.palos = []; for (const a of o.arboles) if (!BLANDO.includes(a.tipo)) palos.push([a.x, a.z, a.tipo === 'platano' ? .24 : .2]);
-  for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { mundo.punto(v, s, lat, q); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
+  for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { mundo.anotado(v, s, lat, q); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
 }
 // Escalera de una casa, en su sistema local (x a lo largo de la fachada, z hacia fuera): `escalinata` = [x, 1 si sube a la primera planta, lado].
 // Sin lado sale de frente; con lado (1 derecha, -1 izquierda) baja pegada a la fachada desde ese extremo del corredor o del rellano.
@@ -57,13 +57,15 @@ const BLANDO = ['zarza', 'parra']; // plantas sin tronco con el que chocar
 
 export const enPueblo = (mundo, v, s) => mundo.calles.some(c => c.v === v && !c.D.campo && s >= c.D.tramo[0] && s <= c.D.tramo[1]);
 const enSenda = ({ ancho, puntos }, x, z) => puntos.some(([ax, az], i) => { if (!i) return false; const [bx, bz] = puntos[i - 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - ex * t, z - az - ez * t) < ancho / 2; });
+// El lado de un firme: metros fijos o [al principio, al final]
+export const ladoEn = (l, t) => Array.isArray(l) ? l[0] + (l[1] - l[0]) * t : l;
 // 0 fuera del pueblo, 1 dentro (sin matorral ni robles sueltos), 2 suelo pavimentado
 export function enCalle(mundo, x, z) {
   if (!mundo.calles.length) return 0; let r = 0;
   for (const c of mundo.calles) for (const k of c.sendas) { const [a, b, d, e] = k.caja; if (x > a && x < b && z > d && z < e && enSenda(k, x, z)) return 2; }
   for (const p of mundo.cerca(x, z, 40)) for (const c of mundo.calles) {
     if (p.v !== c.v || p.s < c.D.tramo[0] || p.s > c.D.tramo[1]) continue; if (p.d < c.D.despeje) r = Math.max(r, 1);
-    for (const [a, b, l0, l1] of c.D.firmes) if (p.s > a && p.s < b && p.lat > l0 && p.lat < l1) return 2;
+    for (const [a, b, l0, l1] of c.D.firmes) if (p.s > a && p.s < b && p.lat > mundo.lateral(p.v, p.s, ladoEn(l0, (p.s - a) / (b - a))) && p.lat < mundo.lateral(p.v, p.s, ladoEn(l1, (p.s - a) / (b - a)))) return 2;
   }
   return r;
 }

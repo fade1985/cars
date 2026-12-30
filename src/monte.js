@@ -36,7 +36,7 @@ export const SUBIDA = {
   coches: [[934, 19, 70, 0xe4e4e0]],
   postes: [962, 1014, 1066, 1118, 1170, 1222, 1274, 1326, 1378, 1430].map(s => [s, -9.8]),
   farolas: [[688, 5.6]], senales: [[1016, 5.4, 'peligro'], [1010, -5.4, 'peligro']],
-  marcas: bandas(742, 757, 775, 797),
+  marcas: bandas(742.4, 755.8, 771.7, 791.2),
 };
 
 export const ROBLEDAL = {

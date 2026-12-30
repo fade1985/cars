@@ -1,8 +1,8 @@
 // Calle modelada a mano a partir de los datos de cada pueblo (elpuente.js, barrio.js, riego.js, sanmiguel.js…): fachadas, tejados, solados, cierres, árboles, coches y mobiliario.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { azar } from './mundo.js';
-import { escalones } from './asentar.js';
+import { azar, tablero } from './mundo.js';
+import { escalones, ladoEn } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { copa, tronco, NORMAL, traslucida, materialTronco } from './vegetacion.js';
 import { cartel, instancias } from './via.js';
@@ -122,13 +122,21 @@ function tejado(o, e, W, D, y, muro, color, r) {
 }
 
 // Cinta de suelo pegada al terreno, con faldón en los bordes
+const llanura = (m, x, z) => { let b = 9; for (const p of m.cerca(x, z, 12)) b = Math.min(b, p.d - p.m); return [b, m.altura(x, z) + .1 * Math.min(1, Math.max(0, b - .2))]; }; // metros hasta el asfalto más cercano y altura sin el escalón de su borde
+// Explanada de un cruce: asfalto que asoma entre las carreteras y pasa por debajo de ellas. Los lados pueden abrirse: [al principio, al final]
+function cruce(o, m, v, [s0, s1, l0, l1]) {
+  const ns = Math.ceil(s1 - s0), nl = Math.ceil(Math.max(Math.abs(ladoEn(l1, 0) - ladoEn(l0, 0)), Math.abs(ladoEn(l1, 1) - ladoEn(l0, 1)), 1)), q = {}, c = [1, 1, 1], L = (i, j) => { const a = ladoEn(l0, i / ns), b = ladoEn(l1, i / ns); return a + (b - a) * j / nl; };
+  const P = (i, j) => { m.anotado(v, s0 + (s1 - s0) * i / ns, L(i, j), q); const [b, y] = llanura(m, q.x, q.z); return [q.x, y + (b < .15 ? -.04 : .03), q.z]; }, U = (i, j) => [s0 + (s1 - s0) * i / ns, L(i, j)];
+  o.origen(0, 0, 0, 0); for (let i = 0; i < ns; i++) for (let j = 0; j < nl; j++) o.poli('asfalto', [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)].reverse());
+}
 function solado(o, m, v, [s0, s1, l0, l1, mat]) {
+  if (mat === 'cruce') return cruce(o, m, v, [s0, s1, l0, l1]);
   const ns = Math.ceil((s1 - s0) / 2), nl = Math.max(1, Math.ceil((l1 - l0) / 1.5)), q = {}, alza = mat === 'acera' ? .13 : .03, izq = Math.abs(l0) > Math.abs(l1);
-  const P = (i, j, baja = 0) => { const s = s0 + (s1 - s0) * i / ns, l = l0 + (l1 - l0) * j / nl; m.punto(v, s, l, q); const t = Math.min(1, Math.max(0, (Math.abs(l) - 3.6))); return [q.x, Math.max(m.altura(q.x, q.z) + .1 * t, Math.abs(l) < 6 ? q.y - .02 : -1e9) + alza - baja, q.z]; };
+  const P = (i, j, baja = 0) => { const s = s0 + (s1 - s0) * i / ns, l = l0 + (l1 - l0) * j / nl; m.anotado(v, s, l, q); const t = Math.min(1, Math.max(0, (Math.abs(l) - 3.6))); return [q.x, Math.max(m.altura(q.x, q.z) + .1 * t, Math.abs(l) < (v.medido ? 4.6 : 6) ? q.y - .02 : -1e9) + alza - baja, q.z]; };
   o.origen(0, 0, 0, 0); const U = (i, j) => [(s0 + (s1 - s0) * i / ns), (l0 + (l1 - l0) * j / nl)], c = [1, 1, 1];
   for (let i = 0; i < ns; i++) { for (let j = 0; j < nl; j++) o.poli(mat, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)].reverse());
     o.poli(mat, [P(i, 0), P(i + 1, 0), P(i + 1, 0, .4), P(i, 0, .4)], c); o.poli(mat, [P(i, nl), P(i, nl, .4), P(i + 1, nl, .4), P(i + 1, nl)], c); }
-  if (mat === 'acera') { const j = izq ? nl : 0; for (let i = 0; i < ns; i++) { const a = P(i, j), b = P(i + 1, j); a[1] += .015; b[1] += .015; const h = izq ? -.22 : .22, f = (p, s) => { m.punto(v, s, (izq ? l1 : l0) + h, q); return [q.x, p[1], q.z]; }, d = f(a, s0 + (s1 - s0) * i / ns), e = f(b, s0 + (s1 - s0) * (i + 1) / ns); o.poli('lisa', izq ? [a, b, e, d] : [a, d, e, b], 0xb9b7b0); } } // bordillo
+  if (mat === 'acera') { const j = izq ? nl : 0; for (let i = 0; i < ns; i++) { const a = P(i, j), b = P(i + 1, j); a[1] += .015; b[1] += .015; const h = izq ? -.22 : .22, f = (p, s) => { m.anotado(v, s, (izq ? l1 : l0) + h, q); return [q.x, p[1], q.z]; }, d = f(a, s0 + (s1 - s0) * i / ns), e = f(b, s0 + (s1 - s0) * (i + 1) / ns); o.poli('lisa', izq ? [a, b, e, d] : [a, d, e, b], 0xb9b7b0); } } // bordillo
 }
 // Iglesia de una nave: hastial con espadaña mirando a la plaza y escalera exterior a las campanas
 function iglesia(o, m, e) {
@@ -158,7 +166,7 @@ function cierre(o, m, v, { s0, s1, lat, alto, tipo, remate, n }, setos) {
   const mat = { seca: 'seca', piedra: 'piedra', ladrillo: 'ladrillo', sillar: 'sillar' }[tipo], REJAS = ['reja', 'blanca', 'malla', 'verde', 'granate', 'laminas', 'celosia'], reja = tipo === 'cancela' || REJAS.includes(tipo) ? tipo : REJAS.includes(remate) ? remate : null;
   const col = { reja: 0x1f2224, cancela: 0x5b6063, blanca: 0xe9e7df, malla: 0x59705c, verde: 0x3d6b4c, granate: 0x6a2326, laminas: 0x84918a, celosia: 0xb5673c }[reja], liso = { madera: 0x7a4636, pintada: 0xb4cf96, bloque: 0xa39e94, blanco: 0xdcd9cf, jersey: 0xc6c2b8, chapa: 0x37516b, cesped: 0x2f6a35 }[tipo], macizo = mat || liso !== undefined;
   for (let i = 0; i < n; i++) {
-    const a = m.punto(v, s0 + (s1 - s0) * i / n, lat, {}), b = m.punto(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}), ya = m.altura(a.x, a.z), yb = m.altura(b.x, b.z), y = Math.min(ya, yb), L = Math.hypot(b.x - a.x, b.z - a.z), fi = -Math.atan2(b.z - a.z, b.x - a.x);
+    const a = m.anotado(v, s0 + (s1 - s0) * i / n, lat, {}), b = m.anotado(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}), ya = m.altura(a.x, a.z), yb = m.altura(b.x, b.z), y = Math.min(ya, yb), L = Math.hypot(b.x - a.x, b.z - a.z), fi = -Math.atan2(b.z - a.z, b.x - a.x);
     o.origen((a.x + b.x) / 2, y, (a.z + b.z) / 2, fi);
     if (tipo === 'bionda') { o.caja('lisa', 0, .42, 0, L + .06, .32, .07, 0xb4babd); o.caja('lisa', 0, .55, 0, L + .06, .05, .11, 0x9ba2a6); o.caja('lisa', -L / 2, -.3, .08, .1, 1.05, .1, 0x9ba2a6); continue; } // quitamiedos
     const h = alto + Math.abs(ya - yb); if (macizo) { o.caja(mat || 'lisa', 0, -.5, 0, L + .06, h + .5, ['chapa', 'cesped'].includes(tipo) ? .08 : .36, mat ? (tipo === 'ladrillo' ? 0xd2b684 : 0xffffff) : liso); if (tipo === 'jersey') o.caja('lisa', 0, -.1, 0, L + .02, .42, .62, liso); if (mat && tipo !== 'seca') o.caja('lisa', 0, h, 0, L + .06, .08, .46, 0xb2aca0); }
@@ -201,15 +209,27 @@ function marcas(grupo, m, v, lista) { // pintura del suelo: s0, s1, dibujo; un g
   const blanco = '#e9e9e3', dibujo = {
     cebra: [[-3.2, 3.2], 512, 280, (g, w, h) => { g.fillStyle = blanco; for (let i = 0; i < 7; i++) g.fillRect(i * w / 6.6 + 4, 0, w / 13, h); }],
     ovalo: [[.25, 3.1], 200, 490, (g, w, h) => { g.strokeStyle = g.fillStyle = blanco; g.lineWidth = 13; g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 9, h / 2 - 9, 0, 0, 6.3); g.stroke(); g.save(); g.translate(w / 2, h / 2); g.scale(1, 2.9); g.font = '700 104px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('20', 0, 8); g.restore(); }],
-    bloques: [[-3.3, 3.3], 512, 160, (g, w, h) => { g.fillStyle = blanco; for (let i = 0; i < 9; i++) g.fillRect(i * w / 9, i % 2 ? h * .56 : h * .1, w / 9.5, h * .34); }],
+    medios: [[.25, 3.1], 256, 260, (g, w, h) => { g.fillStyle = blanco; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2) g.fillRect(i * w / 4, j * h / 3, w / 4.6, h / 3.6); }],
+    linea: [[.15, 3.2], 64, 32, (g, w, h) => { g.fillStyle = blanco; g.fillRect(0, 0, w, h); }],
+    bloques: [[-3.3, 3.3], 512, 260, (g, w, h) => { g.fillStyle = blanco; for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2) g.fillRect(i * w / 9, j * h / 3, w / 10, h / 3.6); }],
     banda: [[-3.3, 3.3], 512, 78, (g, w, h) => { for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? '#d9a91c' : '#1b1b1c'; g.fillRect(i * w / 14, 4, w / 14 + 1, h - 8); } }],
   }, q = {};
   for (const [s0, s1, nombre] of lista) {
     const gira = nombre.endsWith('-'), [[a, b], w, h, pinta] = dibujo[nombre.replace('-', '')], [l0, l1] = gira ? [-b, -a] : [a, b], n = Math.ceil(s1 - s0), p = [], u = [], idx = [];
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= 4; j++) { const l = l0 + (l1 - l0) * j / 4; m.punto(v, s0 + (s1 - s0) * i / n, l, q); p.push(q.x, q.y + .05 - .03 * Math.abs(l) / 3.4 + (nombre === 'banda' ? .03 : .012), q.z); u.push(gira ? 1 - j / 4 : j / 4, gira ? 1 - i / n : i / n); if (i < n && j < 4) { const k = i * 5 + j; idx.push(k, k + 1, k + 5, k + 1, k + 6, k + 5); } }
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= 4; j++) { const l = l0 + (l1 - l0) * j / 4; m.anotado(v, s0 + (s1 - s0) * i / n, l, q); p.push(q.x, q.y + .05 - .03 * Math.abs(l) / 3.4 + (nombre === 'banda' ? .03 : .012), q.z); u.push(gira ? 1 - j / 4 : j / 4, gira ? 1 - i / n : i / n); if (i < n && j < 4) { const k = i * 5 + j; idx.push(k, k + 1, k + 5, k + 1, k + 6, k + 5); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx); g.computeVertexNormals();
     const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: textura(lienzo(w, h, pinta), { repetir: false }), transparent: true, opacity: .9, depthWrite: false, roughness: .9, side: THREE.DoubleSide, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); o.receiveShadow = true; grupo.add(o);
   }
+}
+
+// Líneas pintadas en un cruce: ancho y puntos [s, metros a la derecha del eje de verdad]
+function lineas(grupo, m, v, lista) {
+  const p = [], idx = [], q = {}; for (const [ancho, ...pts] of lista) {
+    const C = new THREE.CatmullRomCurve3(pts.map(([s, l]) => { m.punto(v, s, l, q); return new THREE.Vector3(q.x, 0, q.z); })), n = Math.ceil(C.getLength() / .8);
+    for (let i = 0; i <= n; i++) { const a = C.getPointAt(i / n), t = C.getTangentAt(i / n); for (const l of [-1, 1]) { const x = a.x - t.z * l * ancho / 2, z = a.z + t.x * l * ancho / 2; p.push(x, llanura(m, x, z)[1] + .07, z); } if (i) { const k = p.length / 3 - 4; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd9d9d3, roughness: .9, envMapIntensity: .5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); o.receiveShadow = true; grupo.add(o);
 }
 
 const triangulo = () => { const g = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-.42, -.36), new THREE.Vector2(.42, -.36), new THREE.Vector2(0, .4)]), { depth: .03, bevelEnabled: false }), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, .5 + p.getX(i) / .88, .53 + p.getY(i) / .84); return g; };
@@ -242,8 +262,9 @@ function mobiliario(o, grupo, m, { D, v, sitio }, r) {
 
 export function crearCalles(m, grupo, hojas) {
   if (!m.calles.length) return;
-  const M = (x) => perforable(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x })), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
-  const mats = { lisa: M({}), piedra: M({ ...metros(mamposteria(false), 2.6) }), seca: M({ ...metros(mamposteria(true), 2.4) }), sillar: M({ ...metros(sillares(), 2.8) }), ladrillo: M({ ...metros(ladrillo(), 1.6) }), teja: M({ ...metros(pizarra(), 3), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), vidrio: M({ vertexColors: false, color: 0x26323b, roughness: .1, metalness: .3, envMapIntensity: 1.3 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: M({ ...metros(aglomerado(), 5) }), acera: M({ ...metros(losas(), 2.4) }), cemento: M({ ...metros(aglomerado(), 6), color: new THREE.Color(2.2, 2.05, 1.8) }), tierra: M({ ...metros(aglomerado(), 6), color: new THREE.Color(1.75, 1.42, 1.05), roughness: 1 }), pista: M({ vertexColors: false, color: 0x4f7f5a }) };
+  const S = (x) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x }), M = (x) => perforable(S(x)), // S, los suelos: nunca tapan el coche
+    metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
+  const mats = { lisa: M({}), piedra: M({ ...metros(mamposteria(false), 2.6) }), seca: M({ ...metros(mamposteria(true), 2.4) }), sillar: M({ ...metros(sillares(), 2.8) }), ladrillo: M({ ...metros(ladrillo(), 1.6) }), teja: M({ ...metros(pizarra(), 3), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), vidrio: M({ vertexColors: false, color: 0x26323b, roughness: .1, metalness: .3, envMapIntensity: 1.3 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: S({ ...metros(aglomerado(), 5) }), acera: S({ ...metros(losas(), 2.4) }), cemento: S({ ...metros(aglomerado(), 6), color: new THREE.Color(2.2, 2.05, 1.8) }), tierra: S({ ...metros(aglomerado(), 6), color: new THREE.Color(1.75, 1.42, 1.05), roughness: 1 }), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
   for (const K of m.calles) crearCalle(m, K, mats, grupo, hojas);
 }
 function crearCalle(m, K, mats, grupo, hojas) {
@@ -254,10 +275,10 @@ function crearCalle(m, K, mats, grupo, hojas) {
   }
   for (const f of D.firmes) solado(o, m, v, f); for (const c of K.sendas) calleja(o, m, c);
   for (const c of K.cierres) cierre(o, m, v, c, setos);
-  if (D.barandilla) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { const p = m.punto(v, s, l * 4.52, {}), q = m.punto(v, s + 2, l * 4.52, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
+  if (D.barandilla) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { const t = tablero(v, Math.round(s / v.paso)) - .08, p = m.punto(v, s, l * t, {}), q = m.punto(v, s + 2, l * t, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
   mobiliario(o, grupo, m, K, r);
   o.mallas(mats, grupo);
-  coches(grupo, K.coches); arboles(grupo, hojas, K.arboles); marcas(grupo, m, v, D.marcas);
+  coches(grupo, K.coches); arboles(grupo, hojas, K.arboles); marcas(grupo, m, v, D.marcas); if (D.lineas.length) lineas(grupo, m, v, D.lineas);
   if (setos.length) { const l = [], g = []; for (let i = 0; i < setos.length; i += 4) { l.push(setos[i], setos[i + 1], setos[i + 2]); g.push(setos[i + 3]); }
     const s = instancias(grupo, copa(azar(9), [[-.35, .45, 0, .52], [.35, .45, 0, .52], [-.3, 1, 0, .5], [.3, 1.02, 0, .5]], 60, .2, 'mata', { sombra: .4 }), perforable(follaje(hojas)), l, g); s.castShadow = s.receiveShadow = true; for (let i = 0; i < s.count; i++) s.setColorAt(i, C.setRGB(.33 + r() * .1, .48 + r() * .1, .36)); }
 }

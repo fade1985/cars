@@ -69,7 +69,7 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `tools/`: generación de `public/datos/` a partir de datos abiertos. Solo hace falta para cambiar las zonas (`lago` y `lomba`) o sus rutas:
 
 ```bash
-pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba && python3 tools/preparar.py lomba && python3 tools/arboles.py lomba
+pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba && python3 tools/preparar.py lomba && python3 tools/arboles.py lomba && node tools/calzada.mjs
 ```
 
 ## Datos y licencias
@@ -77,6 +77,7 @@ pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba
 - Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps.
 - Color del suelo y bosque: contiene datos modificados de Copernicus Sentinel 2026.
 - Relieve de la zona de San Miguel (`lomba`): modelos digitales del terreno MDT02 y MDT05 del Instituto Geográfico Nacional (LiDAR-PNOA), CC-BY 4.0 scne.es, los mismos que consulta Iberpix. La altitud de las carreteras sale del de 2 m.
+- Eje, anchura, rayas y arcenes de la ZA-P-2667 (El Puente a San Miguel): medidos sobre la ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es. Están en `tools/eje_lomba.json`; `tools/calzada.mjs` los aplica al trazado de OpenStreetMap y guarda en `franja.bin` el relieve de 2 m junto a la carretera.
 - Árboles de El Puente a San Miguel: altura de la vegetación MDSnV025 (LiDAR-PNOA) y ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es.
 - Relieve de la zona del lago y horizontes: Terrain Tiles de Mapzen en AWS (EU-DEM, SRTM y otras fuentes).
 

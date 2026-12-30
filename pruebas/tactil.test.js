@@ -15,7 +15,8 @@ test('la banda gira hacia el lado del dedo, con centro muerto y tope', () => {
 });
 
 const lee = (f) => readFileSync(new URL('../public/datos/' + f, import.meta.url));
-const zonas = ZONAS.map(({ dir, detalle }) => { const b = lee(dir + 'relieve.bin'), m = new Mundo(JSON.parse(lee(dir + 'mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee(dir + 'mascaras.bin'))); for (const d of detalle || []) asentar(m, d); return m; });
+const entero = (b) => new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+const zonas = ZONAS.map(({ dir, detalle, medidos }) => { const b = lee(dir + 'relieve.bin'), m = new Mundo(JSON.parse(lee(dir + 'mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee(dir + 'mascaras.bin')), medidos && entero(lee(dir + 'franja.bin'))); for (const d of detalle || []) asentar(m, d); return m; });
 
 for (const mundo of zonas) for (const r of mundo.rutas) test(`se puede conducir con el dedo en ${r.nombre}`, () => {
   const f = new Fisica(mundo), p = mundo.punto(r.via, r.ini, 1.6); f.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz));

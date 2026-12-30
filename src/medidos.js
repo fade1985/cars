@@ -21,11 +21,11 @@ export function medidosEn(m, i, j) {
     const o = [];
     for (let k = 0; k < l.length; k += 3) {
       let x = x0 + l[k] / 10, z = z0 + l[k + 1] / 10; const h = l[k + 2] / 10, giro = r() * 6.283; let matiz = r(); if (h < 2.5 && (matiz * 7.1) % 1 < .42) matiz = (matiz + .07) % 1; // mata alta, no helecho (ver #cerca en vegetacion.js)
-      const p = m.cerca(x, z, 12).sort((a, b) => a.d - b.d)[0]; if (p && p.d < via) { if (p.d < 2) continue; m.punto(p.v, p.s, Math.sign(p.lat) * (via + .1), q); ({ x, z } = q); } // la copa asoma sobre la calzada: el pie, en la cuneta
-      if (m.cerca(x, z, 12).some(p => p.d < via) || enCalle(m, x, z) === 2 || m.casasCerca(x, z).some(e => dentro(e, x, z, e.objeto ? .5 : casa)) || plantados.some(a => Math.hypot(a.x - x, a.z - z) < aparte)) continue;
+      const p = m.cerca(x, z, 12).sort((a, b) => a.d - b.d)[0]; if (p && p.d < p.m + via) { if (p.d < 2) continue; m.punto(p.v, p.s, Math.sign(p.lat) * (p.m + via + .1), q); ({ x, z } = q); } // la copa asoma sobre la calzada: el pie, en la cuneta
+      if (m.cerca(x, z, 12).some(p => p.d < p.m + via) || enCalle(m, x, z) === 2 || m.casasCerca(x, z).some(e => dentro(e, x, z, e.objeto ? .5 : casa)) || plantados.some(a => Math.hypot(a.x - x, a.z - z) < aparte)) continue;
       const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .3) o.push(x, y, z, tam(h), giro, matiz);
     }
     return o;
   };
-  return { arb: lista(t.arb, 5.6, 1.2, 3.4, h => Math.min(2.1, Math.max(.36, h / ALTO))), mat: lista(t.mat, 5.4, .8, 1.6, h => Math.min(2.1, h / MATA)) };
+  return { arb: lista(t.arb, 2.2, 1.2, 3.4, h => Math.min(2.1, Math.max(.36, h / ALTO))), mat: lista(t.mat, 2, .8, 1.6, h => Math.min(2.1, h / MATA)) };
 }
