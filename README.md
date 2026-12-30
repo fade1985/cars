@@ -1,6 +1,6 @@
 # Rutas de Sanabria
 
-Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. Puedes girar tú o dejar el volante al piloto y poner solo la velocidad: si entras pasado en una curva, te sales. Se elige en el menú y cada modo guarda sus tiempos. Contrarreloj, un coche y cuatro rutas:
+Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. Puedes girar tú o dejar el volante al piloto y poner solo la velocidad: si entras pasado en una curva, te sales. Se elige en el menú y cada modo guarda sus tiempos. También se elige la carretera, sin nieve o con nieve: solo cambia lo que se ve, no el agarre. Contrarreloj, un coche y cuatro rutas:
 
 | Ruta | Carretera | Longitud |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ npm run dev
 
 ## Elegir coche
 
-En el menú, «Ver y elegir» abre el garaje: el coche de cerca, con dos modelos (Ford Orion y Ford Orion Ghia) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
+En el menú, «Ver y elegir» abre el garaje: el coche de cerca, con tres modelos (Ford Orion, Ford Orion Ghia y Orion de las fotos) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
 ## Modo dev: ver la ruta volando
 
@@ -53,9 +53,12 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/piloto.js`: el piloto que gira solo y el cálculo de la próxima frenada.
 - `src/maqueta.js`: cámara de teleobjetivo, desenfoque suave de miniatura y ajuste final de color.
 - `src/rastro.js`: humo, polvo, piedrecillas, chispas y huellas. `src/estela.js`: desenfoque de movimiento de las vistas «Desde atrás» y «Desde dentro»; no se aplica en el móvil ni si el sistema pide menos movimiento.
+- `src/nieve.js`: capa de nieve sobre cualquier material, rodadas, hielo y sombras con penumbra. Todo depende de un uniforme compartido, `nieve`: a 0, el escenario queda como si no existiera. La luz de cada estación está en `LUZ`, en `src/cielo.js`, y el cambio lo hace `ponerEstacion`, en `main.js`.
+- `src/efectos.js`: lo que solo se ve con nieve: haces de los faros, reflejo del lago helado y nieve que levantan las ruedas. En el móvil no hay haces ni reflejo.
 - `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas y suelos se generan por código, sin imágenes externas.
 - `src/medidos.js`: árboles medidos. En toda la ruta de El Puente a San Miguel, cada árbol está donde lo midió el IGN y con su altura; en las demás rutas se siembran con la máscara de bosque.
 - `src/coche.js`: modelo del coche, un Ford Orion de 1990-93 hecho por código a partir de fotos.
+- `src/orion.js`: el Orion de las fotos, `public/datos/orion-fotos.glb`, generado con Tripo, corregido de medidas y aligerado.
 - `tools/blender/cero/coche.py`: el Orion Ghia, modelado en Blender desde cero con seis fotos y las medidas oficiales. `blender -b --factory-startup -P tools/blender/cero/coche.py -- modelos/orion_cero.blend --juego` lo rehace y deja `public/datos/orion-ghia.glb`; después hay que ejecutar `node tools/sombras.mjs ghia`. La chapa está en `piel.py`, las ruedas en `rueda.py` y, en `medir/`, los puntos marcados en las fotos y el cálculo de las cámaras.
 - `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. `src/mapa.js` sombrea el relieve del mapa a partir de `relieve.bin`.
 - `crearCuadro`, en `src/interfaz.js`: cuadro de instrumentos del Orion, dibujado en SVG con las medidas de una foto. El cuentakilómetros total se guarda entre partidas; gasolina y temperatura son solo decorativas.

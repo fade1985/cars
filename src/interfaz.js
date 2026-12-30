@@ -11,6 +11,11 @@ export const volante = {
   get modo() { try { return localStorage.getItem('sanabria.volante') === 'piloto' ? 'piloto' : 'yo'; } catch { return this.m || 'yo'; } },
   set modo(v) { this.m = v; try { localStorage.setItem('sanabria.volante', v); } catch {} },
 };
+// Paisaje: 'seca' o 'nevada'. Solo cambia lo que se ve, no el agarre
+export const estacion = {
+  get modo() { try { return localStorage.getItem('sanabria.estacion') === 'nevada' ? 'nevada' : 'seca'; } catch { return this.m || 'seca'; } },
+  set modo(v) { this.m = v; try { localStorage.setItem('sanabria.estacion', v); } catch {} },
+};
 // Cámara con la que se empieza a conducir: la última usada
 export const camaraGuardada = {
   leer(n, inicial) { try { const v = localStorage.getItem('sanabria.camara'), i = +v; return v !== null && Number.isInteger(i) && i >= 0 && i < n ? i : inicial; } catch { return inicial; } },
@@ -94,6 +99,7 @@ export function crearMenu(zonas, conducir, camara) {
   for (const b of modos) b.onclick = () => elegir(b.dataset.v);
   $('volante').addEventListener('keydown', (e) => { if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); elegir(volante.modo === 'yo' ? 'piloto' : 'yo'); modos.find(b => b.tabIndex === 0).focus(); });
   const vista = $('camara').querySelector('select'); vista.append(...camara.nombres.map((n, i) => new Option(n, i))); vista.onchange = () => { camara.actual = +vista.value; };
+  const suelo = $('estacion').querySelector('select'); suelo.value = estacion.modo; suelo.onchange = () => { estacion.modo = suelo.value; };
   $('salir').onclick = () => conducir(rutas[sel]);
   const plegar = (menos) => { for (const d of $('ayuda').children) if (d !== menos) d.open = false; };
   $('menu').addEventListener('click', (e) => plegar(e.target.closest('#ayuda details'))); $('ayuda').addEventListener('keydown', (e) => { if (e.key === 'Escape') { const d = e.target.closest('details'); plegar(); d?.firstElementChild.focus(); } });

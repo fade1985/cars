@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ANCHO, TABLERO, azar, enPuente } from './mundo.js';
 import { enPueblo } from './asentar.js';
 import { perforable } from './maqueta.js';
+import { calzada } from './nieve.js';
 import { asfalto, piedra, pizarra, lienzo, textura } from './texturas.js';
 
 const RAIL = 4.25; // distancia del quitamiedos al eje
@@ -26,7 +27,7 @@ function gastar(mat, ruido) {
 }
 
 export function crearVias(mundo, grupo, matSuelo, ruido) {
-  const mat = gastar(new THREE.MeshStandardMaterial({ ...asfalto(), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido);
+  const mat = calzada(gastar(new THREE.MeshStandardMaterial({ ...asfalto(), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido));
   for (const v of mundo.vias) {
     const TR = 60, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012; // cada ramal, un pelo por debajo de la carretera de la que sale
     for (let a = ini; a < v.n - 1; a += TR) {
@@ -43,11 +44,14 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grupo.add(m);
       for (const l of [-1, 1]) { // arcén de tierra con el mismo material que el terreno
         if (ini && a === ini) { let k = a; while (k < b && Math.min(...mundo.cerca(v.x[k], v.z[k], 30).filter(p => p.v !== v).map(p => p.d), 99) < 11) k++; desde = k; } else desde = a;
-        const ap = [], an = [], av = [], ai = [], perf = [[3.3, -.012, 1], [4.1, -.05, 1], [5.2, -.12, .45], [6.1, -.16, .1], [7, -.7, 0]];
+        const ap = [], an = [], av = [], ai = [], at = [], perf = [[3.3, -.012, 1, 0], [4.1, -.05, 1, .05], [5.2, -.12, .45, .62], [6.1, -.16, .1, .5], [7, -.7, 0, .1]]; // lo último, altura del montón de nieve
         for (let i = desde; i <= b; i++) { const aire = enPuente(v, i * v.paso), boca = mundo.punto(v, i * v.paso, l * 5, q) && mundo.cerca(q.x, q.z, 6).some(p => p.v.ramal > v.ramal && p.d < ANCHO + .6) ? .3 : 0; // donde sale un ramal, el arcén se hunde
-          for (const [oo, y, gr] of perf) { const o = aire ? Math.min(oo, TABLERO - .1) : oo; mundo.punto(v, i * v.paso, l * o, q); ap.push(q.x, q.y + y - hunde - (oo > 4 ? boca : 0), q.z); an.push(0, 1, 0); av.push(gr); }
+          const s = i * v.paso, monton = aire || boca || enPueblo(mundo, v, s) ? 0 : .8 + .45 * Math.sin(s * .37 + l) * Math.sin(s * .113 + l * 2) + .25 * Math.sin(s * 1.3 + l * 5);
+          for (const [oo, y, gr, nv] of perf) { const o = aire ? Math.min(oo, TABLERO - .1) : oo; mundo.punto(v, i * v.paso, l * o, q); ap.push(q.x, q.y + y - hunde - (oo > 4 ? boca : 0), q.z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0); }
           if (i < b) { const k = (i - desde) * 5; for (let c = 0; c < 4; c++) l > 0 ? ai.push(k + c, k + c + 1, k + c + 5, k + c + 1, k + c + 6, k + c + 5) : ai.push(k + c, k + c + 5, k + c + 1, k + c + 1, k + c + 5, k + c + 6); } }
-        const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('normal', new THREE.Float32BufferAttribute(an, 3)); ag.setAttribute('via', new THREE.Float32BufferAttribute(av, 1)); ag.setIndex(ai);
+        for (let i = desde; i <= b; i++) { mundo.punto(v, i * v.paso, 0, q); const f = i - desde, F = b - desde; // inclinación del montón a lo ancho y a lo largo
+          for (let c = 0; c < 5; c++) { const h = (j, e) => at[(Math.min(F, Math.max(0, j)) * 5 + Math.min(4, Math.max(0, e))) * 3], w = -(h(f, c + 1) - h(f, c - 1)) / 2 * l, t = -(h(f + 1, c) - h(f - 1, c)) / (2 * v.paso), k = (f * 5 + c) * 3; at[k + 1] = -q.tz * w + q.tx * t; at[k + 2] = q.tx * w + q.tz * t; } }
+        const ag = new THREE.BufferGeometry(); ag.setAttribute('talud', new THREE.Float32BufferAttribute(at, 3)); ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('normal', new THREE.Float32BufferAttribute(an, 3)); ag.setAttribute('via', new THREE.Float32BufferAttribute(av, 1)); ag.setIndex(ai);
         const am = new THREE.Mesh(ag, matSuelo); am.receiveShadow = true; grupo.add(am);
       }
     }

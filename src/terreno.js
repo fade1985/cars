@@ -1,6 +1,7 @@
 // Terreno en árbol de cuadrantes: cuanto más cerca de la cámara, malla más fina.
 import * as THREE from 'three';
 import { pradera, hojarasca, roquedo } from './texturas.js';
+import { NIEVE_PARS, usarNieve } from './nieve.js';
 let suelos; const pintados = () => suelos ||= { prado: { value: pradera() }, hojar: { value: hojarasca() }, roque: { value: roquedo() } }; // todas las zonas comparten los mismos dibujos
 const SEG = 50, NIVELES = [2000, 1000, 500, 250, 125]; // lado de las teselas en metros
 
@@ -11,10 +12,12 @@ export class Terreno {
     for (let i = 0; i < mundo.nm * mundo.nm; i++) { tr[i * 4] = mundo.bosque[i]; tr[i * 4 + 1] = mundo.roca[i]; tr[i * 4 + 3] = 255; }
     const mascara = new THREE.DataTexture(tr, mundo.nm, mundo.nm); mascara.magFilter = mascara.minFilter = THREE.LinearFilter; mascara.needsUpdate = true;
     this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35 });
+    this.mat.userData.nieve = true;
     this.mat.onBeforeCompile = (s) => {
+      usarNieve(s);
       Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, ...pintados(), nivel: { value: mundo.nivel } }); // el nivel va como uniforme: Three comparte el programa entre zonas
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float via; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix*vec4(position,1.)).xyz; vN = normal; vVia = via;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar, roque; varying float vVia; varying vec3 vP; varying vec3 vN;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float nieve; attribute float via; attribute vec3 talud; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(talud.y, 0., talud.z) * nieve);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += talud.x * nieve; vP = (modelMatrix*vec4(transformed,1.)).xyz; vN = normal; vVia = via;'); // talud: nieve amontonada en la cuneta
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar, roque; varying float vVia; varying vec3 vP; varying vec3 vN;' + NIEVE_PARS)
         .replace('#include <map_fragment>', /* glsl */`
           vec2 u = (vP.xz + ${mundo.medio.toFixed(1)}) / ${(mundo.medio * 2).toFixed(1)};
           float dist = length(vP - cameraPosition), cer = exp(-dist*.012), med = exp(-dist*.0022);
@@ -57,10 +60,16 @@ export class Terreno {
           float orilla = 1. - smoothstep(.15, 1.5, vP.y - nivel + (r2.r-.5)*.8);
           c = mix(c, vec3(.42,.37,.28)*(.7+.5*r1.g), orilla * step(length(vP.xz - vec2(300., 0.)), 3200.) * .8);
           float alt = dot(cerca, vec3(.5)) * .10 * exp(-dist*.009) * (1. - clamp(vVia, 0., 1.));   // relieve fino sacado de la propia textura
-          diffuseColor.rgb = c;`)
+          diffuseColor.rgb = c;
+          float nvCubre = 0.;
+          if (nieve > 0.) { // la nieve no agarra en lo empinado y bajo los árboles asoma la hojarasca
+            nvCubre = nieve * (1. - smoothstep(.30, .52, pend + roca*.10 + (r2.r-.5)*.5 + (r1.g-.5)*.25)) * (1. - .75*bh*smoothstep(.50, .62, r1.g*.6 + r2.g*.4)*med);
+            vec3 blanco = NV_BLANCO * (.88 + .16*r2.r + .10*r1.b); diffuseColor.rgb = mix(c*mix(vec3(1.), vec3(.62,.64,.72), nieve), blanco, nvCubre); alt *= 1. - nvCubre;
+          }`)
         .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
           { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float de = dot(sx, q1) * faceDirection;
-            vec3 nn = abs(de) * normal - sign(de) * (dFdx(alt) * q1 + dFdy(alt) * q2); float ln = length(nn); if (ln > 1e-9) normal = nn / ln; }`);
+            vec3 nn = abs(de) * normal - sign(de) * (dFdx(alt) * q1 + dFdy(alt) * q2); float ln = length(nn); if (ln > 1e-9) normal = nn / ln;
+            if (nvCubre > 0.) normal = normalize(normal + mat3(viewMatrix) * nvRelieve(vP, length(vViewPosition)) * nvCubre * .8); }`);
     };
     this.idx = this.#indices();
     this.raices = []; for (let x = -mundo.medio; x < mundo.medio; x += NIVELES[0]) for (let z = -mundo.medio; z < mundo.medio; z += NIVELES[0]) this.raices.push(this.#nodo(0, x, z));

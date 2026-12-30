@@ -70,7 +70,7 @@ if (!isMainThread) {
   const nada = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'data' ? new Uint8ClampedArray(4) : nada, apply: () => nada, set: () => true });
   globalThis.document = { createElement: () => ({ getContext: () => nada, width: 0, height: 0 }) }; globalThis.Path2D = class {};
   const [{ crearCoche }, { MODELOS, leerGhia }, THREE] = await Promise.all([import('../src/coche.js'), import('../src/modelos.js'), import('three')]);
-  const datos = (n) => new URL('../public/datos/' + n, import.meta.url), pedidos = MODELOS.filter(m => !process.argv[2] || m.id === process.argv[2]); if (!pedidos.length) throw new Error('No hay ningún modelo llamado ' + process.argv[2]);
+  const datos = (n) => new URL('../public/datos/' + n, import.meta.url), pedidos = MODELOS.filter(m => m.sombras && (!process.argv[2] || m.id === process.argv[2])); if (!pedidos.length) throw new Error('No hay ningún modelo llamado ' + process.argv[2]);
   for (const m of pedidos) {
   const coche = m.archivo ? await leerGhia(Uint8Array.from(readFileSync(datos(m.archivo))).buffer) : crearCoche(), { raiz, caja, formas, ruedas } = coche; caja.position.y = -.02; raiz.updateMatrixWorld(true);
   const V = new THREE.Vector3(), N = new THREE.Vector3(), nm = new THREE.Matrix3(), pegadas = m.archivo ? [coche.mats.moldura, coche.mats.llanta] : [], opaca = (o) => !o.material.transparent && o.material.isMeshStandardMaterial && !(o.parent === caja && pegadas.includes(o.material)); // en el Ghia las molduras van pegadas a una chapa de triángulos largos: la mancharían a dientes

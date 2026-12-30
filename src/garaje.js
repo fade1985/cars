@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { lienzo, textura } from './texturas.js';
 import { MODELOS } from './modelos.js';
+import { nieve } from './nieve.js';
 
 // Colores que se pueden elegir; los modelos están en modelos.js. `metal`: cuánto metalizado lleva la pintura
 export const COCHES = [
@@ -60,7 +61,7 @@ export function crearGaraje(gl, coche) {
   el.addEventListener('wheel', (e) => { if (!abierto) return; e.preventDefault(); acercar(Math.exp(tope(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * .0016)); }, { passive: false });
 
   return { esc, cam, vista, acercar,
-    abrir() { abierto = true; esc.add(coche.raiz); coche.actualizar(POSE); vista('delante'); Object.assign(es, va, { giro: va.giro + .5 }); },
+    abrir() { abierto = true; gl.shadowMap.type = THREE.PCFShadowMap; esc.add(coche.raiz); coche.actualizar(POSE); vista('delante'); Object.assign(es, va, { giro: va.giro + .5 }); },
     cerrar() { abierto = false; dedos.clear(); },
     dibujar(dt) {
       const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1 - Math.exp(-dt * 9);
@@ -70,7 +71,7 @@ export function crearGaraje(gl, coche) {
       lejos = Math.max(5.1 / (t * W / h), 2.9 / (t * H / h)); const d = Math.max(CERCA, lejos * es.zoom), c = Math.cos(es.alza) * d;
       cam.position.set(centro.x + Math.sin(es.giro) * c, centro.y + Math.sin(es.alza) * d, centro.z + Math.cos(es.giro) * c); cam.lookAt(centro);
       cam.aspect = w / h; cam.setViewOffset(w, h, lado ? -p.right / 2 : 0, lado ? 0 : (h - p.top) / 2, w, h);
-      gl.render(esc, cam);
+      const nv = nieve.value; nieve.value = 0; gl.render(esc, cam); nieve.value = nv; // aquí dentro no nieva
     } };
 }
 

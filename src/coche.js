@@ -470,7 +470,7 @@ export function crearCoche(color = 0x6a7f9c) { // los colores que se pueden eleg
 }
 
 // Ruedas, sombra de contacto y manejo del coche, con la carrocería ya puesta en `caja`
-function montar(raiz, caja, mats, { modelo = null, via = [VIA, VIA], radio = R } = {}) { // `modelo` y `via` (delante y detrás): los de un coche que trae sus propias ruedas
+export function montar(raiz, caja, mats, { modelo = null, via = [VIA, VIA], radio = R } = {}) { // `modelo` y `via` (delante y detrás): los de un coche que trae sus propias ruedas
   const atras = -COCHE.a - EJE_D; caja.position.z = atras; // la física gira en torno al centro de gravedad, que va adelantado
   const modeloD = modelo ?? rueda(mats, true), modeloT = modelo ?? rueda(mats, false);
   const ruedas = [[-1, EJE_D], [1, EJE_D], [-1, EJE_T], [1, EJE_T]].map(([l, z]) => { const p = new THREE.Group(), r = (z < 0 ? modeloD : modeloT).clone(), g = new THREE.Group(); if (z < 0 && !modelo) { const c = new THREE.Mesh(new RoundedBoxGeometry(.05, .12, .055, 2, .012), mats.pinza); c.position.set(l * .022, .02, .105); p.add(c); } if (l < 0) r.rotation.y = PI; g.add(r); p.add(g); p.position.set(l * via[z < 0 ? 0 : 1], radio, z + atras); raiz.add(p); return { p, r: g, l, del: z < 0 }; });

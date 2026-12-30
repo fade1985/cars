@@ -1,24 +1,31 @@
 // Los modelos de coche y el que se está usando. El Orion se hace por código al arrancar; los que vienen en un archivo se bajan al elegirlos.
 import { crearCoche, crearGhia } from './coche.js';
+import { crearDeFotos } from './orion.js';
 import { aligerarCoche } from './ligero.js';
+import { nevable } from './nieve.js';
 
 export const MODELOS = [
   { id: 'orion', nombre: 'Ford Orion', sombras: 'orion.bin' },
   { id: 'ghia', nombre: 'Ford Orion Ghia', archivo: 'orion-ghia.glb', sombras: 'orion-ghia.bin' }, // modelado en Blender
+  { id: 'fotos', nombre: 'Orion de las fotos', archivo: 'orion-fotos.glb', hacer: crearDeFotos }, // de Tripo, a partir de fotos; trae las sombras en su propia textura
 ];
 const baja = (n) => fetch('./datos/' + n).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${n}: ${r.status}`)));
 const sombrea = (coche, m) => baja(m.sombras).then(d => { if (!coche.sombrear(d)) throw 'no es de esta forma; ejecuta node tools/sombras.mjs'; }).catch(e => console.warn('Coche sin sombras propias:', e)); // sin ellas se ve algo más plano, pero se juega igual
 
-export async function leerGhia(datos) { // de los bytes del .glb al coche
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); return crearGhia((await new GLTFLoader().parseAsync(datos, '')).scene);
+const NEVADAS = ['pintura', 'hondo', 'pliegue', 'brillo', 'negro', 'plastico', 'llanta', 'panel', 'chapa', 'tapacubos'];
+export async function leerGhia(datos, hacer = crearGhia) { // de los bytes del .glb al coche
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); return hacer((await new GLTFLoader().parseAsync(datos, '')).scene);
 }
 
 // Hace de coche para el resto del juego: se le cambia el modelo sin que nadie más se entere
 export function crearFlota(movil) {
   const hechos = new Map(); let usa, pintura, postura, pedido = 0;
-  const prepara = (m, coche) => { sombrea(coche, m); return { m, coche, deLejos: movil ? aligerarCoche(coche) : null }; };
+  const prepara = (m, coche) => {
+    if (m.sombras) sombrea(coche, m); const deLejos = movil && !m.hacer ? aligerarCoche(coche) : null; // el de las fotos ya trae su versión de lejos
+    for (const k of NEVADAS) if (coche.mats[k]) nevable(coche.mats[k], { coche: true }); return { m, coche, deLejos };
+  };
   const trae = (m) => { // el que falla no se guarda: se puede volver a intentar
-    if (!hechos.has(m.id)) hechos.set(m.id, baja(m.archivo).then(leerGhia).then(c => prepara(m, c)).catch(e => { hechos.delete(m.id); throw e; }));
+    if (!hechos.has(m.id)) hechos.set(m.id, baja(m.archivo).then(d => leerGhia(d, m.hacer)).then(c => prepara(m, c)).catch(e => { hechos.delete(m.id); throw e; }));
     return hechos.get(m.id);
   };
   usa = prepara(MODELOS[0], crearCoche()); hechos.set(usa.m.id, Promise.resolve(usa));

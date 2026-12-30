@@ -2,11 +2,13 @@ import '@fontsource/overpass/latin-400.css'; import '@fontsource/overpass/latin-
 import './estilo.css';
 import * as THREE from 'three';
 import { cargarZonas, cargarRelieve } from './mundo.js';
-import { Fisica } from './fisica.js';
+import { Fisica, COCHE } from './fisica.js';
 import { Terreno, crearHorizonte } from './terreno.js';
 import { Vegetacion, Hierba } from './vegetacion.js';
 import { moverNubes, sinNubes } from './nubes.js';
-import { crearCielo, crearAgua, SOL, BRUMA } from './cielo.js';
+import { crearCielo, crearAgua, ponerLuz, SOL, BRUMA } from './cielo.js';
+import { nieve, prepararNieve, nevarGrupo, sombrasSuaves } from './nieve.js';
+import { Espejo, crearVentisca } from './efectos.js';
 import { crearVias, crearPueblos, arco, letrero, chocarVia, despejado } from './via.js';
 import { asentar } from './asentar.js';
 import { crearCalles } from './calle.js';
@@ -16,11 +18,11 @@ import { crearControles } from './controles.js';
 import { crearMovil } from './movil.js';
 import { Sonido } from './sonido.js';
 import { ruido, hojas } from './texturas.js';
-import { Maqueta, VISTAS } from './maqueta.js';
+import { Maqueta, VISTAS, agujero } from './maqueta.js';
 import { crearRitmo } from './ritmo.js';
 import { crearRastro } from './rastro.js';
 import { guiar, proximaFrenada } from './piloto.js';
-import { crearMenu, crearHud, cartel, carga, crono, marcas, km, volante, camaraGuardada } from './interfaz.js';
+import { crearMenu, crearHud, cartel, carga, crono, marcas, km, volante, estacion, camaraGuardada } from './interfaz.js';
 
 const $ = (i) => document.getElementById(i);
 const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 1, lado: 1.6 }; // lado: carril derecho
@@ -40,14 +42,23 @@ async function arrancar() {
   const esc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .25, 26000);
   esc.fog = new THREE.FogExp2(BRUMA, .00013);
   const cielo = crearCielo(); esc.add(cielo);
-  { // reflejos del cielo para la pintura y las lunas
-    const e = new THREE.Scene(), c = crearCielo(); c.material.uniforms.disco.value = 0; e.add(c); const s = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: 0x39422a, side: THREE.BackSide })); e.add(s);
-    const p = new THREE.PMREMGenerator(gl); esc.environment = p.fromScene(e, .01).texture; esc.environmentIntensity = .7;
+  const hemi = new THREE.HemisphereLight(), sol = new THREE.DirectionalLight(), faro = new THREE.SpotLight(0xffe2b0, 40, 60, .42, .8, 1.6), entornos = {}, suaves = !movil && sombrasSuaves({ ancho: SOMBRA * 2, fondo: 410 }); esc.environmentIntensity = .7; esc.add(hemi, faro, faro.target);
+  // Cambia luz, cielo y suelo entre la tarde seca y la nevada. Se llama al preparar cada salida, con todo ya montado
+  let tipoSombra = gl.shadowMap.type;
+  function ponerEstacion(id) {
+    const L = ponerLuz(id), nv = id === 'nevada'; nieve.value = +nv; esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv;
+    if (!entornos[id]) { // reflejos del cielo para la pintura y las lunas
+      const e = new THREE.Scene(), c = crearCielo(); c.material.uniforms.disco.value = 0; e.add(c, new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: L.suelo, side: THREE.BackSide })));
+      const p = new THREE.PMREMGenerator(gl); entornos[id] = p.fromScene(e, .01).texture; p.dispose();
+    }
+    esc.environment = entornos[id];
+    const tipo = gl.shadowMap.type = nv && suaves ? THREE.BasicShadowMap : THREE.PCFShadowMap; // el garaje puede haberlo cambiado entretanto
+    if (tipo !== tipoSombra) { tipoSombra = tipo; sol.shadow.map?.dispose(); sol.shadow.map = null; esc.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); }
   }
-  esc.add(new THREE.HemisphereLight(0xd9dcd2, 0x9a8455, 2.3));
-  const sol = new THREE.DirectionalLight(0xffdca6, 3.9); sol.castShadow = true; sol.shadow.mapSize.set(MAPA_SOMBRA, MAPA_SOMBRA); sol.shadow.bias = -.0004; sol.shadow.normalBias = .05;
+  sol.castShadow = true; sol.shadow.mapSize.set(MAPA_SOMBRA, MAPA_SOMBRA); sol.shadow.bias = -.0004; sol.shadow.normalBias = .05;
   Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 10, far: 420 }); esc.add(sol, sol.target);
-  const nz = ruido(), hoja = hojas(), rutas = zonas.flatMap(z => z.mundo.rutas);
+  const nz = ruido(); prepararNieve(nz); ponerEstacion('seca');
+  const hoja = hojas(), rutas = zonas.flatMap(z => z.mundo.rutas);
   let mundo, agua, terreno, veg, hierba; // escenario de la zona activa
   // Cada zona se construye la primera vez que se conduce en ella y luego solo se muestra u oculta
   async function montar(z, avance = () => {}) {
@@ -57,7 +68,7 @@ async function arrancar() {
     const e = { agua: crearAgua(m, nz), terreno: new Terreno(m, g, suelo, nz), veg: new Vegetacion(m, g, gl, hoja, nz, movil ? .6 : 1), hierba: new Hierba(m, g, movil ? .5 : 1) }; g.add(crearHorizonte(m, lejos), e.agua);
     crearVias(m, g, e.terreno.mat, nz); avance();
     for (const [id, s, t] of z.letreros) { const r = m.rutas.find(r => r.id === id); g.add(letrero(m, r.via, r.ini + s, t)); }
-    g.traverse(o => { if (!e.hierba.libres.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); // nada de esto se mueve: no hace falta recalcular dónde está
+    nevarGrupo(g); g.traverse(o => { if (!e.hierba.libres.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); // nada de esto se mueve: no hace falta recalcular dónde está
     g.visible = false; esc.add(g); z.escena = Object.assign(e, { g });
   }
   function activar(z) {
@@ -70,7 +81,7 @@ async function arrancar() {
 
   fis = new Fisica(mundo); fis.obstaculos = (x, z, r, f) => { chocarVia(mundo, x, z, r, (nx, nz, d) => f(nx, nz, d, true)); veg.chocar(x, z, r, f); }; // contra hierro o piedra saltan chispas
   const son = new Sonido(), hud = crearHud(), arcos = new THREE.Group(); esc.add(arcos);
-  const rastro = crearRastro(esc, nz, (x, z) => mundo.altura(x, z));
+  const rastro = crearRastro(esc, nz, (x, z) => mundo.altura(x, z)), ventisca = crearVentisca(esc, SOL), espejo = movil ? null : new Espejo(gl);
 
   const estado = (e) => { J.estado = e; menu.mostrar(e === 'menu'); selector.mostrar(e === 'garaje'); hud.mostrar(!['menu', 'garaje', 'cargando', 'volar'].includes(e)); dev?.mostrar(e === 'volar'); if (['menu', 'garaje', 'cargando'].includes(e)) $('cuenta').hidden = true; const vivo = e === 'marcha' || e === 'cuenta'; $('tactil').hidden = !(ctl.tactil && vivo); if (!vivo) ctl.soltar(); tel?.despierta(vivo); };
   const colocar = (s) => { const p = mundo.punto(J.ruta.via, s, J.lado); fis.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); J.s = s; camReinicia = true; };
@@ -80,7 +91,7 @@ async function arrancar() {
   async function preparar(r, s) {
     esc.add(coche.raiz); J.ruta = r; J.manual = volante.modo === 'yo'; document.documentElement.classList.toggle('manual', J.manual); J.t = 0; if (a30) { a30 = false; toca = crearRitmo(60); } lento = 1 / 60; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
     if (!r.zona.escena) { let n = 0; try { await montar(r.zona, () => carga(++n / 5 * .5)); } catch (e) { console.error(e); carga(1); estado('menu'); dev?.cerrar(); cartel('Sin carretera', 'No se han podido cargar los datos de esta ruta. Comprueba la conexión y vuelve a intentarlo.', [['Volver', () => {}]]); return false; } }
-    if (mundo !== r.zona.mundo) activar(r.zona);
+    if (mundo !== r.zona.mundo) activar(r.zona); ponerEstacion(estacion.modo); ventisca.limpiar();
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
     colocar(s); maq.reinicia = true; J.salida = 0; J.salidas = 0; J.freno = null; hud.senal(null); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
     let max = 1; for (;;) { const t0 = performance.now(); let q; do q = terreno.actualizar(ojo, 4) + veg.actualizar(ojo, 0, 4) + hierba.actualizar(ojo, 8); while (q && performance.now() - t0 < 40); max = Math.max(max, q); if (!q) break; carga(Math.min(.98, 1 - q / max)); await espera(); }
@@ -156,7 +167,7 @@ async function arrancar() {
     if (cam.aspect < 1) cam.fov = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.min(1.5, 1 / cam.aspect)) * 360 / Math.PI; // de pie, el coche no llena el ancho y se ven las cunetas
     cam.updateProjectionMatrix();
   }
-  const medir = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(pr); gl.setSize(w, h, false); maq.medir(w, h, pr); cam.aspect = w / h; cam.updateProjectionMatrix(); }; addEventListener('resize', medir); medir();
+  const medir = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(pr); gl.setSize(w, h, false); maq.medir(w, h, pr); espejo?.medir(w, h, pr); ventisca.medir(h * pr); cam.aspect = w / h; cam.updateProjectionMatrix(); }; addEventListener('resize', medir); medir();
 
   // Con piloto solo cuentan gas y freno, y parado el freno no mete marcha atrás. En manual, todo.
   const conPiloto = (dt, o) => {
@@ -189,18 +200,20 @@ async function arrancar() {
     const vuela = J.estado === 'volar'; if (vuela) dev.mover(dt); else { coche.actualizar(f, 1 - Math.exp(-dt * 22)); encuadrar(dt, f); hud.actualizar(f, J.s, J.t, nombreVista()); }
     if (J.freno && !vuela) { cam.updateMatrixWorld(); pt.set(f.x, f.y + 1.6, f.z).project(cam); hud.senal(J.freno, (pt.x * .5 + .5) * innerWidth, (.5 - pt.y * .5) * innerHeight); } else hud.senal(null);
     const foco = vuela ? dev.foco : J.camara < VISTAS.length ? maq.foco : cam.position;
-    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco, movil ? 1 : 2); coche.deLejos(vuela || J.camara < VISTAS.length); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
+    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco, movil ? 1 : 2); coche.deLejos(vuela || J.camara < VISTAS.length); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
     cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
     const S = vuela ? dev.sombra : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = vuela || J.camara < VISTAS.length ? 0 : 28;
     if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
     sol.target.position.set(Math.round((foco.x - Math.sin(rumboVe) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboVe) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
-    maq.dibujar(dt, !vuela && J.camara >= VISTAS.length ? coche.raiz.matrixWorld : null);
+    coche.raiz.updateMatrixWorld(); faro.position.set(0, .8, -2).applyMatrix4(coche.raiz.matrixWorld); faro.target.position.set(0, -.2, -14).applyMatrix4(coche.raiz.matrixWorld);
+    if (espejo) { const hueco = agujero.value.z; agujero.value.z = 0; espejo.dibujar(esc, cam, mundo, agua, [ventisca.malla], nieve.value > 0); agujero.value.z = hueco; } // el corte de la maqueta no vale para el reflejo
+    maq.dibujar(dt, !vuela && J.camara >= VISTAS.length ? coche.raiz.matrixWorld : null, coche.raiz.matrixWorld);
   }
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('volar')) {
     dev = (await import('./dev.js')).crearDev({ J, cam, esc, lienzo: gl.domElement, rutas, get mundo() { return mundo; }, elegida: () => menu.ruta, ir: volar, conducir: (r, s) => { dev.cerrar(); conducir(r, s); }, salir: dejarDeVolar });
   }
   carga(1); estado('menu'); requestAnimationFrame(cuadro); { const p = dev?.pedido(); if (p) volar(p.ruta, p.en); }
-  window.__juego = { J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq };
+  window.__juego = { J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq, ponerEstacion };
 }
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

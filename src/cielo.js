@@ -1,9 +1,22 @@
 import * as THREE from 'three';
 import { NUBES, GLSL_NUBES } from './nubes.js';
+import { nieve } from './nieve.js';
 export const SOL = new THREE.Vector3(-.62, .52, .58).normalize(); // tarde, desde el suroeste
 export const BRUMA = new THREE.Color(0xb4c8d6);
+// Luz de cada estación. Con nieve, sol más bajo, horizonte dorado y nubes rosas; ahí los valores del cielo pasan de 1 a propósito (HDR)
+export const LUZ = {
+  seca: { sol: SOL.clone(), bruma: 0xb4c8d6, densidad: .00013, directa: [0xffdca6, 3.9], arriba: 0xd9dcd2, abajo: 0x9a8455, relleno: 2.3, suelo: 0x39422a },
+  nevada: { sol: new THREE.Vector3(-.70, .30, .60).normalize(), bruma: 0xb3aebf, densidad: .00026, directa: [0xffcf9e, 4.6], arriba: 0xb4bed4, abajo: 0x9b9ca6, relleno: 1.25, suelo: 0x8f98a8 },
+};
 export const GLSL_CIELO = /* glsl */`
+uniform float nieve;
+vec3 cieloNevado(vec3 d, vec3 sol){
+  float y = max(d.y, 0.), s = max(dot(d, sol), 0.), hacia = .5 + .5*dot(d.xz, sol.xz) / max(1e-3, length(d.xz)*length(sol.xz));
+  vec3 c = mix(mix(vec3(.52,.51,.60), vec3(1.22,.86,.58), hacia*hacia), vec3(.40,.50,.68), 1. - exp(-y*5.5));
+  return mix(c, vec3(.12,.25,.47), 1. - exp(-y*1.7)) + vec3(1.,.62,.32) * (pow(s, 8.)*.40 + pow(s, 140.)*2.2);
+}
 vec3 cielo(vec3 d, vec3 sol){
+  if (nieve > .5) return cieloNevado(d, sol);
   float y = max(d.y, 0.);
   vec3 c = mix(vec3(.60,.74,.84), vec3(.13,.32,.62), 1. - exp(-y*3.4));
   float s = max(dot(d, sol), 0.);
@@ -12,7 +25,7 @@ vec3 cielo(vec3 d, vec3 sol){
 }`;
 export function crearCielo() {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sol: { value: SOL }, t: { value: 0 }, disco: { value: 1 } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { nieve, sol: { value: SOL }, t: { value: 0 }, disco: { value: 1 } },
     vertexShader: `varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix)*position, 1.); gl_Position = p.xyww; }`,
     fragmentShader: `varying vec3 d; uniform vec3 sol; uniform float t, disco; ${GLSL_CIELO}
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -20,7 +33,7 @@ export function crearCielo() {
       float f(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
       void main(){ vec3 r = normalize(d); vec3 c = cielo(r, sol);
         if(r.y>.02){ vec2 p = r.xz/(r.y+.12)*1.5 + t*.004; float q = f(p+f(p*.7)); float m = smoothstep(.52,.80,q)*smoothstep(.02,.22,r.y);
-          float lz = smoothstep(.0,.16, q - f(p+sol.xz*.14+f(p*.7)) + .07); c = mix(c, mix(vec3(.66,.72,.79), vec3(1.05,1.,.94), lz), m*.88); }
+          float lz = smoothstep(.0,.16, q - f(p+sol.xz*.14+f(p*.7)) + .07); c = mix(c, mix(mix(vec3(.66,.72,.79), vec3(.50,.49,.60), nieve), mix(vec3(1.05,1.,.94), vec3(1.22,.92,.80), nieve), lz), m*.88); }
         c += vec3(6.,5.,3.6)*smoothstep(.99955,.9998,dot(r,sol))*disco;
         gl_FragColor = vec4(c,1.);
         #include <tonemapping_fragment>
@@ -28,16 +41,20 @@ export function crearCielo() {
       }` });
   const m = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), mat); m.frustumCulled = false; m.renderOrder = 10; return m;
 }
+// Hacia dónde está el sol (xyz) y si hay nieve (w), para la bruma. Objeto suelto: Three lo comparte entre materiales en vez de copiarlo
+const HACIA = { value: { x: SOL.x, y: SOL.y, z: SOL.z, w: 0 } };
+export function ponerLuz(id) { const L = LUZ[id]; SOL.copy(L.sol); BRUMA.set(L.bruma); Object.assign(HACIA.value, { x: SOL.x, y: SOL.y, z: SOL.z, w: id === 'nevada' ? 1 : 0 }); return L; }
 // Bruma: el aire aclara y enfría lo lejano poco a poco, y hacia el sol se vuelve dorada. Cambia la niebla de Three para todos los materiales.
 const C = THREE.ShaderChunk, NIEBLA = 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );';
 if (C.fog_pars_vertex.includes('vNiebla')); // ya puesta: al recargar en desarrollo el módulo puede ejecutarse dos veces
 else if (!C.fog_fragment.includes(NIEBLA) || !C.fog_vertex.includes('vFogDepth = - mvPosition.z;')) console.warn('Three ha cambiado: la bruma no se tiñe con el sol');
 else {
   C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vNiebla;'); C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vNiebla = mvPosition.xyz;');
-  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vNiebla;');
-  C.fog_fragment = C.fog_fragment.replace(NIEBLA, `float haciaSol = pow(max(dot(normalize(vNiebla * mat3(viewMatrix)), vec3(${SOL.toArray().map(v => v.toFixed(5)).join(', ')})), 0.), 3.);
-    fogFactor = 1. - (1. - fogFactor) * exp(-vFogDepth * (.00017 + .00045 * haciaSol));
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'uniform vec4 haciaElSol; varying float vFogDepth; varying vec3 vNiebla;');
+  C.fog_fragment = C.fog_fragment.replace(NIEBLA, `float haciaSol = pow(max(dot(normalize(vNiebla * mat3(viewMatrix)), haciaElSol.xyz), 0.), 3.);
+    fogFactor = 1. - (1. - fogFactor) * exp(-vFogDepth * (.00017 + .00045 * haciaSol) * (1. - .6 * haciaElSol.w));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(1.02, .84, .58), haciaSol * .75), fogFactor);`);
+  for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.haciaElSol = HACIA;
 }
 function laminaLago(mundo) {
   const p = mundo.lagoAgua, f = new THREE.Shape(); for (let i = 0; i < p.length; i += 2) f[i ? 'lineTo' : 'moveTo'](p[i], -p[i + 1]);
@@ -54,22 +71,29 @@ function laminaRios(mundo) {
 export function crearAgua(mundo, ruido) {
   const g = mundo.rios.length ? laminaRios(mundo) : laminaLago(mundo);
   const mat = new THREE.ShaderMaterial({
-    transparent: !mundo.rios.length, side: THREE.DoubleSide, uniforms: { nubes: NUBES, t: { value: 0 }, sol: { value: SOL }, ruido: { value: ruido }, bruma: { value: BRUMA }, destello: { value: mundo.rios.length ? .35 : 3 } }, // en un cauce estrecho, el sol del lago sería una mancha blanca
+    transparent: !mundo.rios.length, side: THREE.DoubleSide, uniforms: { nieve, espejo: { value: null }, espejoM: { value: new THREE.Matrix4() }, hayEspejo: { value: 0 }, nubes: NUBES, t: { value: 0 }, sol: { value: SOL }, ruido: { value: ruido }, bruma: { value: BRUMA }, destello: { value: mundo.rios.length ? .35 : 3 } }, // en un cauce estrecho, el sol del lago sería una mancha blanca
     vertexShader: `varying vec3 w; void main(){ vec4 p = modelMatrix*vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix*viewMatrix*p; }`,
-    fragmentShader: `varying vec3 w; uniform float t, destello; uniform vec3 sol, bruma; uniform sampler2D ruido; ${GLSL_CIELO} ${GLSL_NUBES}
+    fragmentShader: `varying vec3 w; uniform float t, destello; uniform vec3 sol, bruma; uniform sampler2D ruido, espejo; uniform mat4 espejoM; uniform float hayEspejo; ${GLSL_CIELO} ${GLSL_NUBES}
       vec2 g(vec2 p){ return texture2D(ruido,p).rg - .5; }
       void main(){ vec3 v = w - cameraPosition; float d = length(v); v /= d;
         float lejos = exp(-d*.0012);
         vec2 q = g(w.xz*.006 + t*vec2(.004,.002))*.35 + (g(w.xz*.031 - t*vec2(.010,-.006)) + g(w.zx*.083 + t*.013)*.8)*lejos;
+        q = mix(q, g(w.xz*.05)*.05 + g(w.xz*.4)*.05*lejos, nieve);   // helado no hay olas
         vec3 n = normalize(vec3(q.x*.24, 1., q.y*.24));
         vec3 r = reflect(v, n); r.y = abs(r.y);
         float fr = .03 + .97*pow(1. - max(dot(-v,n),0.), 5.);
         vec3 refl = mix(vec3(.10,.15,.12), cielo(r, sol), smoothstep(.05,.26,r.y + q.x*.12));
+        if (hayEspejo > 0.) { vec4 e = espejoM * vec4(w, 1.); refl = min(texture2D(espejo, clamp(e.xy/e.w + q*vec2(.10,.22)/(1. + d*.01), .002, .998)).rgb, vec3(6.)); }
         vec3 agua = mix(vec3(.018,.075,.095), vec3(.03,.12,.14), texture2D(ruido, w.xz*.0011).r); float claro = solEntreNubes(w.xz); agua *= .45 + .55*claro;
         vec3 c = mix(agua, refl, clamp(fr,0.,.85));
         c += vec3(1.,.86,.62)*pow(max(dot(r,sol),0.), 380.)*destello*claro;
+        if (nieve > 0.) { // hielo pulido con grietas y placas de nieve
+          float a = texture2D(ruido, w.xz*.0052).g, b = texture2D(ruido, w.xz*.043).g, grieta = smoothstep(.012, .0, abs(texture2D(ruido, w.xz*.027).g - .5)) * smoothstep(.48, .62, texture2D(ruido, w.zx*.011).r) * lejos;
+          vec3 h = mix(vec3(.10,.17,.23), vec3(.22,.33,.41), b) + grieta*.13; h = mix(h, refl, clamp(.30 + fr, 0., .9)); h += vec3(1.,.66,.36)*pow(max(dot(r,sol),0.), 500.)*destello*2.*claro;
+          h = mix(h, vec3(.60,.62,.72)*(.85 + .3*b), smoothstep(.55,.62, a*.75 + b*.25)*.92); c = mix(c, h, nieve);
+        }
         c = mix(bruma*.9, c, exp(-pow(d*.00015,2.)));
-        gl_FragColor = vec4(c, .93);
+        gl_FragColor = vec4(c, mix(.93, 1., nieve));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });

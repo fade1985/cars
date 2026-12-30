@@ -6,6 +6,7 @@ import { perforable } from './maqueta.js';
 import { enCalle } from './asentar.js';
 import { medidosEn } from './medidos.js';
 import { corteza } from './texturas.js';
+import { nevable } from './nieve.js';
 import { barajar, sombraLigera } from './ligero.js';
 
 // Matas de hierba alrededor de la cámara, en teselas que se reciclan
@@ -171,7 +172,7 @@ export class Vegetacion {
       s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL));
     };
     if (this.calidad < 1) this.mLam.color.setRGB(.86, .80, .60); // más cerca se nota la diferencia de tono con los de verdad
-    perforable(this.mLam);
+    nevable(perforable(this.mLam), { hoja: true, lejos: true }); // sus mallas se crean sobre la marcha
   }
   #tesela(i, j) {
     const m = this.m, x0 = i * LADO, z0 = j * LADO, r = azar(i * 7919 + j * 104729), medidos = medidosEn(m, i, j), arb = medidos?.arb || [], mat = medidos?.mat || [], roc = []; // en lo medido solo se siembran al azar los bolos y las matas bajas

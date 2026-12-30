@@ -1,10 +1,11 @@
 // Lo que levanta y deja el coche: humo de goma, polvo, piedrecillas, chispas y huellas.
 import * as THREE from 'three';
 import { COCHE } from './fisica.js';
+import { nieve } from './nieve.js';
 
 const tope = (v, a, b) => Math.min(b, Math.max(a, v)), azar = (a = 1) => (Math.random() - .5) * 2 * a;
 const ejeQuePatina = (f) => f.patina > .7 && f.gas > .1 && f.derrape < .3 ? -COCHE.a : COCHE.b; // tracción delantera: con gas patinan las de delante; al derrapar, las de atrás
-const HUMO = [.74, .71, .67], POLVO = { grava: [.70, .60, .46], campo: [.62, .49, .30] }; // color de lo que se levanta, según el firme
+const HUMO = [.74, .71, .67], POLVO = { grava: [.70, .60, .46], campo: [.62, .49, .30] }, NIEVE = [.86, .89, .96]; // color de lo que se levanta, según el firme
 const RUEDA = .7; // del eje del coche a cada rueda
 
 // Nubecillas: láminas que miran a la cámara, con tamaño en metros para que se vean igual de bien desde cualquier vista.
@@ -71,13 +72,13 @@ function crearTrozos(esc, altura) {
 function crearHuellas(esc, altura) {
   const N = 900, p = new Float32Array(N * 12), o = new Float32Array(N * 12), idx = []; for (let i = 0; i < N; i++) { const a = i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const g = new THREE.BufferGeometry(), ap = new THREE.BufferAttribute(p, 3), ao = new THREE.BufferAttribute(o, 3); g.setAttribute('position', ap); g.setAttribute('o', ao); g.setIndex(idx); // o: fuerza, lado y si es tierra
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { nieve }, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
     vertexShader: 'attribute vec3 o; varying vec3 v; void main(){ v = o; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec3 v; void main(){ float a = v.x * smoothstep(1., .55, abs(v.y)); gl_FragColor = vec4(mix(vec3(1.), mix(vec3(.16, .16, .18), vec3(.42, .36, .30), v.z), a), 1.); }' })); m.frustumCulled = false; esc.add(m);
+    fragmentShader: 'varying vec3 v; uniform float nieve; void main(){ float a = v.x * smoothstep(1., .55, abs(v.y)); gl_FragColor = vec4(mix(vec3(1.), mix(vec3(.16, .16, .18), vec3(.42, .36, .30), v.z), a), 1.); if (nieve > 0.) gl_FragColor.rgb = mix(vec3(1.), vec3(.50, .56, .70), a); }' })); m.frustumCulled = false; esc.add(m);
   let k = 0, antes = null; const ult = [null, null];
   return { limpiar() { o.fill(0); ult[0] = ult[1] = null; ao.needsUpdate = true; }, actualizar(f) {
     const v = Math.abs(f.velocidad), tierra = f.firme !== 'asfalto', eje = tierra ? COCHE.b : ejeQuePatina(f), clase = eje + f.firme; if (clase !== antes) { antes = clase; ult[0] = ult[1] = null; }
-    const on = !f.aire && (tierra ? v > 1 : f.derrape > .3 || (f.patina > .7 && v > 1)), fuerza = tierra ? .5 : tope(Math.max(f.derrape, f.patina * .7) * 1.1, .35, 1), s = Math.sin(f.rumbo), c = Math.cos(f.rumbo);
+    const on = !f.aire && (nieve.value ? v > .5 : tierra ? v > 1 : f.derrape > .3 || (f.patina > .7 && v > 1)), fuerza = tierra ? .5 : tope(Math.max(f.derrape, f.patina * .7) * 1.1, .35, 1), s = Math.sin(f.rumbo), c = Math.cos(f.rumbo);
     [-RUEDA, RUEDA].forEach((l, j) => {
       if (!on) { ult[j] = null; return; }
       const e = [-.1, .1].map(w => { const x = f.x + s * eje + c * (l + w), z = f.z + c * eje - s * (l + w); return [x, tierra ? altura(x, z) + .06 : f.y + .07 - Math.sin(f.pend) * eje, z]; }), a = ult[j];
@@ -94,24 +95,24 @@ export function crearRastro(esc, ruido, altura) {
     limpiar() { nube.limpiar(); trozos.limpiar(); huellas.limpiar(); ac = acP = golpe = 0; },
     // f: el coche tal como se dibuja. toque: último choque, { x, y, z, nx, nz, fuerza, duro }
     actualizar(f, dt, toque) {
-      const v = Math.abs(f.velocidad), tierra = f.firme !== 'asfalto', s = Math.sin(f.rumbo), c = Math.cos(f.rumbo), color = tierra ? POLVO[f.firme] : HUMO;
-      const n = f.aire ? 0 : tierra ? tope((v - 1.5) / 13, 0, 1) * (1 + f.derrape * .6) : tope(Math.max(f.derrape - .35, v > 2 ? f.patina - .6 : 0) * 1.7, 0, 1);
+      const v = Math.abs(f.velocidad), tierra = f.firme !== 'asfalto', s = Math.sin(f.rumbo), c = Math.cos(f.rumbo), nev = nieve.value > 0, color = nev ? NIEVE : tierra ? POLVO[f.firme] : HUMO; // con nieve, lo que levantan las ruedas lo pone la ventisca
+      const n = f.aire || nev ? 0 : tierra ? tope((v - 1.5) / 13, 0, 1) * (1 + f.derrape * .6) : tope(Math.max(f.derrape - .35, v > 2 ? f.patina - .6 : 0) * 1.7, 0, 1);
       const lleva = tierra ? .42 : .2; // el polvo sigue un poco al coche; el humo se queda donde sale
       const rueda = (l, eje) => [f.x + s * eje + c * l, f.y + .12 - Math.sin(f.pend) * eje, f.z + c * eje - s * l];
       for (ac += n * dt * 115; ac > 1; ac--) {
         const [x, y, z] = rueda(Math.random() < .5 ? RUEDA : -RUEDA, tierra ? COCHE.b : ejeQuePatina(f)), atras = Math.random() * dt; // repartidas a lo largo de lo recorrido: a más velocidad no salen a saltos
         nube.pon(x - f.vx * atras + azar(.12), y + .08, z - f.vz * atras + azar(.12), f.vx * lleva + azar(.7), .35 + Math.random() * .7, f.vz * lleva + azar(.7), .26, (tierra ? 1.25 : 1.05) * (.7 + Math.random() * .6), (tierra ? 1.15 : 1.3) * (.7 + Math.random() * .6), (tierra ? .30 : .22) * (.45 + .55 * n), color);
       }
-      if (tierra && !f.aire) for (acP += tope((v - 4) / 16, 0, 1) * (.5 + f.derrape + f.patina * .5) * dt * 46; acP > 1; acP--) { // piedrecillas que escupen las ruedas
+      if (tierra && !nev && !f.aire) for (acP += tope((v - 4) / 16, 0, 1) * (.5 + f.derrape + f.patina * .5) * dt * 46; acP > 1; acP--) { // piedrecillas que escupen las ruedas
         const [x, y, z] = rueda(Math.random() < .5 ? RUEDA : -RUEDA, COCHE.b), t = .7 + Math.random() * .6;
         trozos.piedra(x, y, z, f.vx * .45 + azar(1.6), 1.2 + Math.random() * 2.4, f.vz * .45 + azar(1.6), .025 + Math.random() * .04, .7 + Math.random() * .5, color.map(q => q * t * .7));
       }
       if (toque && toque.fuerza > .08) { // choque: el estallido sale del punto de contacto, hacia fuera del obstáculo
-        const F = toque.fuerza, { x, y, z, nx, nz } = toque, suelo = tierra ? color : POLVO.grava;
+        const F = toque.fuerza, { x, y, z, nx, nz } = toque, suelo = tierra || nev ? color : POLVO.grava;
         for (let i = 0; i < (toque.duro ? 2 + F * 5 : 4 + F * 12); i++) nube.pon(x + azar(.4), y + .2 + Math.random() * .5, z + azar(.4), nx * 1.5 + f.vx * .2 + azar(1.6), .4 + Math.random(), nz * 1.5 + f.vz * .2 + azar(1.6), .3, .9 + F, .9 + Math.random() * .5, .34, suelo);
         if (toque.duro) for (let i = 0; i < 10 + F * 38; i++) trozos.chispa(x - nx * .12 + azar(.1), y + .5 + Math.random() * .3, z - nz * .12 + azar(.1), f.vx * (.3 + Math.random() * .6) - nx * 1.6 + azar(2), 1 + Math.random() * 3.4, f.vz * (.3 + Math.random() * .6) - nz * 1.6 + azar(2), .028, .25 + Math.random() * .45);
         else for (let i = 0; i < 4 + F * 20; i++) { const t = .6 + Math.random() * .7; trozos.piedra(x + azar(.3), y + .3 + Math.random() * .6, z + azar(.3), nx * 2 + f.vx * .25 + azar(2.4), 1 + Math.random() * 3, nz * 2 + f.vz * .25 + azar(2.4), .03 + Math.random() * .05, .8 + Math.random() * .5, suelo.map(q => q * t)); }
-      } else if (f.golpe > golpe + .15) for (let i = 0; i < 6 + f.golpe * 14; i++) { const [x, y, z] = rueda(i % 2 ? RUEDA : -RUEDA, i % 4 < 2 ? COCHE.b : -COCHE.a); nube.pon(x, y, z, f.vx * .3 + azar(1.8), .3 + Math.random() * .5, f.vz * .3 + azar(1.8), .25, 1, .8, .3, tierra ? color : POLVO.grava); } // al caer tras un cambio de rasante
+      } else if (f.golpe > golpe + .15) for (let i = 0; i < 6 + f.golpe * 14; i++) { const [x, y, z] = rueda(i % 2 ? RUEDA : -RUEDA, i % 4 < 2 ? COCHE.b : -COCHE.a); nube.pon(x, y, z, f.vx * .3 + azar(1.8), .3 + Math.random() * .5, f.vz * .3 + azar(1.8), .25, 1, .8, .3, tierra || nev ? color : POLVO.grava); } // al caer tras un cambio de rasante
       golpe = f.golpe; nube.actualizar(dt); trozos.actualizar(dt); huellas.actualizar(f);
     },
   };
