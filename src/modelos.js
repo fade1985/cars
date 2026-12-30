@@ -2,11 +2,14 @@
 // Cada uno se baja o se construye la primera vez que se usa.
 import { crearCoche, crearGhia } from './coche.js';
 import { crearDeFotos } from './orion.js';
+import { crearCivic } from './civic.js';
+import { conducir } from './fisica.js';
 import { aligerarCoche } from './ligero.js';
 import { nevable } from './nieve.js';
 
 export const MODELOS = [
   { id: 'fotos', nombre: 'Orion de las fotos', archivo: 'orion-fotos.glb', hacer: crearDeFotos }, // de Tripo, a partir de fotos; trae las sombras en su propia textura
+  { id: 'civic', nombre: 'Honda Civic', archivo: 'civic.glb', hacer: crearCivic }, // el de 2008, también de Tripo; con su propia física
   { id: 'ghia', nombre: 'Ford Orion Ghia', archivo: 'orion-ghia.glb', sombras: 'orion-ghia.bin', legacy: true }, // modelado en Blender
   { id: 'orion', nombre: 'Ford Orion', sombras: 'orion.bin', legacy: true }, // hecho por código
 ];
@@ -31,10 +34,10 @@ export function crearFlota(movil) { // hasta el primer `usar` no hay coche
     return hechos.get(m.id);
   };
   return {
-    get modelo() { return usa.m; }, get raiz() { return usa.coche.raiz; }, get caja() { return usa.coche.caja; }, get mats() { return usa.coche.mats; },
+    get modelo() { return usa.m; }, get raiz() { return usa.coche.raiz; }, get caja() { return usa.coche.caja; }, get mats() { return usa.coche.mats; }, get ojo() { return usa.coche.ojo; }, get ficha() { return usa.coche.ficha; },
     async usar(m) { // devuelve si al final se ha puesto: mientras baja se puede haber elegido otro
       const este = ++pedido, n = await trae(m); if (este !== pedido) return false; if (n === usa) return true;
-      const padre = usa?.coche.raiz.parent; usa?.coche.raiz.removeFromParent(); usa = n; padre?.add(n.coche.raiz);
+      const padre = usa?.coche.raiz.parent; usa?.coche.raiz.removeFromParent(); usa = n; conducir(n.coche.ficha); padre?.add(n.coche.raiz);
       if (pintura) n.coche.pintar(...pintura); if (postura) n.coche.actualizar(postura); return true;
     },
     pintar(...p) { pintura = p; usa?.coche.pintar(...p); },

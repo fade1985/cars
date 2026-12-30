@@ -4,9 +4,14 @@ import { ANCHO } from './mundo.js';
 import { enCalle } from './asentar.js';
 
 // Ford Orion 1.6i 16V: 90 CV a 5500 rpm, 134 Nm a 3500, tracción delantera y el 61 % del peso delante
-export const COCHE = { masa: 1130, inercia: 1750, a: .985, b: 1.54, cg: .52, via: 1.44, marchas: [3.15, 1.91, 1.28, .95, .76], grupo: 3.84, rinde: .88, rueda: .292, giroMax: .58, sube: 5900, corte: 6500 };
-const PAR = [[800, 85], [1500, 108], [2500, 126], [3500, 134], [4500, 128], [5500, 115], [6000, 104], [6500, 84]]; // Nm según rpm
-const parMotor = (r) => { for (let i = 1; i < PAR.length; i++) if (r <= PAR[i][0]) { const [a, p] = PAR[i - 1], [b, q] = PAR[i]; return p + (q - p) * Math.max(0, (r - a) / (b - a)); } return PAR.at(-1)[1]; };
+export const ORION = { texto: '1.6i 16V, 90 CV, 1.130 kg y tracción delantera.', masa: 1130, inercia: 1750, a: .985, b: 1.54, cg: .52, via: 1.44, marchas: [3.15, 1.91, 1.28, .95, .76], grupo: 3.84, rinde: .88, rueda: .292, giroMax: .58, sube: 5900, corte: 6500, aire: .42,
+  par: [[800, 85], [1500, 108], [2500, 126], [3500, 134], [4500, 128], [5500, 115], [6000, 104], [6500, 84]] }; // `par`, Nm según rpm; `aire`, resistencia en N por (m/s)²
+// Honda Civic 1.8 i-VTEC de 2008: 140 CV a 6300 rpm, 174 Nm a 4300, seis marchas y 1280 kg. Los desarrollos salen de los km/h por cada 1000 rpm de la ficha de km77
+export const CIVIC = { texto: '1.8 i-VTEC, 140 CV, 1.280 kg, seis marchas y tracción delantera.', masa: 1280, inercia: 2050, a: 1.03, b: 1.605, cg: .53, via: 1.507, marchas: [3.17, 1.88, 1.317, 1.064, .860, .733], grupo: 4.29, rinde: .88, rueda: .31, giroMax: .6, sube: 6500, corte: 6900, aire: .40,
+  par: [[800, 100], [1500, 138], [2500, 158], [3500, 169], [4300, 174], [5500, 168], [6300, 156], [6900, 128]] };
+export const COCHE = { ...ORION }; // el que se conduce: `conducir` cambia sus datos y todos los que lo miran se enteran
+export const conducir = (ficha = ORION) => Object.assign(COCHE, ficha);
+const parMotor = (r) => { const PAR = COCHE.par; for (let i = 1; i < PAR.length; i++) if (r <= PAR[i][0]) { const [a, p] = PAR[i - 1], [b, q] = PAR[i]; return p + (q - p) * Math.max(0, (r - a) / (b - a)); } return PAR.at(-1)[1]; };
 export const TECLA = { extra: .07, entra: 1.6, vuelve: 3.4, calma: .05, estable: 6, dedo: 3.4 }; // respuesta del volante con teclado; `dedo`, rad/s en pantalla táctil
 const G = 9.81, DT = 1 / 240;
 const VISIBLE = ['x', 'y', 'z', 'rumbo', 'pend', 'peralte', 'cabeceo', 'balanceo', 'volante', 'rodado'];
@@ -69,7 +74,7 @@ export class Fisica {
     this.gas = gas; this.freno = freno;
     const rpmRueda = Math.abs(vl) / C.rueda * 9.549 * C.grupo * C.marchas[this.marcha];
     if (this.cambio > 0) this.cambio -= DT;
-    else if (rpmRueda > C.sube && this.marcha < 4) { this.marcha++; this.cambio = .26; }
+    else if (rpmRueda > C.sube && this.marcha < C.marchas.length - 1) { this.marcha++; this.cambio = .26; }
     else if (this.marcha > 0 && Math.abs(vl) / C.rueda * 9.549 * C.grupo * C.marchas[this.marcha - 1] < 4600) { this.marcha--; this.cambio = .16; }
     const rpmObj = Math.min(C.corte, Math.max(900 + gas * 1800 * (this.marcha === 0 ? 1 : 0), rpmRueda * (1 + this.patina * .35)));
     this.rpm += (rpmObj - this.rpm) * Math.min(1, DT * 14);
@@ -98,7 +103,7 @@ export class Fisica {
     this.derrape = apoyo * Math.min(1, Math.max(0, Math.max(Math.abs(alfT), Math.abs(alfD)) - .13) * 5) * Math.min(1, v / 6);
 
     const cam = this.firme === 'asfalto' ? 0 : this.firme === 'grava' ? .025 : .075;
-    const res = -sg * C.masa * G * (.012 + cam) * apoyo - .42 * vl * Math.abs(vl);
+    const res = -sg * C.masa * G * (.012 + cam) * apoyo - C.aire * vl * Math.abs(vl);
     const Fl = Fd * cd + Yd * sd + Ft + res - W * Math.sin(this.pend);
     const Fr = Yd * cd - Fd * sd + Yt + (v > .5 ? W * Math.sin(this.peralte) : 0);
     const al = Fl / C.masa, ar = Fr / C.masa;

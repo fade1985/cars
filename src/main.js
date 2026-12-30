@@ -164,7 +164,7 @@ async function arrancar() {
       const alza = a.alza + salva, d = R * Math.cos(base + alza), h = R * Math.sin(base + alza), lejos = 6 * Math.max(.05, 1 - Math.max(0, alza) * 1.5);
       ojo.set(fis.x + s * d, yCam + h, fis.z + c * d); const suelo = mundo.altura(ojo.x, ojo.z) + .7; if (ojo.y < suelo) ojo.y = suelo;
       mira.set(fis.x - s * lejos, yCam + 1.0 + Math.tan(fis.pend) * lejos * .8 * Math.cos(a.giro), fis.z - c * lejos); if (movil && cam.aspect > 1) mira.y -= .9; cam.position.copy(ojo).add(q.set(tb(), tb(), tb())); cam.up.set(0, 1, 0); cam.lookAt(mira); cam.fov = 58 + rapido * 13;
-    } else { coche.caja.updateWorldMatrix(true, false); cam.position.set(0, 1.13, -.72).applyMatrix4(coche.caja.matrixWorld).add(q.set(tb(), tb(), tb())); mira.set(0, .98, -10).applyMatrix4(coche.caja.matrixWorld); cam.up.set(0, 1, 0).transformDirection(coche.caja.matrixWorld); cam.lookAt(mira); cam.fov = 68 + rapido * 8; }
+    } else { coche.caja.updateWorldMatrix(true, false); cam.position.set(...(coche.ojo ?? [0, 1.13, -.72])).applyMatrix4(coche.caja.matrixWorld).add(q.set(tb(), tb(), tb())); mira.set(0, .98, -10).applyMatrix4(coche.caja.matrixWorld); cam.up.set(0, 1, 0).transformDirection(coche.caja.matrixWorld); cam.lookAt(mira); cam.fov = 68 + rapido * 8; }
     if (cam.aspect < 1) cam.fov = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.min(1.5, 1 / cam.aspect)) * 360 / Math.PI; // de pie, el coche no llena el ancho y se ven las cunetas
     cam.updateProjectionMatrix();
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Mundo } from '../src/mundo.js';
 import { ZONAS } from '../src/zonas.js';
-import { Fisica } from '../src/fisica.js';
+import { Fisica, COCHE, ORION, CIVIC, conducir } from '../src/fisica.js';
 import { asentar, enCalle } from '../src/asentar.js';
 import { leerMedidos, medidosEn } from '../src/medidos.js';
 import { chocarVia } from '../src/via.js';
@@ -88,6 +88,18 @@ test('gira hacia donde se le pide y frena', () => {
   go(6, { freno: 1 }); assert.ok(f.velocidad < 1);
   go(90, { gas: 1 }); assert.ok(f.velocidad * 3.6 > 165 && f.velocidad * 3.6 < 185, // Orion 1.6i de 90 CV
     'punta ' + f.velocidad * 3.6);
+});
+
+test('el Civic corre como la ficha del 1.8 i-VTEC, y al volver al Orion no queda nada suyo', () => {
+  conducir(CIVIC); try {
+    const f = new Fisica(mundo); f.colocar(0, 0, 0); f.m = { altura: () => 0, cerca: () => [{ d: 0 }], medio: 4000 }; f.y = 0;
+    const go = (t, o) => { for (let i = 0; i < t * 60; i++) f.avanzar(1 / 60, { giro: 0, gas: 0, freno: 0, mano: false, ...o }); };
+    let t = 0; while (f.velocidad < 100 / 3.6 && t < 30) { go(.1, { gas: 1 }); t += .1; }
+    assert.ok(t > 8 && t < 10, `0-100 en ${t.toFixed(1)} s`); // 8,9 s
+    go(120, { gas: 1 }); assert.ok(f.velocidad * 3.6 > 198 && f.velocidad * 3.6 < 212, 'punta ' + f.velocidad * 3.6); assert.equal(f.marcha, 5, 'llega en sexta'); // 205 km/h
+    const r0 = f.rumbo; go(8, { freno: 1 }); assert.ok(f.velocidad < 1); go(3, { gas: .5 }); go(1, { giro: 1, gas: .3 }); assert.ok(f.rumbo > r0 + .1, 'gira a la izquierda');
+  } finally { conducir(); }
+  assert.deepEqual(COCHE, ORION);
 });
 
 for (const [r, mundo] of rutas) test(`el piloto automático completa ${r.nombre}`, () => {

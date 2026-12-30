@@ -20,7 +20,7 @@ npm run dev
 
 ## Elegir coche
 
-En el menú, «Ver y elegir» abre el garaje: el coche de cerca, con tres modelos (Ford Orion, Ford Orion Ghia y Orion de las fotos) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
+En el menú, «Ver y elegir» abre el garaje: el coche de cerca, con cuatro modelos (Orion de las fotos, Honda Civic, Ford Orion Ghia y Ford Orion) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
 ## Modo dev: ver la ruta volando
 
@@ -62,6 +62,8 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/modelos.js`: lista de coches. El principal es el Orion de las fotos; los marcados `legacy` se pueden elegir, pero ya no se trabaja en ellos.
 - `src/coche.js`: el Ford Orion de 1990-93 hecho por código a partir de fotos (legacy). También monta las ruedas y el manejo de todos los coches.
 - `src/orion.js`: el Orion de las fotos, el coche principal: `public/datos/orion-fotos.glb`, generado con Tripo, corregido de medidas y aligerado.
+- `src/civic.js`: el Honda Civic 1.8 i-VTEC de 2008 (`public/datos/civic.glb`), también de Tripo. Se monta como el Orion de las fotos, con sus medidas y su interior. Tiene su propia física: `CIVIC`, en `src/fisica.js`; al elegir coche se cambian los datos de `COCHE`.
+- `tools/civic.py`: `python3 tools/civic.py` rehace `public/datos/civic.glb` desde el original, `modelos/civic_tripo.glb`: quita la forma de cuña, recorta ruedas, lunas, faros y pilotos, lo aligera de 487.000 a unos 61.000 triángulos y lo repinta sin los reflejos ni la matrícula de las fotos (tapada ya en el original). No se retoca a mano.
 - `tools/firmes.py`: prepara esas texturas desde los JPG de 2K de Poly Haven: iguala el tono al que tienen la calzada y el arcén en la ortofoto, quita las manchas grandes para que no se note la repetición y las comprime.
 - `tools/orion_fotos.py`: repinta las texturas del Orion de las fotos a partir del original, `modelos/orion_tripo.glb`: qué se tiñe con el color del coche, ópticas, juntas, rótulos y huecos; y rehace la carrocería sencilla que se ve de lejos (con `tools/orion_lejos.mjs`). `python3 tools/orion_fotos.py` rehace `public/datos/orion-fotos.glb`; no se retoca a mano.
 - `tools/blender/cero/coche.py`: el Orion Ghia (legacy), modelado en Blender desde cero con seis fotos y las medidas oficiales. `blender -b --factory-startup -P tools/blender/cero/coche.py -- modelos/orion_cero.blend --juego` lo rehace y deja `public/datos/orion-ghia.glb`; después hay que ejecutar `node tools/sombras.mjs ghia`. La chapa está en `piel.py`, las ruedas en `rueda.py` y, en `medir/`, los puntos marcados en las fotos y el cálculo de las cámaras.

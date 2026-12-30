@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COCHE } from './fisica.js';
+import { COCHE, ORION } from './fisica.js';
 import { lienzo, textura } from './texturas.js';
 
 const EJE_D = -1.2225, EJE_T = 1.3025, R = .292, RA = .362, VIA = .722; // ejes, rueda, paso de rueda y media vía
@@ -470,15 +470,15 @@ export function crearCoche(color = 0x6a7f9c) { // los colores que se pueden eleg
 }
 
 // Ruedas, sombra de contacto y manejo del coche, con la carrocería ya puesta en `caja`
-export function montar(raiz, caja, mats, { modelo = null, via = [VIA, VIA], radio = R } = {}) { // `modelo` y `via` (delante y detrás): los de un coche que trae sus propias ruedas
-  const atras = -COCHE.a - EJE_D; caja.position.z = atras; // la física gira en torno al centro de gravedad, que va adelantado
+export function montar(raiz, caja, mats, { modelo = null, via = [VIA, VIA], radio = R, ejes = [EJE_D, EJE_T], ficha = ORION } = {}) { // `modelo`, `via` y `ejes` (delante y detrás): los de un coche que trae sus propias ruedas
+  const atras = -ficha.a - ejes[0]; caja.position.z = atras; // la física gira en torno al centro de gravedad, que va adelantado
   const modeloD = modelo ?? rueda(mats, true), modeloT = modelo ?? rueda(mats, false);
-  const ruedas = [[-1, EJE_D], [1, EJE_D], [-1, EJE_T], [1, EJE_T]].map(([l, z]) => { const p = new THREE.Group(), r = (z < 0 ? modeloD : modeloT).clone(), g = new THREE.Group(); if (z < 0 && !modelo) { const c = new THREE.Mesh(new RoundedBoxGeometry(.05, .12, .055, 2, .012), mats.pinza); c.position.set(l * .022, .02, .105); p.add(c); } if (l < 0) r.rotation.y = PI; g.add(r); p.add(g); p.position.set(l * via[z < 0 ? 0 : 1], radio, z + atras); raiz.add(p); return { p, r: g, l, del: z < 0 }; });
+  const ruedas = [[-1, ejes[0]], [1, ejes[0]], [-1, ejes[1]], [1, ejes[1]]].map(([l, z]) => { const p = new THREE.Group(), r = (z < 0 ? modeloD : modeloT).clone(), g = new THREE.Group(); if (z < 0 && !modelo) { const c = new THREE.Mesh(new RoundedBoxGeometry(.05, .12, .055, 2, .012), mats.pinza); c.position.set(l * .022, .02, .105); p.add(c); } if (l < 0) r.rotation.y = PI; g.add(r); p.add(g); p.position.set(l * via[z < 0 ? 0 : 1], radio, z + atras); raiz.add(p); return { p, r: g, l, del: z < 0 }; });
   // sombra de contacto: oscurece el asfalto bajo el coche
   const mancha = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, map: textura(lienzo(128, 256, (g) => { g.filter = 'blur(13px)'; g.fillStyle = 'rgba(8,9,12,.85)'; g.fillRect(27, 34, 74, 188); }), { repetir: false }) }));
   mancha.rotation.x = -PI / 2; mancha.position.set(0, .035, .09 + atras); raiz.add(mancha);
   const formas = []; raiz.traverse(o => { if (o.isMesh && o !== mancha && !formas.includes(o.geometry)) { formas.push(o.geometry); if (o.material.isMeshStandardMaterial) o.material.onBeforeCompile = conSombra; } }); // el orden es el de orion.bin
-  return { raiz, caja, mats, ruedas, formas,
+  return { raiz, caja, mats, ruedas, formas, ficha,
     sombrear(datos) { // el contenido de orion.bin; si no es de esta misma forma, no se usa
       const n = formas.length, c = datos.byteLength >= 4 * n + 4 ? new Uint32Array(datos, 0, n + 1) : [], total = formas.reduce((a, g) => a + g.attributes.position.count, 4 * n + 4);
       if (c[0] !== n || datos.byteLength !== total || formas.some((g, i) => c[i + 1] !== g.attributes.position.count)) return false;

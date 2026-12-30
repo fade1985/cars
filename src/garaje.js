@@ -81,7 +81,7 @@ export function crearSelector(coche, garaje, abrir, cerrar) {
   const marca = (l, k) => l.forEach((b, i) => { b.setAttribute('aria-checked', i === k); b.tabIndex = i === k ? 0 : -1; });
   const flechas = (caja, l) => caja.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const b = l[(l.indexOf(document.activeElement) + d + l.length) % l.length]; b.focus(); b.click(); });
   const modelos = MODELOS.map((m) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.textContent = m.nombre; if (m.legacy) b.append(Object.assign(document.createElement('small'), { textContent: 'legacy' })); b.onclick = () => cambiar(m); return b; });
-  const puesto = () => { const m = coche.modelo; marca(modelos, MODELOS.indexOf(m)); $('nombre').textContent = m.nombre; $('coche').querySelector('b').textContent = m.nombre; };
+  const puesto = () => { const m = coche.modelo; marca(modelos, MODELOS.indexOf(m)); $('nombre').textContent = m.nombre; $('motor').textContent = coche.ficha.texto; $('coche').querySelector('b').textContent = m.nombre; };
   async function cambiar(m) {
     marca(modelos, MODELOS.indexOf(m)); $('nombre').textContent = coche.modelo === m ? m.nombre : 'Cargando…';
     try { if (await coche.usar(m)) { elegido.modelo = m; puesto(); } } catch (e) { console.warn(e); puesto(); $('nombre').textContent = 'No se ha podido cargar'; }

@@ -8,3 +8,4 @@ rasterio
 pillow
 networkx
 contourpy
+opencv-python
