@@ -55,6 +55,7 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/rastro.js`: humo, polvo, piedrecillas, chispas y huellas. `src/estela.js`: desenfoque de movimiento de las vistas «Desde atrás» y «Desde dentro»; no se aplica en el móvil ni si el sistema pide menos movimiento.
 - `src/nieve.js`: capa de nieve sobre cualquier material, rodadas, hielo y sombras con penumbra. Todo depende de un uniforme compartido, `nieve`: a 0, el escenario queda como si no existiera. La luz de cada estación está en `LUZ`, en `src/cielo.js`, y el cambio lo hace `ponerEstacion`, en `main.js`.
 - `src/efectos.js`: lo que solo se ve con nieve: haces de los faros, reflejo del lago helado y nieve que levantan las ruedas. En el móvil no hay haces ni reflejo.
+- `src/muros.js`: manchas, chorretones y humedad de las paredes. El tramo de El Puente a la salida del pueblo está anotado mirando Street View (sep. 2024) solo como referencia: ninguna imagen suya va en el juego.
 - `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas, campo y muros se generan por código, sin imágenes externas.
 - `src/firmes.js`: asfalto, cemento y gravilla a partir de fotos escaneadas (`public/datos/firmes/`; en el móvil, las de 512 px). Se leen en metros del mundo, así que casan entre carreteras, cruces y arcenes.
 - `src/medidos.js`: árboles medidos. En toda la ruta de El Puente a San Miguel, cada árbol está donde lo midió el IGN y con su altura; en las demás rutas se siembran con la máscara de bosque.

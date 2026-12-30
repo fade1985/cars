@@ -43,6 +43,7 @@ export class Mundo {
     this.edificios.push(e);
     for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) { const k = (Math.floor(e.x / CELDA) + p) * 4096 + Math.floor(e.z / CELDA) + q; let l = this.celdaCasas.get(k); if (!l) this.celdaCasas.set(k, l = []); l.push(e); }
   }
+  quitar(e) { for (const l of [this.edificios, ...this.celdaCasas.values()]) { const i = l.indexOf(e); if (i >= 0) l.splice(i, 1); } }
   poner(relieve, mascaras, franja) {
     if (franja) { this.fino = new Map(); for (let k = 1; k < franja.length; k += FINO.dato) this.fino.set(franja[k] * 4096 + franja[k + 1], franja.subarray(k + 2, k + FINO.dato)); }
     this.h = new Float32Array(relieve.length);

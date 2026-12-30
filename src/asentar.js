@@ -1,12 +1,16 @@
 // Coloca sobre el mundo las calles anotadas a mano (elpuente.js, sanmiguel.js): edificios, suelos y todo aquello con lo que se puede chocar. Sin dependencia de Three.js.
 import { azar } from './mundo.js';
 
-const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas'].map(k => [k, []]));
+const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas', 'quita', 'llanos'].map(k => [k, []]));
 export function asentar(mundo, datos) {
   const D = { ...VACIO, ...datos }, ruta = mundo.rutas.find(r => r.id === D.ruta), v = ruta.via, q = {}, r = azar(77), o = { D, v, casas: [], cierres: [], arboles: [], coches: [], sendas: [] };
   mundo.calles.push(o);
   const sitio = (s, lat) => { const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
   o.sitio = sitio;
+  for (const [s0, s1, l] of D.llanos) for (let i = 0; i < v.n; i++) { // explanada a ras de la calzada, hasta `l` metros a cada lado
+    const f = i * v.paso - s0, g = s1 - i * v.paso, k = Math.min(1, Math.max(0, 1 + Math.min(f, g) / 8)); if (k > 0) { v.llano[i] = Math.max(v.llano[i], l * k); v.influye[i] = Math.max(v.influye[i], (l + 3.5) * k); }
+  }
+  for (const [x, z] of D.quita) mundo.quitar(mundo.edificios.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); // huellas de los datos que no son una casa
   const encara = (fi0, dx, dz) => { let k = 0, mejor = -1e9; for (let i = 0; i < 4; i++) { const f = fi0 + i * Math.PI / 2, d = Math.sin(f) * dx + Math.cos(f) * dz; if (d > mejor + 1e-6) { mejor = d; k = i; } } return k; }; // cuartos de vuelta para mirar hacia (dx, dz)
   for (const e of D.edificios) {
     let c;
@@ -16,7 +20,7 @@ export function asentar(mundo, datos) {
       if (e.en && Math.hypot(c.x - e.en[0], c.z - e.en[1]) > 1) throw new Error('No hay edificio en ' + e.en);
       const p = mundo.cerca(c.x, c.z, 60).filter(p => p.v === v).sort((a, b) => a.d - b.d)[0], via = p && mundo.punto(v, p.s), k = encara(-c.ang, ...(e.mira || [via.x - c.x, via.z - c.z])); // lejos de la carretera hace falta `mira`
       c.fi = -c.ang + k * Math.PI / 2; c.ancho = k % 2 ? c.b : c.a; c.fondo = k % 2 ? c.a : c.b;
-      if (e.ocupa) { const [w, f] = e.ocupa, d = (c.fondo - f) / 2; c.x += Math.sin(c.fi) * d; c.z += Math.cos(c.fi) * d; Object.assign(c, { ancho: w, fondo: f, a: w, b: f, ang: -c.fi }); }
+      if (e.ocupa) { const [w, f, dx = 0] = e.ocupa, d = (c.fondo - f) / 2; c.x += Math.sin(c.fi) * d + Math.cos(c.fi) * dx; c.z += Math.cos(c.fi) * d - Math.sin(c.fi) * dx; Object.assign(c, { ancho: w, fondo: f, a: w, b: f, ang: -c.fi }); }
     } else {
       const base = sitio(e.s, e.lat).fi, k = e.mira ? encara(base, ...e.mira) : 0, hondo = k % 2 ? e.ancho : e.fondo, p = sitio(e.s, e.lat), fuera = Math.sign(e.lat) * hondo / 2, fi = p.fi + k * Math.PI / 2; p.x -= p.tz * fuera; p.z += p.tx * fuera; // `lat` es siempre la cara que da a la calle
       c = { x: p.x, z: p.z, a: e.ancho, b: e.fondo, ang: -fi, alto: 6, fi, ancho: e.ancho, fondo: e.fondo }; mundo.anadir(c);
@@ -29,9 +33,10 @@ export function asentar(mundo, datos) {
     const n = Math.max(1, Math.round((s1 - s0) / 3)); o.cierres.push({ s0, s1, lat, alto, tipo, remate, n });
     for (let i = 0; i < n; i++) { const a = mundo.anotado(v, s0 + (s1 - s0) * i / n, lat, {}), b = mundo.anotado(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}); caja((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(b.x - a.x, b.z - a.z), remate === 'seto' ? .9 : .35, Math.atan2(b.z - a.z, b.x - a.x)); }
   }
-  for (const [s, lat, giro, color] of D.coches) { const p = sitio(s, lat), ang = Math.atan2(p.tz, p.tx) + giro * Math.PI / 180; o.coches.push({ ...p, ang, color }); caja(p.x, p.z, 4.2, 1.75, ang); }
+  for (const [s, lat, giro, color, tipo] of D.coches) { const p = sitio(s, lat), ang = Math.atan2(p.tz, p.tx) + giro * Math.PI / 180; o.coches.push({ ...p, ang, color, tipo }); caja(p.x, p.z, 4.2, 1.75, ang); }
   for (const [s, lat] of D.contenedores) { const p = sitio(s, lat); caja(p.x, p.z, 1.6, 1.1, -p.fi); }
   for (const [tipo, s, lat, tam] of D.arboles) { const p = sitio(s, lat); o.arboles.push({ tipo, x: p.x, y: p.y, z: p.z, tam, giro: r() * 6.28, t: r() }); }
+  for (const [s, lat] of D.macetas) { const p = sitio(s, lat); o.arboles.push({ tipo: 'zarza', x: p.x, y: p.y + .5, z: p.z, tam: .36 + r() * .1, giro: r() * 6.28, t: r() }); }
   const R = D.ribera; for (let i = 0; R && i < R.cuantos * 5; i++) { // en las orillas, fuera del agua y sin amontonarse
     const s = R.s[0] + r() * (R.s[1] - R.s[0]), l = (r() < .5 ? -1 : 1) * (R.lat[0] + r() * (R.lat[1] - R.lat[0])), p = sitio(s, l), t = r();
     if (p.y < mundo.nivelEn(p.x, p.z) + .35 || o.arboles.filter(a => a.tipo === 'chopo').length >= R.cuantos || o.arboles.some(a => Math.hypot(a.x - p.x, a.z - p.z) < 2.8)) continue;
