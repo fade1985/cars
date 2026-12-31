@@ -154,6 +154,13 @@ def pintar_marco(t, p, pts):  # los puntos de la textura de 4096 de un triángul
     return np.stack([gy[k], gx[k]], 1)[(d > 0) & (d < .03)]
 
 
+def cristal(f, pts, eje, lado, a):  # una luna sobre la superficie `f`, 4 mm por detrás de la pintada
+    B = np.concatenate([np.linspace(p, q, max(2, int(np.hypot(*np.subtract(q, p)) / .03)), endpoint=False) for p, q in zip(pts, pts[1:] + pts[:1])]); gu, gv = [x.ravel() for x in np.meshgrid(*[np.arange(B[:, i].min(), B[:, i].max(), .04) for i in (0, 1)])]; k = al_borde(gu, gv, pts)[0] > .015
+    B = np.concatenate([B, np.stack([gu[k], gv[k]], 1)]); t = Delaunay(B).simplices; h = .001; o = f(B[:, 0], B[:, 1]); W, G = np.zeros((2, len(B), 3)); W[:, a], W[:, 1], W[:, eje] = B[:, 0], B[:, 1], (o - .004) * lado
+    G[:, a], G[:, 1], G[:, eje] = (o - f(B[:, 0] + h, B[:, 1])) / h, (o - f(B[:, 0], B[:, 1] + h)) / h, lado; G = unidad(G)
+    gira = (np.cross(W[t[:, 1]] - W[t[:, 0]], W[t[:, 2]] - W[t[:, 0]]) * G[t[:, 0]]).sum(1) < 0; t[gira] = t[gira][:, ::-1]; return W, G, t
+
+
 def abrir(P, Q, U, I, color):  # quita las lunas pintadas y hace los cristales: una superficie lisa por luna, que se mete un poco por detrás del marco
     V, N, J, gomas = [], [], [], []
     for eje, lado, a, pts in LUNAS:
@@ -165,10 +172,7 @@ def abrir(P, Q, U, I, color):  # quita las lunas pintadas y hace los cristales: 
         suya = caja & (np.abs(em) < np.where((a == 0) & (tv < 1.0 if lado < 0 else tv < 1.10), .004, .035)) & (m[:, eje] * lado > 0); P, Q, U, resto, _ = partir(P, Q, U, I[suya], P[:, a], P[:, 1], pts); sobra = caja & ~suya & (al_borde(tu, tv, pts)[0] > MARCO) & (em < 0) & (em > -.02)
         if a == 0 and lado > 0: claro = np.asarray(color).mean(2)[tuple((U[:, ::-1] * 4096).astype(int).clip(0, 4095).T)]; sobra |= caja & ~suya & (em > 0) & (em < np.where(tv > 1.055, .14, .05)) & (tv > 1.0) & (np.abs(tu) < .60) & ((tv > 1.055) | (claro[I] < 100).all(1) | ((em < .02) & (al_borde(tu, tv, pts)[0] > MARCO)))  # los limpiaparabrisas de atrás, que son oscuros; la tapa del maletero, clara, se queda
         I = np.concatenate([I[~suya & ~sobra], resto])
-        B = np.concatenate([np.linspace(p, q, max(2, int(np.hypot(*np.subtract(q, p)) / .03)), endpoint=False) for p, q in zip(pts, pts[1:] + pts[:1])]); gu, gv = [x.ravel() for x in np.meshgrid(*[np.arange(B[:, i].min(), B[:, i].max(), .04) for i in (0, 1)])]; k = al_borde(gu, gv, pts)[0] > .015
-        B = np.concatenate([B, np.stack([gu[k], gv[k]], 1)]); t = Delaunay(B).simplices; h = .001; o = f(B[:, 0], B[:, 1]); W, G = np.zeros((2, len(B), 3)); W[:, a], W[:, 1], W[:, eje] = B[:, 0], B[:, 1], (o - .004) * lado
-        G[:, a], G[:, 1], G[:, eje] = (o - f(B[:, 0] + h, B[:, 1])) / h, (o - f(B[:, 0], B[:, 1] + h)) / h, lado; G = unidad(G)
-        gira = (np.cross(W[t[:, 1]] - W[t[:, 0]], W[t[:, 2]] - W[t[:, 0]]) * G[t[:, 0]]).sum(1) < 0; t[gira] = t[gira][:, ::-1]; J.append(t + sum(map(len, V))); V.append(W); N.append(G)
+        W, G, t = cristal(f, pts, eje, lado, a); J.append(t + sum(map(len, V))); V.append(W); N.append(G)
     V = np.concatenate(V); goma = np.unique(np.concatenate(gomas).clip(0, 4095), axis=0); return P, Q, U, I, goma, (V, np.concatenate(N), np.zeros((len(V), 2))), np.concatenate(J)
 
 
@@ -207,7 +211,7 @@ def texturas(P, U, im, ruedas, techo, goma):  # `P`, ya en su sitio
     return [jpeg(C, 4096, 86), jpeg(M, 2048, 82), jpeg(N3, 2048, 90), jpeg(E, 1024, 85)]
 
 
-def escribir(ruta, mallas, nodos, imagenes):
+def escribir(ruta, mallas, nodos, imagenes):  # con más de cuatro imágenes, las tres últimas son del tapacubos
     trozos, vistas, accs = [], [], []
     def mete(b, **o): vistas.append({'buffer': 0, 'byteOffset': sum(map(len, trozos)), 'byteLength': len(b), **o}); trozos.append(b + b'\0' * (-len(b) % 4)); return len(vistas) - 1
     def acc(v, tipo, comp, objetivo, **o): accs.append({'bufferView': mete(v.tobytes(), target=objetivo), 'componentType': comp, 'count': len(v), 'type': tipo, **o}); return len(accs) - 1
@@ -220,7 +224,7 @@ def escribir(ruta, mallas, nodos, imagenes):
     base = {'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicRoughnessTexture': {'index': 1}}, 'normalTexture': {'index': 2}}
     j = {'asset': {'version': '2.0', 'generator': 'tools/orion.py'}, 'scene': 0, 'scenes': [{'nodes': [len(nodos) - 1]}], 'nodes': nodos, 'meshes': ms, 'accessors': accs, 'bufferViews': vistas, 'images': ims,
          'textures': [{'source': i, 'sampler': 0} for i in range(len(ims))], 'samplers': [{'magFilter': 9729, 'minFilter': 9987}], 'buffers': [{'byteLength': sum(map(len, trozos))}],
-         'materials': [{'name': 'chapa', **base}, {'name': 'piloto', **base, 'emissiveTexture': {'index': 3}, 'emissiveFactor': [1, 1, 1]}, {'name': 'goma', **base}, {'name': 'tapacubos', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 4}, 'metallicRoughnessTexture': {'index': 5}}, 'normalTexture': {'index': 6}},
+         'materials': [{'name': 'chapa', **base}, {'name': 'piloto', **base, 'emissiveTexture': {'index': 3}, 'emissiveFactor': [1, 1, 1]}, {'name': 'goma', **base}, {'name': 'tapacubos', **({'pbrMetallicRoughness': {'baseColorTexture': {'index': 4}, 'metallicRoughnessTexture': {'index': 5}}, 'normalTexture': {'index': 6}} if len(ims) > 4 else base)},
                        {'name': 'forro', 'pbrMetallicRoughness': {'baseColorFactor': [.05, .052, .055, 1], 'metallicFactor': 0, 'roughnessFactor': .95}},
                        {'name': 'vidrio', 'pbrMetallicRoughness': {'baseColorFactor': [.014, .022, .022, .5], 'metallicFactor': 0, 'roughnessFactor': .04}, 'alphaMode': 'BLEND', 'doubleSided': True}]}
     t = json.dumps(j, separators=(',', ':')).encode(); t += b' ' * (-len(t) % 4); datos = b''.join(trozos)

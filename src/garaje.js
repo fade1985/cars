@@ -15,8 +15,9 @@ export const COCHES = [
 ];
 const CLAVE = 'sanabria.coche', CLAVE_MODELO = 'sanabria.modelo.2'; // la clave cambió al cambiar el coche principal, para que quien tenía guardado uno de los antiguos vea el nuevo
 export const elegido = {
-  get coche() { let id = this.id; try { id = localStorage.getItem(CLAVE) || id; } catch {} return COCHES.find(c => c.id === id) || COCHES[0]; },
-  set coche(c) { this.id = c.id; try { localStorage.setItem(CLAVE, c.id); } catch {} },
+  // el color vale para todos los coches, menos para los que traen uno de serie, que guardan el suyo
+  colores: {}, color(m) { const k = CLAVE + (m.color ? '.' + m.id : ''); let id = this.colores[k]; try { id = localStorage.getItem(k) || id; } catch {} return COCHES.find(c => c.id === (id || m.color)) || COCHES[0]; },
+  pintar(m, c) { const k = CLAVE + (m.color ? '.' + m.id : ''); this.colores[k] = c.id; try { localStorage.setItem(k, c.id); } catch {} },
   get modelo() { let id = this.idModelo; try { id = localStorage.getItem(CLAVE_MODELO) || id; } catch {} return MODELOS.find(m => m.id === id) || MODELOS[0]; },
   set modelo(m) { this.idModelo = m.id; try { localStorage.setItem(CLAVE_MODELO, m.id); } catch {} },
 };
@@ -86,16 +87,17 @@ export function crearSelector(coche, garaje, retrato, abrir, cerrar, falla) {
   };
   const marcaModelo = grupo([$('coche').lastElementChild, $('modelos')], MODELOS, (b, m) => { b.textContent = m.nombre; }, cambiar);
   const marcaColor = grupo([$('tinte').lastElementChild, $('colores')], COCHES, (b, c, caja) => { b.innerHTML = `<i style="background:${css(c)}"></i>`; if (caja.id) b.append(c.nombre); else { b.title = c.nombre; b.setAttribute('aria-label', c.nombre); } }, elegir);
-  const puesto = () => { const m = coche.modelo; marcaModelo(m); $('nombre').textContent = m.nombre; $('motor').textContent = coche.ficha.texto; };
+  const puesto = () => { const m = coche.modelo; marcaModelo(m); $('nombre').textContent = m.nombre; $('motor').textContent = coche.ficha.texto; pinta(elegido.color(m)); };
   let pedido = null;
   async function cambiar(m) {
     const antes = coche.modelo; pedido = m; marcaModelo(m); $('nombre').textContent = antes === m ? m.nombre : 'Cargando…'; retrato.esperar(true);
     try { if (await coche.usar(m)) { elegido.modelo = m; puesto(); } } catch (e) { console.warn(e); if (pedido === m) { puesto(); $('nombre').textContent = 'No se ha podido cargar'; if ($('garaje').hidden) falla(m); } }
     if (pedido !== m) return; retrato.esperar(false); if (coche.modelo !== antes) retrato.entrar(); // si mientras baja se elige otro, avisa el último
   }
-  function elegir(c) { elegido.coche = c; coche.pintar(c.color); marcaColor(c); $('pintura').textContent = c.nombre; retrato.pintar(); }
+  function pinta(c) { coche.pintar(c.color); marcaColor(c); $('pintura').textContent = c.nombre; }
+  function elegir(c) { elegido.pintar(coche.modelo, c); pinta(c); retrato.pintar(); }
   for (const b of $('vistas').children) b.onclick = () => b.dataset.v ? garaje.vista(b.dataset.v) : garaje.acercar(+b.dataset.z);
   $('cerca').onclick = abrir;
-  $('listo').onclick = cerrar; elegir(elegido.coche); puesto();
+  $('listo').onclick = cerrar; puesto(); retrato.pintar();
   return { mostrar(v) { const e = $('garaje'), antes = !e.hidden; if (v === antes) return; e.hidden = !v; if (v) $('colores').querySelector('[tabindex="0"]').focus(); else $('escena').focus({ focusVisible: false }); } };
 }

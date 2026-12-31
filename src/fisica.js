@@ -4,11 +4,14 @@ import { ANCHO } from './mundo.js';
 import { enCalle } from './asentar.js';
 
 // Ford Orion 1.6i 16V: 90 CV a 5500 rpm, 134 Nm a 3500, tracción delantera y el 61 % del peso delante
-export const ORION = { texto: '1.6i 16V, 90 CV, 1.130 kg y tracción delantera.', masa: 1130, inercia: 1750, a: .985, b: 1.54, cg: .52, via: 1.44, marchas: [3.15, 1.91, 1.28, .95, .76], grupo: 3.84, rinde: .88, rueda: .292, giroMax: .58, sube: 5900, corte: 6500, aire: .42,
-  par: [[800, 85], [1500, 108], [2500, 126], [3500, 134], [4500, 128], [5500, 115], [6000, 104], [6500, 84]] }; // `par`, Nm según rpm; `aire`, resistencia en N por (m/s)²
+export const ORION = { texto: '1.6i 16V, 90 CV, 1.130 kg y tracción delantera.', masa: 1130, inercia: 1750, a: .985, b: 1.54, cg: .52, via: 1.44, marchas: [3.15, 1.91, 1.28, .95, .76], grupo: 3.84, rinde: .88, rueda: .292, giroMax: .58, sube: 5900, corte: 6500, aire: .42, detras: 0,
+  par: [[800, 85], [1500, 108], [2500, 126], [3500, 134], [4500, 128], [5500, 115], [6000, 104], [6500, 84]] }; // `par`, Nm según rpm; `aire`, resistencia en N por (m/s)²; `detras`, qué parte del empuje va a las ruedas traseras
 // Honda Civic 1.8 i-VTEC de 2008: 140 CV a 6300 rpm, 174 Nm a 4300, seis marchas y 1280 kg. Los desarrollos salen de los km/h por cada 1000 rpm de la ficha de km77
-export const CIVIC = { texto: '1.8 i-VTEC, 140 CV, 1.280 kg, seis marchas y tracción delantera.', masa: 1280, inercia: 2050, a: 1.03, b: 1.605, cg: .53, via: 1.507, marchas: [3.17, 1.88, 1.317, 1.064, .860, .733], grupo: 4.29, rinde: .88, rueda: .31, giroMax: .6, sube: 6500, corte: 6900, aire: .40,
+export const CIVIC = { texto: '1.8 i-VTEC, 140 CV, 1.280 kg, seis marchas y tracción delantera.', masa: 1280, inercia: 2050, a: 1.03, b: 1.605, cg: .53, via: 1.507, marchas: [3.17, 1.88, 1.317, 1.064, .860, .733], grupo: 4.29, rinde: .88, rueda: .31, giroMax: .6, sube: 6500, corte: 6900, aire: .40, detras: 0,
   par: [[800, 100], [1500, 138], [2500, 158], [3500, 169], [4300, 174], [5500, 168], [6300, 156], [6900, 128]] };
+// Suzuki Samurai 1.3 largo: 64 CV a 6000 rpm, 103 Nm a 3500 y 2,375 m entre ejes. `grupo` junta el diferencial (3,73) y la reductora en largas (1,41). Con la tracción total puesta
+export const SAMURAI = { texto: '1.3, 64 CV, 1.050 kg y tracción a las cuatro ruedas.', masa: 1050, inercia: 1700, a: 1.14, b: 1.235, cg: .64, via: 1.29, marchas: [3.65, 1.95, 1.42, 1, .864], grupo: 5.25, rinde: .76, rueda: .337, giroMax: .6, sube: 5900, corte: 6500, aire: .60, detras: .5,
+  par: [[800, 72], [1500, 88], [2500, 97], [3500, 103], [4500, 98], [5500, 83], [6000, 75], [6500, 62]] };
 export const COCHE = { ...ORION }; // el que se conduce: `conducir` cambia sus datos y todos los que lo miran se enteran
 export const conducir = (ficha = ORION) => Object.assign(COCHE, ficha);
 const parMotor = (r) => { const PAR = COCHE.par; for (let i = 1; i < PAR.length; i++) if (r <= PAR[i][0]) { const [a, p] = PAR[i - 1], [b, q] = PAR[i]; return p + (q - p) * Math.max(0, (r - a) / (b - a)); } return PAR.at(-1)[1]; };
@@ -88,7 +91,7 @@ export class Fisica {
     const Nd = W * C.b / L - trans, Nt = W * C.a / L + trans;
 
     const frenada = freno * C.masa * 11 * apoyo, sg = Math.sign(vl) * Math.min(1, Math.abs(vl) / .6);
-    let Fd = -frenada * .72 * sg + tiro * apoyo, Ft = -frenada * .28 * sg; // empujan las ruedas de delante
+    let Fd = -frenada * .72 * sg + tiro * apoyo * (1 - C.detras), Ft = -frenada * .28 * sg + tiro * apoyo * C.detras;
     if (o.mano) Ft = -sg * mu * Nt * .8;
     const maxD = mu * Nd, maxT = mu * Nt;
     this.patina += ((Math.abs(Fd) > maxD * .85 || (o.mano && v > 2) ? 1 : 0) - this.patina) * DT * 10;
