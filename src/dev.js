@@ -147,7 +147,7 @@ export function crearDev(juego) {
     if (!raton || e.pointerId !== raton.id || !vuela()) return; const { x, y } = raton, dx = e.clientX - x, dy = e.clientY - y; raton.l += Math.abs(dx) + Math.abs(dy); if (raton.l < 5) return;
     const mueve = cenital || raton.boton === 1; lienzo.style.cursor = 'grabbing'; raton.x = e.clientX; raton.y = e.clientY;
     if (paseo && !mueve) { paseo.giro -= dx * .005; paseo.cab = tope(paseo.cab - dy * .004, -1.5, -.05); return; }
-    if (paseo) pasear(false); if (!mueve && raton.boton !== 2) { V.rumbo += dx * .003; V.cab = tope(V.cab + dy * .003, -1.55, 1.2); return; }
+    if (paseo) pasear(false); if (!mueve && raton.boton !== 2) { V.rumbo -= dx * .003; V.cab = tope(V.cab - dy * .003, -1.55, 1.2); return; }
     if (!raton.a) { const a = apunta(x, y); raton.a = a ? a.q : foco.clone(); raton.a.lim = 3 * (a?.d ?? cam.position.distanceTo(foco)); }
     if (mueve) arrastrar(raton.a, x, y, e.clientX, e.clientY); else rodear(raton.a, -dx * .005, -dy * .004);
   });
