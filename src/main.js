@@ -6,6 +6,8 @@ import { Fisica, COCHE } from './fisica.js';
 import { Terreno, crearHorizonte } from './terreno.js';
 import { Vegetacion, Hierba } from './vegetacion.js';
 import { moverNubes, sinNubes } from './nubes.js';
+import { Lejanas, bultos, sinLejanas } from './lejanas.js';
+import { Reflejo, sinReflejo } from './reflejo.js';
 import { crearCielo, crearAgua, ponerLuz, SOL, BRUMA } from './cielo.js';
 import { nieve, prepararNieve, crearNieve, nevarGrupo, sombrasSuaves } from './nieve.js';
 import { Espejo, crearVentisca } from './efectos.js';
@@ -30,7 +32,7 @@ import { crearMenu, crearHud, cartel, carga, crono, marcas, km, estacion } from 
 
 const $ = (i) => document.getElementById(i);
 const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 0, lado: .47 }; // lado: carril derecho, en partes de la media calzada
-const movil = matchMedia('(pointer: coarse)').matches, SOMBRA = 90, MAPA_SOMBRA = movil ? 2048 : 4096, CAMARAS = [...VISTAS.map(v => v.nombre), 'Desde atrás', 'Desde dentro'], nombreVista = () => CAMARAS[J.camara];
+const movil = matchMedia('(pointer: coarse)').matches, SOMBRA = 90, SOMBRA_CERCA = movil ? 90 : 56, MAPA_SOMBRA = movil ? 2048 : 4096, CAMARAS = [...VISTAS.map(v => v.nombre), 'Desde atrás', 'Desde dentro'], nombreVista = () => CAMARAS[J.camara];
 const TRASERA = VISTAS.length; // «Desde atrás»: con ella se empieza siempre
 const espera = () => new Promise(r => setTimeout(r));
 
@@ -47,8 +49,9 @@ async function arrancar() {
   esc.fog = new THREE.FogExp2(BRUMA, .00013);
   const cielo = crearCielo(); esc.add(cielo);
   const hemi = new THREE.HemisphereLight(), sol = new THREE.DirectionalLight(), faro = new THREE.SpotLight(0xffe2b0, 40, 60, .42, .8, 1.6), entornos = {}, suaves = !movil && sombrasSuaves({ ancho: SOMBRA * 2, fondo: 410 }); esc.environmentIntensity = .7; esc.add(hemi, faro, faro.target);
+  if (suaves) gl.shadowMap.type = THREE.BasicShadowMap; // la variante que sombrasSuaves cambia por la de penumbra; vale también para el garaje
+  const lejanas = new Lejanas(gl, movil);
   // Cambia luz, cielo y suelo entre la tarde seca y la nevada. Se llama al preparar cada salida, con todo ya montado
-  let tipoSombra = gl.shadowMap.type;
   function ponerEstacion(id) {
     const L = ponerLuz(id), nv = id === 'nevada'; if (nv) crearNieve(); nieve.value = +nv; esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv;
     if (!entornos[id]) { // reflejos del cielo para la pintura y las lunas
@@ -56,8 +59,6 @@ async function arrancar() {
       const p = new THREE.PMREMGenerator(gl); entornos[id] = p.fromScene(e, .01).texture; p.dispose();
     }
     esc.environment = entornos[id];
-    const tipo = gl.shadowMap.type = nv && suaves ? THREE.BasicShadowMap : THREE.PCFShadowMap; // el garaje puede haberlo cambiado entretanto
-    if (tipo !== tipoSombra) { tipoSombra = tipo; sol.shadow.map?.dispose(); sol.shadow.map = null; esc.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); }
   }
   sol.castShadow = true; sol.shadow.mapSize.set(MAPA_SOMBRA, MAPA_SOMBRA); sol.shadow.bias = -.0004; sol.shadow.normalBias = .05;
   Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 10, far: 420 }); esc.add(sol, sol.target);
@@ -73,7 +74,7 @@ async function arrancar() {
     crearVias(m, g, e.terreno.mat, nz); avance();
     for (const [id, s, t] of z.letreros) { const r = m.rutas.find(r => r.id === id); g.add(letrero(m, r.via, r.ini + s, t)); }
     nevarGrupo(g); g.traverse(o => { if (!e.hierba.libres.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); // nada de esto se mueve: no hace falta recalcular dónde está
-    e.lejania = new Lejania(g); g.visible = false; esc.add(g); z.escena = Object.assign(e, { g });
+    e.lejania = new Lejania(g); e.bultos = bultos(g, plantado); g.visible = false; esc.add(g); z.escena = Object.assign(e, { g });
   }
   function activar(z) {
     for (const o of zonas) if (o.escena) o.escena.g.visible = o === z;
@@ -81,11 +82,11 @@ async function arrancar() {
   }
   let maq, fis; await montar(rutas[0].zona, suma); activar(rutas[0].zona);
   maq = new Maqueta(gl, esc, cam, mundo, movil); await espera();
-  const coche = crearFlota(), garaje = crearGaraje(gl, coche); await coche.usar(elegido.modelo).catch(e => { console.warn('Sale el coche de reserva:', e); return coche.usar(reserva(elegido.modelo)); }); suma();
+  const coche = crearFlota(), garaje = crearGaraje(gl, coche, suaves); await coche.usar(elegido.modelo).catch(e => { console.warn('Sale el coche de reserva:', e); return coche.usar(reserva(elegido.modelo)); }); suma();
 
   fis = new Fisica(mundo); fis.obstaculos = (x, z, r, f) => { chocarVia(mundo, x, z, r, (nx, nz, d) => f(nx, nz, d, true)); veg.chocar(x, z, r, f); }; // contra hierro o piedra saltan chispas
   const son = new Sonido(), hud = crearHud(), arcos = new THREE.Group(); esc.add(arcos);
-  const rastro = crearRastro(esc, nz, (x, z) => mundo.altura(x, z)), ventisca = crearVentisca(esc, SOL), espejo = movil ? null : new Espejo(gl);
+  const rastro = crearRastro(esc, nz, (x, z) => mundo.altura(x, z)), ventisca = crearVentisca(esc, SOL), espejo = movil ? null : new Espejo(gl), reflejo = movil ? null : new Reflejo(gl);
 
   const estado = (e) => { J.estado = e; menu.mostrar(e === 'menu'); selector.mostrar(e === 'garaje'); retrato.mostrar(e === 'menu'); hud.mostrar(!['menu', 'garaje', 'cargando', 'volar'].includes(e)); dev?.mostrar(e === 'volar'); if (['menu', 'garaje', 'cargando'].includes(e)) $('cuenta').hidden = true; const vivo = e === 'marcha' || e === 'cuenta'; $('tactil').hidden = !(ctl.tactil && vivo); if (!vivo) ctl.soltar(); tel?.despierta(vivo); };
   const colocar = (s) => { const p = mundo.punto(J.ruta.via, s, J.lado * mundo.semi(J.ruta.via, s)); fis.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); J.s = s; camReinicia = true; };
@@ -99,7 +100,7 @@ async function arrancar() {
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
     colocar(s); maq.reinicia = true; J.salida = 0; J.salidas = 0; J.freno = null; hud.senal(null); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
     let max = 1; for (;;) { const t0 = performance.now(); let q; do q = terreno.actualizar(ojo, 4) + veg.actualizar(ojo, 0, 4) + hierba.actualizar(ojo, 8); while (q && performance.now() - t0 < 40); max = Math.max(max, q); if (!q) break; carga(Math.min(.98, 1 - q / max)); await espera(); }
-    await maq.precompilar(); return true;
+    lejanas.actualizar(ojo, r.zona.escena, SOL, true); await maq.precompilar(); return true;
   }
   async function conducir(r, desde = null) { // con `desde` es una prueba a mitad de ruta y no cuenta para los tiempos
     son.iniciar(); tel?.completa(); if (!await preparar(r, desde ?? r.ini)) return; J.desde = desde; J.camara = TRASERA;
@@ -191,7 +192,7 @@ async function arrancar() {
   let toca = crearRitmo(60), a30 = false; const MINIMO = movil ? 1 : .8; let ult = performance.now(), lento = 0, tAgua = 0;
   function cuadro(ahora) {
     requestAnimationFrame(cuadro); if (!toca(ahora)) return; const real = (ahora - ult) / 1000; ult = ahora; const dt = Math.min(.05, Math.max(0, real)), activo = ['cuenta', 'marcha', 'meta'].includes(J.estado);
-    son.actualizar(fis, activo); const mando = J.mando ? J.mando() : ctl.leer(); if (J.estado === 'garaje') { sinNubes(); garaje.dibujar(dt); } if (J.estado === 'volar') dibujar(dt); if (!activo) return;
+    son.actualizar(fis, activo); const mando = J.mando ? J.mando() : ctl.leer(); if (J.estado === 'garaje') { sinNubes(); sinLejanas(); sinReflejo(); garaje.dibujar(dt); } if (J.estado === 'volar') dibujar(dt); if (!activo) return;
     mover(dt, mando); dibujar(dt);
     lento = lento * .97 + Math.min(real, 1 / 15) * .03; if (lento > 1 / (movil && pr > MINIMO ? 50 : 38) && J.t > 3) { // si va justo, baja la resolución; y si en el móvil no basta, mejor 30 fps fijos que saltos entre 30 y 60
       if (pr > MINIMO) { pr = Math.max(MINIMO, pr * .85); lento = 1 / 60; medir(); } else if (movil && !a30) { a30 = true; toca = crearRitmo(30); } // hasta la próxima salida
@@ -204,19 +205,20 @@ async function arrancar() {
     const foco = vuela ? dev.foco : J.camara < VISTAS.length ? maq.foco : cam.position;
     terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
     cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
-    const S = vuela ? dev.sombra : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = vuela || J.camara < VISTAS.length ? 0 : 28;
-    if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
+    const dentro = !vuela && J.camara >= VISTAS.length, S = vuela ? dev.sombra : dentro ? SOMBRA_CERCA : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = dentro ? Math.min(28, S * .6) : 0; // de más lejos se encarga la sombra lejana
+    if (suaves) sol.shadow.radius = SOMBRA / S * (nieve.value ? 1 : -1); if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
     sol.target.position.set(Math.round((foco.x - Math.sin(rumboVe) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboVe) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
+    lejanas.actualizar(foco, J.ruta.zona.escena, SOL);
     recortar(rodales, cam, sol, espejo && nieve.value > 0 && !mundo.rios.length); lejania.actualizar(cam.position, vuela); // con reflejo en el lago, también hace falta lo que no se ve de frente
     coche.raiz.updateMatrixWorld(); faro.position.set(0, .8, -2).applyMatrix4(coche.raiz.matrixWorld); faro.target.position.set(0, -.2, -14).applyMatrix4(coche.raiz.matrixWorld);
-    if (espejo) { const hueco = agujero.value.z; agujero.value.z = 0; espejo.dibujar(esc, cam, mundo, agua, [ventisca.malla], nieve.value > 0); agujero.value.z = hueco; } // el corte de la maqueta no vale para el reflejo
+    if (espejo) { const hueco = agujero.value.z; agujero.value.z = 0; if (!vuela) reflejo.dibujar(esc, pt.set(f.x, f.y + .8, f.z), veg, [coche.raiz, ventisca.malla, ...hierba.libres, ...rodales.flatMap(r => r.vista.mallas)]); espejo.dibujar(esc, cam, mundo, agua, [ventisca.malla], nieve.value > 0); agujero.value.z = hueco; } // el corte de la maqueta no vale para el reflejo
     maq.dibujar(dt, !vuela && J.camara >= VISTAS.length ? coche.raiz.matrixWorld : null, coche.raiz.matrixWorld);
   }
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('volar')) {
     dev = (await import('./dev.js')).crearDev({ J, cam, esc, lienzo: gl.domElement, rutas, get mundo() { return mundo; }, elegida: () => menu.ruta, ir: volar, conducir: (r, s) => { dev.cerrar(); conducir(r, s); }, salir: dejarDeVolar });
   }
   carga(1); estado('menu'); requestAnimationFrame(cuadro); { const p = dev?.pedido(); if (p) volar(p.ruta, p.en); }
-  window.__juego = { J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq, ponerEstacion };
+  window.__juego = { J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq, ponerEstacion, lejanas, reflejo };
 }
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

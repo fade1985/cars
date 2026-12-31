@@ -140,7 +140,8 @@ const MEDIO = 4.7, CENTRO = 4.25, ALTA = .62; // encuadre de las láminas lejana
 
 export class Vegetacion {
   constructor(mundo, grupo, renderer, hojas, ruido, calidad = 1) {
-    this.m = mundo; this.g = grupo; this.teselas = new Map(); this.ult = new THREE.Vector3(1e9, 0, 0); this.calidad = calidad;
+    this.m = mundo; this.g = grupo; this.teselas = new Map(); this.puestas = 0; this.medio = MEDIO; this.centro = CENTRO; // puestas: cuántas teselas se han sembrado, para saber si la sombra lejana está al día
+    this.ult = new THREE.Vector3(1e9, 0, 0); this.calidad = calidad;
     this.radio = RADIO * (calidad < 1 ? .6 : 1); this.cerca = calidad < 1 ? 100 : CERCA; this.t = { value: 0 };
     const viento = (m, k) => { m.onBeforeCompile = (s) => { s.uniforms.t = this.t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n float fa = instanceMatrix[3].x*.35 + instanceMatrix[3].z*.21; transformed.xz += vec2(sin(t*1.3+fa+position.y), cos(t*1.1+fa))*${k}*max(position.y-1.,0.);\n#endif`);
       s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL)); }; return perforable(m); };
@@ -205,9 +206,9 @@ export class Vegetacion {
     const ci = Math.floor(cam.x / LADO), cj = Math.floor(cam.z / LADO), R = Math.ceil(this.radio / LADO); let faltan = [];
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const d = Math.hypot(a, b); if (d * LADO > this.radio) continue; const k = (ci + a) * 1000 + cj + b; if (!this.teselas.has(k)) faltan.push([d, k, ci + a, cj + b]); }
     faltan.sort((a, b) => a[0] - b[0]);
-    for (const [, k, i, j] of faltan.slice(0, cupo)) { this.teselas.set(k, this.#tesela(i, j)); if (Math.hypot(i - ci, j - cj) < 2) this.ult.x = 1e9; }
+    for (const [, k, i, j] of faltan.slice(0, cupo)) { this.teselas.set(k, this.#tesela(i, j)); this.puestas++; if (Math.hypot(i - ci, j - cj) < 2) this.ult.x = 1e9; }
     if (Math.hypot(cam.x - this.ult.x, cam.z - this.ult.z) > 12) {
-      for (const [k, t] of this.teselas) if (Math.hypot(t.i - ci, t.j - cj) * LADO > this.radio + 2 * LADO) { if (t.malla) { this.g.remove(t.malla); t.malla.geometry.dispose(); t.malla.dispose(); } this.teselas.delete(k); }
+      for (const [k, t] of this.teselas) if (Math.hypot(t.i - ci, t.j - cj) * LADO > this.radio + 2 * LADO) { if (t.malla) { this.g.remove(t.malla); t.malla.geometry.dispose(); for (const o of [t.malla, t.enSol, t.enAlto]) o?.dispose(); } this.teselas.delete(k); }
       this.#cerca(cam, ci, cj);
     }
     return faltan.length;

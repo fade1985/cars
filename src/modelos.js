@@ -5,6 +5,7 @@ import { crearSuzuki } from './suzuki.js';
 import { conducir } from './fisica.js';
 import { nevable } from './nieve.js';
 import { ligero } from './comprimidos.js';
+import { conReflejo } from './reflejo.js';
 
 export const MODELOS = [
   { id: 'fotos', nombre: 'Ford Orion Ghia Si', archivo: 'orion.glb', hacer: crearOrion }, // de Tripo, a partir de fotos
@@ -24,7 +25,7 @@ async function leer(datos, hacer) { // de los bytes del .glb al coche
 // Hace de coche para el resto del juego: se le cambia el modelo sin que nadie más se entere
 export function crearFlota() { // hasta el primer `usar` no hay coche
   const hechos = new Map(); let usa, pintura, postura, pedido = 0;
-  const prepara = (m, coche) => { for (const k of NEVADAS) if (coche.mats[k]) nevable(coche.mats[k], { coche: true }); return { m, coche }; };
+  const prepara = (m, coche) => { for (const k of NEVADAS) if (coche.mats[k]) nevable(coche.mats[k], { coche: true }); for (const m of Object.values(coche.mats)) conReflejo(m); return { m, coche }; };
   const trae = (m) => { // el que falla no se guarda: se puede volver a intentar
     if (!hechos.has(m.id)) hechos.set(m.id, baja(m.archivo).then(d => leer(d, m.hacer)).then(c => prepara(m, c)).catch(e => { hechos.delete(m.id); throw e; }));
     return hechos.get(m.id);

@@ -38,10 +38,10 @@ function plato(gl) {
   const p = new THREE.PMREMGenerator(gl), t = p.fromScene(e, .008).texture; p.dispose(); e.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return t;
 }
 
-export function crearGaraje(gl, coche) {
+export function crearGaraje(gl, coche, suaves) { // suaves: si las sombras llevan penumbra (sombrasSuaves, en nieve.js)
   const esc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .1, 80), centro = new THREE.Vector3(0, .6, .33), el = gl.domElement, panel = document.querySelector('#garaje > div');
   esc.background = new THREE.Color(0x17432f); esc.environment = plato(gl); esc.environmentIntensity = 1.15;
-  const luz = new THREE.DirectionalLight(0xfff1de, 2); luz.position.set(3.5, 9, -3); luz.castShadow = true; luz.shadow.mapSize.set(2048, 2048); luz.shadow.normalBias = .02; luz.shadow.radius = 9;
+  const luz = new THREE.DirectionalLight(0xfff1de, 2); luz.position.set(3.5, 9, -3); luz.castShadow = true; luz.shadow.mapSize.set(2048, 2048); luz.shadow.normalBias = .02; luz.shadow.radius = suaves ? 22.5 : 9;
   Object.assign(luz.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); esc.add(luz);
   const suelo = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0xc4c8c4, roughness: .95, envMapIntensity: .3, transparent: true, depthWrite: false, map: textura(lienzo(512, 512, (g) => { // asfalto que se funde con el fondo
     const f = g.createRadialGradient(256, 256, 60, 256, 256, 254); f.addColorStop(0, 'rgba(104,110,108,1)'); f.addColorStop(.45, 'rgba(92,100,96,.85)'); f.addColorStop(1, 'rgba(60,80,70,0)'); g.fillStyle = f; g.fillRect(0, 0, 512, 512);
@@ -62,7 +62,7 @@ export function crearGaraje(gl, coche) {
   el.addEventListener('wheel', (e) => { if (!abierto) return; e.preventDefault(); acercar(Math.exp(tope(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * .0016)); }, { passive: false });
 
   return { esc, cam, suelo, vista, acercar,
-    abrir() { abierto = true; gl.shadowMap.type = THREE.PCFShadowMap; esc.add(coche.raiz); coche.actualizar(POSE); vista('delante'); Object.assign(es, va, { giro: va.giro + .5 }); },
+    abrir() { abierto = true; esc.add(coche.raiz); coche.actualizar(POSE); vista('delante'); Object.assign(es, va, { giro: va.giro + .5 }); },
     cerrar() { abierto = false; dedos.clear(); },
     dibujar(dt) {
       const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1 - Math.exp(-dt * 9);

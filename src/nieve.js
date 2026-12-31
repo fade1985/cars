@@ -2,6 +2,7 @@
 // `nieve` es un uniforme compartido: al cambiarlo, todo el escenario pasa de seco a nevado. A 0, los materiales quedan como si esto no existiera.
 import * as THREE from 'three';
 import { azar } from './mundo.js';
+import { usarLejanas } from './lejanas.js';
 
 export const nieve = { value: 0 };
 const mapas = { ruido: { value: null }, normal: { value: null }, rodada: { value: null } };
@@ -27,14 +28,14 @@ if (nvCubre > 0.) {
   reflectedLight.indirectDiffuse += nvCubre * vec3(.010, .022, .045);
 }
 #endif`;
-export const usarNieve = (s) => { s.uniforms.nieve = nieve; s.uniforms.nvRuido = mapas.ruido; s.uniforms.nvNormal = mapas.normal; s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', SSS); };
+export const usarNieve = (s, metros) => { usarLejanas(s, metros); s.uniforms.nieve = nieve; s.uniforms.nvRuido = mapas.ruido; s.uniforms.nvNormal = mapas.normal; s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', SSS); };
 
 // Cubre de nieve lo que mira hacia arriba. `coche`: salpicada en la carrocería, fija a ella. `hoja`: además apaga el verde.
 export function nevable(mat, { coche = false, hoja = false, lejos = false } = {}) {
   if (mat.userData.nieve) return mat; mat.userData.nieve = true;
   const antes = mat.onBeforeCompile, clave = mat.customProgramCacheKey() + `|nieve${+coche}${+hoja}${+lejos}`;
   mat.onBeforeCompile = (s, r) => {
-    antes.call(mat, s, r); usarNieve(s);
+    antes.call(mat, s, r); usarNieve(s, lejos ? 3.5 : hoja ? 1.2 : undefined);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 nvP, nvN;').replace('#include <fog_vertex>', `#include <fog_vertex>
       { vec4 q = vec4(transformed, 1.); ${coche ? 'nvP = q.xyz; nvN = objectNormal;' : `
         #ifdef USE_INSTANCING
@@ -115,16 +116,16 @@ function rodadas() {
   return datos(d, W, H, THREE.ClampToEdgeWrapping);
 }
 
-// Sombras con penumbra: cuanto más lejos está lo que tapa el sol, más borroso el borde (PCSS). Se usan con la nieve, donde el sol va bajo.
+// Sombras con penumbra: cuanto más lejos está lo que tapa el sol, más borroso el borde (PCSS). `shadowRadius` dice cuántas veces cabe el mapa de esa luz en `ancho`; en negativo, con sol alto, que abre menos la penumbra.
 // Sustituye a la variante básica de Three, la única que deja leer la profundidad del mapa; la normal no cambia. Devuelve si se ha podido.
-export function sombrasSuaves({ ancho, fondo, muestras = 14 }) {
+export function sombrasSuaves({ ancho, fondo, muestras = 12 }) {
   const k = 'shadowmap_pars_fragment', viejo = /float depth = textureLod\( shadowMap, shadowCoord\.xy, 0\.0 \)\.r;[\s\S]*?#endif/;
-  if (!viejo.test(THREE.ShaderChunk[k])) { const ya = THREE.ShaderChunk[k].includes('float gira = '); if (!ya) console.warn('Sombras suaves: ha cambiado el shader de Three'); return ya; }
+  if (!viejo.test(THREE.ShaderChunk[k])) { const ya = THREE.ShaderChunk[k].includes('float veces = '); if (!ya) console.warn('Sombras suaves: ha cambiado el shader de Three'); return ya; }
   THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace(viejo, /* glsl */`
-    float gira = 6.28318 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), suma = 0., cuenta = 0.;
-    for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.), t = float(i) * 2.39996 + gira; float z = textureLod(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * ${(.8 / ancho).toFixed(6)}, 0.).r; if (z < shadowCoord.z) { suma += z; cuenta++; } }
+    float veces = abs(shadowRadius), gira = 6.28318 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), suma = 0., cuenta = 0.;
+    for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.), t = float(i) * 2.39996 + gira; float z = textureLod(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * ${(.8 / ancho).toFixed(6)} * veces * (shadowRadius < 0. ? .5 : 1.), 0.).r; if (z < shadowCoord.z) { suma += z; cuenta++; } }
     if (cuenta > 0.) {
-      float radio = clamp((shadowCoord.z - suma / cuenta) * ${fondo.toFixed(1)} * .035, .05, .8) / ${ancho.toFixed(1)}; shadow = 0.;
+      float radio = clamp((shadowCoord.z - suma / cuenta) * ${fondo.toFixed(1)} / veces * (shadowRadius < 0. ? .013 : .035), .04, .8) / ${ancho.toFixed(1)} * veces; shadow = 0.;
       for (int i = 0; i < ${muestras}; i++) { float r = sqrt((float(i) + .5) / ${muestras}.), t = float(i) * 2.39996 + gira; shadow += step(shadowCoord.z, textureLod(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * radio, 0.).r); }
       shadow /= ${muestras}.;
     }`);

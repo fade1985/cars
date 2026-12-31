@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { nieve } from './nieve.js';
 import { sinNubes } from './nubes.js';
+import { sinLejanas } from './lejanas.js';
+import { sinReflejo } from './reflejo.js';
 
 const $ = (i) => document.getElementById(i), tope = (v, a, b) => Math.min(b, Math.max(a, v));
 const GIRO = Math.PI / 2 + .46, LARGO = 5.2, ALTO = 1.9, OJO = .3, LEJOS = 13, PIE = 10, EJES = 1.26; // metros, salvo PIE: píxeles que se dejan bajo las ruedas
@@ -24,11 +26,11 @@ export function crearRetrato(gl, coche, garaje, abrir) {
     cam.aspect = w / (2 * h); cam.fov = 2 * Math.atan(h / (k * LEJOS)) * 180 / Math.PI; cam.setViewOffset(w, 2 * h, 0, OJO * k + PIE, w, h); return true; // mira en horizontal y se queda con lo que hay por encima del suelo
   }
   function pintar() {
-    if (!visto || !w) return; const { esc, suelo } = garaje, { raiz } = coche, padre = raiz.parent, antes = [esc.background, nieve.value, gl.shadowMap.type, gl.getClearAlpha()]; gl.getClearColor(fondo);
-    sinNubes(); coche.actualizar({ ...POSE, rodado: -atras / k / .3, volante: atras ? 0 : .3 }); esc.add(raiz); esc.background = null; suelo.visible = false; nieve.value = 0; gl.shadowMap.type = THREE.PCFShadowMap; gl.setClearColor(0, 0);
+    if (!visto || !w) return; const { esc, suelo } = garaje, { raiz } = coche, padre = raiz.parent, antes = [esc.background, nieve.value, gl.getClearAlpha()]; gl.getClearColor(fondo);
+    sinNubes(); sinLejanas(); sinReflejo(); coche.actualizar({ ...POSE, rodado: -atras / k / .3, volante: atras ? 0 : .3 }); esc.add(raiz); esc.background = null; suelo.visible = false; nieve.value = 0; gl.setClearColor(0, 0);
     cam.position.set(Math.sin(giro) * LEJOS, OJO, .2 + Math.cos(giro) * LEJOS); cam.lookAt(0, OJO, .2);
     gl.setRenderTarget(luz); gl.render(esc, cam); gl.setRenderTarget(foto); revelar.render(gl); gl.readRenderTargetPixels(foto, 0, 0, foto.width, foto.height, imagen.data); gl.setRenderTarget(null); g.putImageData(imagen, 0, 0);
-    [esc.background, nieve.value, gl.shadowMap.type] = antes; gl.setClearColor(fondo, antes[3]); suelo.visible = true; if (padre) padre.add(raiz); else raiz.removeFromParent();
+    [esc.background, nieve.value] = antes; gl.setClearColor(fondo, antes[2]); suelo.visible = true; if (padre) padre.add(raiz); else raiz.removeFromParent();
   }
   function apoyar() { // las dos ruedas en la línea, con la cuesta que haya debajo
     if (!linea || !w) return; const { x, y, W } = linea.guia, { forma } = linea, n = forma.length - 1, x0 = x(0), x1 = x(1), alza = (px) => { const i = tope((px - x0) / (x1 - x0), 0, 1) * n, j = Math.min(n - 1, Math.floor(i)); return y(forma[j] + (forma[j + 1] - forma[j]) * (i - j)); };
