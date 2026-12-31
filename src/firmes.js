@@ -1,16 +1,30 @@
-// Asfalto, gravilla, paredes, tejados y campo de fotos escaneadas (tools/firmes.py). Los firmes se leen en metros del mundo, así que casan solos entre carreteras, cruces y arcenes.
+// Asfalto, gravilla, paredes, tejados, campo, cortezas y follaje de fotos escaneadas (tools/firmes.py). Los firmes se leen en metros del mundo, así que casan solos entre carreteras, cruces y arcenes.
 import * as THREE from 'three';
 
-const NOMBRES = ['asfalto', 'gastado', 'gravilla', 'sillar', 'piedra', 'laja', 'seca', 'pizarra', 'revoco'], SUELOS = ['prado', 'hojar', 'roque'], mapas = {}; // de cada uno, el color y su relieve: normal en RG y rugosidad en B
-for (const n of NOMBRES) { mapas[n] = { value: null }; mapas[n + 'R'] = { value: null }; }
+const NOMBRES = ['asfalto', 'gastado', 'gravilla', 'sillar', 'piedra', 'laja', 'seca', 'pizarra', 'revoco'], SUELOS = ['prado', 'hojar', 'roque'], CORTEZAS = ['corteza', 'cortezapino'], mapas = {}; // de cada uno, el color y su relieve: normal en RG y rugosidad en B
+for (const n of [...NOMBRES, ...CORTEZAS]) { mapas[n] = { value: null }; mapas[n + 'R'] = { value: null }; }
 for (const n of SUELOS) mapas[n] = { value: null }; // del campo, solo el color
+let follaje = null;
 
 export async function cargarFirmes(movil) {
-  const c = new THREE.TextureLoader(), lee = async (n, color) => { const t = await c.loadAsync(`./datos/firmes/${n}${movil ? '-512' : ''}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = movil ? 4 : 12; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  await Promise.all([...NOMBRES, ...SUELOS].flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), !SUELOS.includes(n) && lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })]));
+  const c = new THREE.TextureLoader(), lee = async (n, color) => { const t = await c.loadAsync(`./datos/firmes/${n}${movil || CORTEZAS.includes(n.replace('-relieve', '')) ? '-512' : ''}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = movil ? 4 : 12; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  await Promise.all([leeHojas(), ...[...NOMBRES, ...SUELOS, ...CORTEZAS].flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), !SUELOS.includes(n) && lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })])]);
 }
+// Follaje (tools/hojas.py), 2 x 2 celdas: roble, pino, matorral y helecho. El JPG trae arriba el color y abajo el recorte; se juntan aquí punto a punto, porque un lienzo perdería el color de lo transparente y saldrían bordes oscuros
+async function leeHojas() {
+  const im = await new THREE.ImageLoader().loadAsync('./datos/firmes/hojas.jpg'), n = im.width, c = document.createElement('canvas'); c.width = n; c.height = n * 2; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, n, n * 2).data, q = new Uint8Array(n * n * 4), fila = n * 4; for (let y = 0; y < n; y++) { q.set(d.subarray(y * fila, (y + 1) * fila), (n - 1 - y) * fila); for (let x = 0; x < n; x++) q[((n - 1 - y) * n + x) * 4 + 3] = d[((y + n) * n + x) * 4]; }
+  follaje = new THREE.DataTexture(q, n, n); follaje.colorSpace = THREE.SRGBColorSpace; follaje.magFilter = THREE.LinearFilter; follaje.minFilter = THREE.LinearMipmapLinearFilter; follaje.generateMipmaps = true; follaje.anisotropy = 4; follaje.needsUpdate = true;
+}
+export const hojas = () => follaje;
 // Una pared o un tejado, con los metros a lo ancho y a lo alto de cada repetición. Copias, que comparten la imagen: cada material lleva su medida. Para deFoto, en muros.js
 export const foto = (n, ancho, alto = ancho) => { const [map, normalMap] = [mapas[n], mapas[n + 'R']].map(({ value }) => { const t = value.clone(); t.repeat.set(1 / ancho, 1 / alto); return t; }); return { map, normalMap }; };
+// Corteza de un tronco. La normal viene sin su tercera componente, que se saca de las otras dos
+export function deCorteza(mat, pino) {
+  const n = pino ? 'cortezapino' : 'corteza'; mat.map = mapas[n].value; mat.normalMap = mapas[n + 'R'].value;
+  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#undef USE_NORMALMAP_TANGENTSPACE\nvec2 coN = (texture2D(normalMap, vNormalMapUv).xy * 2. - 1.) * normalScale; normal = normalize(tbn * vec3(coN, sqrt(max(.05, 1. - dot(coN, coN)))));\n#include <normal_fragment_maps>'); }; // el trozo de Three se queda para la nieve, como en muros.js
+  return mat;
+}
 export const colorAsfalto = () => mapas.asfalto.value;
 export const usarCampo = (s) => { for (const n of SUELOS) s.uniforms[n] = mapas[n]; };
 export const usarGravilla = (s) => { s.uniforms.gravilla = mapas.gravilla; s.uniforms.gravillaR = mapas.gravillaR; };

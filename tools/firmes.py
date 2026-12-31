@@ -1,9 +1,9 @@
-"""Prepara el asfalto y la gravilla de la carretera, las paredes y tejados de las casas y el suelo del campo, a partir de fotos escaneadas -> public/datos/firmes/
+"""Prepara el asfalto y la gravilla de la carretera, las paredes y tejados de las casas y el suelo del campo y las cortezas, a partir de fotos escaneadas -> public/datos/firmes/
 
     python3 tools/firmes.py carpeta [nombre...]      sin nombres, los hace todos
 
 En la carpeta, los JPG de 2K (diff, nor_gl y rough) de Poly Haven, con licencia CC0: asphalt_pit_lane, asphalt_02, gravel_ground_01 large_sandstone_blocks_01 (de este, también disp), castle_wall_varriation,
-rustic_stone_wall_02, stone_wall, roof_slates_03, white_stucco_02, withered_grass, forest_leaves_04 y rock_face_03.
+rustic_stone_wall_02, stone_wall, roof_slates_03, white_stucco_02, withered_grass, forest_leaves_04, rock_face_03, bark_willow_02 y pine_bark.
 Cada material queda en dos imágenes: el color, sin manchas grandes para que no se note que se repite y con el tono medio que se le
 pide; y el relieve, con la normal en rojo y verde y la rugosidad en azul. Hay una versión de 512 px para el móvil.
 """
@@ -22,6 +22,8 @@ FIRMES |= {'piedra': ('castle_wall_varriation', (.335, .300, .240), .50, .60), #
     'seca': ('stone_wall', (.200, .180, .145), .45, .60), # tapias sin mortero
     'pizarra': ('roof_slates_03', (.074, .080, .092), .35, .85), 'revoco': ('white_stucco_02', (.80, .80, .79), .25, .80)} # el revoco, casi blanco: el tono lo pone cada casa
 FIRMES |= {'prado': ('withered_grass', (.308, .238, .067), 1, .75), 'hojar': ('forest_leaves_04', (.238, .127, .036), .9, .80), 'roque': ('rock_face_03', (.206, .171, .117), .6, .75)}
+FIRMES |= {'corteza': ('bark_willow_02', (.47, .47, .47), .60, .75), 'cortezapino': ('pine_bark', (.47, .47, .47), .60, .60)} # claras: el tono lo pone cada tronco
+SOLO512 = ('corteza', 'cortezapino') # en un tronco no hace falta más
 CONTRASTE = {'prado': .099, 'hojar': .076, 'roque': .084} # del suelo va solo el color: terreno.js saca de su claridad el relieve y qué asoma antes, y cuenta con este tono medio y esta desviación
 RECORTE = {'pizarra': (134, 1833)} # 24 hiladas justas, sin el remate de la cumbrera, para que encaje de arriba abajo
 # Juntas de los sillares en la foto de 2048 px: dónde empieza cada hilada y, en ella, las verticales
@@ -65,7 +67,7 @@ if __name__ == '__main__':
         if nombre == 'sillar': c = rejuntar(c, r, lee(archivo + '_disp_2k.jpg', 'L') * 255)
         r = np.dstack([r[..., :2] * .5 + .5, lee(archivo + '_rough_2k.jpg', 'L')])
         mitad = lambda t, n: t.reshape(n, len(t) // n, n, len(t) // n, 3).mean((1, 3)) # en lineal: así no se oscurece al reducir
-        for n, cola in ((1024, ''), (512, '-512')):
+        for n, cola in ((1024, ''), (512, '-512'))[1 if nombre in SOLO512 else 0:]:
             for tipo, t in (('', srgb(mitad(c, n))), ('-relieve', mitad(r, n)))[:1 if nombre in CONTRASTE else 2]:
                 f = DESTINO / f'{nombre}{tipo}{cola}.jpg'; Image.fromarray((np.clip(t, 0, 1) * 255 + .5).astype('u1')).save(f, quality=80 if tipo else 84, subsampling=0, optimize=True)
                 print(f.name, f.stat().st_size // 1024, 'KB', (np.clip(t, 0, 1).mean((0, 1)) * 255).round().tolist())

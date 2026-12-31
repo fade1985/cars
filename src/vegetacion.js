@@ -5,7 +5,7 @@ import { azar } from './mundo.js';
 import { perforable } from './maqueta.js';
 import { enCalle } from './asentar.js';
 import { medidosEn } from './medidos.js';
-import { corteza } from './texturas.js';
+import { deCorteza } from './firmes.js';
 import { nevable } from './nieve.js';
 import { barajar } from './ligero.js';
 import { Rodal } from './recorte.js';
@@ -46,7 +46,7 @@ export class Hierba {
   }
 }
 const LADO = 200, RADIO = 1300, CERCA = 150, TOPE = 2000;
-const CELDA_HOJA = { roble: [0, 1], pino: [1, 1], mata: [0, 0], helecho: [1, 0] }; // en el atlas de hojas()
+const CELDA_HOJA = { roble: [0, 1], pino: [1, 1], mata: [0, 0], helecho: [1, 0] }; // en el follaje de firmes.js
 
 // Copa: láminas de hojas repartidas en racimos. Las normales son redondeadas y el interior va más oscuro.
 export function copa(r, bolas, densidad, tam, celda, { aplasta = .82, sombra = .42 } = {}) {
@@ -82,7 +82,7 @@ function helecho(r) { // roseta de frondas arqueadas
   return geometria(p, n, u, c, idx);
 }
 export function tronco(tramos, abajo, arriba) { // tramos: x, y, z, largo, radio abajo, radio arriba, giro x, giro z
-  const l = tramos.map(([x, y, z, h, r1, r2, rx, rz]) => { const g = new THREE.CylinderGeometry(r2, r1, h, 9, 1, true), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * Math.max(1, Math.round(r1 * 9)), u.getY(i) * h / 1.5); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return g; }), g = mergeGeometries(l);
+  const l = tramos.map(([x, y, z, h, r1, r2, rx, rz]) => { const g = new THREE.CylinderGeometry(r2, r1, h, 9, 1, true), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * Math.max(1, Math.round(r1 * 5)), u.getY(i) * h / 1.5); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return g; }), g = mergeGeometries(l);
   const p = g.attributes.position, c = [], A = new THREE.Color(abajo), B = new THREE.Color(arriba), q = new THREE.Color(); for (let i = 0; i < p.count; i++) { q.lerpColors(A, B, Math.min(1, Math.max(0, p.getY(i) / 5))); c.push(q.r, q.g, q.b); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
 }
@@ -101,8 +101,8 @@ function especies(k) {
 }
 const manchaPino = (x, z) => Math.sin(x * .0071 + 1.3) + Math.sin(z * .0093 - x * .0031) + Math.sin((x + z) * .0173) * .6; // pinos en rodales
 const especie = (x, z, t) => manchaPino(x, z) + (t - .5) * .9 > 1.25 ? 2 : (t * 13.7) % 1 < .6 ? 0 : 1;
-let matTronco = null; // uno para todos los árboles; el tono sale de los vértices y la textura solo lo modula
-export const materialTronco = () => matTronco ||= perforable(new THREE.MeshLambertMaterial({ ...corteza(), vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }));
+const matTronco = {}; // uno para los pinos y otro para los demás; el tono sale de los vértices y la textura solo lo modula
+export const materialTronco = (pino = false) => matTronco[pino] ||= perforable(deCorteza(new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }), pino));
 // Granito de los bolos: grano, manchas de humedad y líquenes, proyectados desde los tres ejes y fijos al mundo
 function granito(ruido) {
   const m = new THREE.MeshStandardMaterial({ color: 0xa89d8c, roughness: 1, envMapIntensity: .4 });
@@ -147,7 +147,7 @@ export class Vegetacion {
     const follaje = (color) => new THREE.MeshLambertMaterial({ map: hojas, alphaTest: .4, side: THREE.DoubleSide, color, vertexColors: true, alphaToCoverage: calidad === 1 });
     const mHoja = viento(follaje(0xffffff), '.012'), mBaja = viento(follaje(0xffffff), '.03'), mTronco = materialTronco();
     const esp = especies(calidad < 1 ? .55 : 1); for (const e of esp) barajar(e.copa, azar(3));
-    this.arboles = esp.map((e) => new Rodal(grupo, [[e.copa, mHoja, { tinte: true, parte: calidad < 1 ? .45 : .6 }], [e.tronco, mTronco]], TOPE));
+    this.arboles = esp.map((e, i) => new Rodal(grupo, [[e.copa, mHoja, { tinte: true, parte: calidad < 1 ? .45 : .6 }], [e.tronco, i === 2 ? materialTronco(true) : mTronco]], TOPE));
     this.matas = new Rodal(grupo, [[copa(azar(5), [[0, .35, 0, .6], [.55, .25, .3, .45], [-.45, .25, -.35, .48], [.1, .25, -.6, .4], [-.3, .3, .5, .42]], 26, .3, 'mata', { sombra: .35 }), mBaja, { tinte: true }]], TOPE);
     this.helechos = new Rodal(grupo, [[helecho(azar(6)), mBaja, { tinte: true }]], TOPE, { sombra: false });
     const ico = new THREE.IcosahedronGeometry(1, 5); ico.deleteAttribute('uv'); ico.deleteAttribute('normal'); const gRoca = mergeVertices(ico, 1e-3), pr = gRoca.attributes.position, sem = (x, y, z) => Math.sin(x * 2.3 + y * 1.7) * .13 + Math.sin(z * 3.1 - x * 1.9) * .1 + Math.sin(y * 4.3 + z * 2.2) * .06 + Math.sin(x * 9 + z * 7) * Math.sin(y * 8) * .02 - Math.max(0, x * .8 + z * .5 - .62) * .55 - Math.max(0, z * .85 - x * .4 - .7) * .6; // bolo redondeado, con un par de caras partidas

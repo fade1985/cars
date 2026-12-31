@@ -260,7 +260,7 @@ function arboles(grupo, hojas, lista) {
   esp.parra = [copa(azar(107), bolas(59, 13, (t, a, r) => [(t - .5) * 3.6, 2.1 + Math.sin(t * 3.1) * .7 + (r() - .5) * .5, (r() - .5) * .5, .45 + r() * .25]), 20, .34, 'roble'), tronco([[0, -.3, 0, 2.6, .07, .04, .15, 0], [0, 1.5, 0, 1.4, .04, .02, -.9, 0], [0, 1.5, 0, 1.4, .04, .02, .9, 0]], '#4a3a2c', '#5e4c3a'), (t) => C.setRGB(.36 + t * .1, .54 + t * .08, .3)];
   const rodales = [], mh = perforable(follaje(hojas)), mt = materialTronco(), M = new THREE.Matrix4();
   for (const [k, [g, tr, tinte]] of Object.entries(esp)) {
-    const l = lista.filter(a => a.tipo === k); if (!l.length) continue; const R = new Rodal(grupo, [[g, mh, { tinte: true }], [tr, mt]], l.length); rodales.push(R);
+    const l = lista.filter(a => a.tipo === k); if (!l.length) continue; const R = new Rodal(grupo, [[g, mh, { tinte: true }], [tr, k === 'conifera' ? materialTronco(true) : mt]], l.length); rodales.push(R);
     for (const a of l) { M.makeRotationY(a.giro).scale(new THREE.Vector3(a.tam, a.tam * (.94 + a.t * .14), a.tam)).setPosition(a.x, a.y, a.z); R.poner(M, tinte(a.t)); }
   }
   return rodales;

@@ -1,4 +1,4 @@
-// Texturas generadas por código: ruido, muros, hojas y señales.
+// Texturas generadas por código: ruido, muros y señales.
 import * as THREE from 'three';
 import { azar } from './mundo.js';
 
@@ -54,43 +54,3 @@ export const losas = () => conRelieve(256, 256, (g, w, h, alto) => {
   const r = azar(17); g.fillStyle = alto ? gris(90) : '#8d8a82'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const v = 158 + r() * 26 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 12})`; g.fillRect(i * w / 6 + 1, j * h / 6 + 1, w / 6 - 2, h / 6 - 2); }
   for (let i = 0; i < 2500; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.08)`; g.fillRect(r() * w, r() * h, 2, 2); }
 }, 1.2);
-export const corteza = () => conRelieve(256, 512, (g, w, h, alto) => { // corteza agrietada a lo largo; clara, porque el tono lo pone cada tronco
-  const r = azar(23); g.fillStyle = alto ? gris(40) : gris(120); g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 620; i++) { // placas alargadas entre grietas
-    const x = r() * w, y = r() * h, a = 7 + r() * 13, l = 22 + r() * 62, v = 168 + r() * 78, k = (r() - .5) * .16;
-    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx < -40 || x + dx > w + 40 || y + dy < -70 || y + dy > h + 70) continue; g.save(); g.translate(x + dx, y + dy); g.rotate(k); g.fillStyle = alto ? gris(30) : 'rgba(70,66,62,.75)'; g.beginPath(); g.ellipse(0, 0, a / 2 + 2, l / 2 + 2, 0, 0, 6.3); g.fill(); g.fillStyle = gris(v); g.beginPath(); g.ellipse(0, 0, a / 2, l / 2, 0, 0, 6.3); g.fill(); g.restore(); }
-  }
-  for (let i = 0; i < 5000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 1.5, 4); }
-}, 2.2);
-// Atlas de follaje 2 x 2: roble, pino, matorral y helecho. Casi gris: el color lo pone cada planta.
-export const hojas = () => {
-  const N = 512, c = lienzo(N * 2, N * 2, (g) => {
-    const r = azar(21), tono = (v, a = [92, 112, 48], b = [186, 204, 104]) => `rgb(${a.map((x, i) => x + (b[i] - x) * v | 0)})`;
-    const celda = (i, j, f) => { g.save(); g.beginPath(); g.rect(i * N, j * N, N, N); g.clip(); g.translate((i + .5) * N, (j + .5) * N); f(); g.restore(); };
-    const hoja = (x, y, a, l, v, lob) => { // hoja con nervio; lob = lóbulos del borde
-      g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = tono(v); g.beginPath();
-      for (let k = 0; k <= 26; k++) { const q = k / 26 * 6.283; g.lineTo(l * .5 + Math.cos(q) * l * .5, Math.sin(q) * l * (.27 + (lob ? .07 * Math.cos(q * 9) : 0)) * (1 - .25 * Math.cos(q))); } g.fill();
-      g.strokeStyle = tono(Math.min(1, v + .25)); g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(l * .9, 0); g.stroke(); g.restore();
-    };
-    const ramas = (n, largo, paso, tam, lob) => { // ramillas que salen del centro, con hojas a los lados
-      for (let i = 0; i < n; i++) {
-        let a = i / n * 6.283 + r() * .5, x = 0, y = 0; const L = largo * (.6 + .4 * r());
-        for (let d = 0; d < L; d += paso) { const nx = x + Math.cos(a) * paso, ny = y + Math.sin(a) * paso; g.strokeStyle = '#6b5a3c'; g.lineWidth = 3 * (1 - d / L) + 1; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; a += (r() - .5) * .5;
-          for (const l of [-1, 1]) hoja(x, y, a + l * (.5 + r() * .8), tam * (.7 + .5 * r()), r() * .55 + .45 * d / L, lob); }
-      }
-    };
-    celda(0, 0, () => { ramas(9, 205, 24, 50, true); ramas(6, 120, 22, 46, true); });
-    celda(1, 0, () => { // acículas en penachos
-      for (let i = 0; i < 34; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 175, x = Math.cos(a) * d, y = Math.sin(a) * d, v = r();
-        for (let k = 0; k < 34; k++) { const b = r() * 6.283, l = 34 + r() * 36; g.strokeStyle = tono(v * .6 + r() * .4, [70, 98, 58], [150, 178, 112]); g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); g.stroke(); } } });
-    celda(0, 1, () => { ramas(14, 215, 17, 27, false); ramas(9, 130, 16, 25, false); });
-    celda(1, 1, () => { // fronda de helecho, de abajo arriba
-      const H = 470; g.translate(0, N / 2 - 14); g.strokeStyle = '#7a6a3a'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -H); g.stroke();
-      for (let k = 0; k < 30; k++) { const y = -30 - k / 30 * (H - 34), l = 205 * Math.pow(1 - k / 30, .8) * Math.min(1, .45 + k / 9);
-        for (const s of [-1, 1]) for (let q = 0; q < l; q += 9) { const e = 17 * (1 - q / l) + 4; g.fillStyle = tono(.2 + r() * .7); g.beginPath(); g.ellipse(s * q, y - q * .32, 5, e, s * -.25, 0, 6.3); g.fill(); } } });
-  });
-  // el color de las hojas se extiende por debajo de lo transparente para que no salgan bordes oscuros
-  const g = c.getContext('2d'), d = g.getImageData(0, 0, N * 2, N * 2), q = d.data; for (let i = 0; i < q.length; i += 4) if (q[i + 3] < 8) { q[i] = 128; q[i + 1] = 146; q[i + 2] = 70; q[i + 3] = 1; } g.putImageData(d, 0, 0);
-  const t = textura(c, { repetir: false }); t.anisotropy = 4; return t;
-};
-
