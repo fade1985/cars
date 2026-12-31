@@ -32,7 +32,7 @@ export function crearRetrato(gl, coche, garaje, abrir) {
   }
   function apoyar() { // las dos ruedas en la línea, con la cuesta que haya debajo
     if (!linea || !w) return; const { x, y, W } = linea.guia, { forma } = linea, n = forma.length - 1, x0 = x(0), x1 = x(1), alza = (px) => { const i = tope((px - x0) / (x1 - x0), 0, 1) * n, j = Math.min(n - 1, Math.floor(i)); return y(forma[j] + (forma[j + 1] - forma[j]) * (i - j)); };
-    const sitio = W > $('menu').clientHeight ? W * .79 : W / 2, cx = sitio - atras, e = EJES * k * Math.abs(Math.sin(GIRO)), a = alza(cx - e), b = alza(cx + e), pie = (a + b) / 2 - 1;
+    const sitio = W > $('menu').clientHeight ? Math.min(W * .79, x1 - 46 - w * .4) : W / 2, cx = sitio - atras, e = EJES * k * Math.abs(Math.sin(GIRO)), a = alza(cx - e), b = alza(cx + e), pie = (a + b) / 2 - 1;
     lienzo.style.transform = `translate(${(cx - w / 2).toFixed(1)}px, ${(pie - h + PIE).toFixed(1)}px) rotate(${Math.atan2(b - a, 2 * e).toFixed(4)}rad)`; boton.style.transform = `translate(${(sitio - w / 2).toFixed(1)}px, ${(pie - h).toFixed(1)}px)`;
   }
   function entrar() {

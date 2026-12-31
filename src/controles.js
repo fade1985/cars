@@ -1,5 +1,4 @@
 // Teclado, mando y pantalla táctil en una sola lectura.
-// Con el piloto al volante, main.js solo hace caso al gas y al freno.
 import { crearTactil } from './tactil.js';
 const TECLAS = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'freno', KeyS: 'freno', Space: 'mano' };
 export function crearControles(accion) {

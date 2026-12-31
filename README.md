@@ -1,6 +1,6 @@
 # Rutas de Sanabria
 
-Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. Puedes girar tú o dejar el volante al piloto y poner solo la velocidad: si entras pasado en una curva, te sales. Se elige en el menú y cada modo guarda sus tiempos. También se elige la carretera, sin nieve o con nieve: solo cambia lo que se ve, no el agarre. Contrarreloj, por ahora en una ruta; las otras tres salen en el menú como «Próximamente», sin acceso:
+Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. Tú llevas el volante, el gas y el freno: si entras pasado en una curva, te sales. En el menú se eligen el coche, su color y el tiempo que hace, despejado o con nieve: solo cambia lo que se ve, no el agarre. Contrarreloj, por ahora en una ruta; las otras tres salen en el menú como «Próximamente», sin acceso:
 
 | Ruta | Carretera | Longitud |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ npm run dev
 
 ## Elegir coche
 
-El menú enseña el coche elegido sobre el perfil de la ruta. Ahí mismo se cambia el modelo (en la lista) y el color (en el círculo), y arrastrar el coche lo gira. Pulsar sobre él abre el garaje: el coche de cerca, con dos modelos (Ford Orion Ghia Si y Honda Civic) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
+El menú enseña el coche elegido sobre el perfil de la ruta. Debajo están los modelos y los colores, y arrastrar el coche lo gira. Pulsar sobre él, o en «Ver de cerca», abre el garaje: el coche de cerca, con dos modelos (Ford Orion Ghia Si y Honda Civic) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
 ## Modo dev: ver la ruta volando
 
@@ -32,7 +32,7 @@ La dirección guarda dónde estás, así que al recargar se vuelve al mismo siti
 
 ## Controles
 
-Flechas o WASD, espacio (freno de mano; con piloto, freno), C (vista; también se elige en el menú y se recuerda), arrastrar (girar la vista), R (volver a la carretera), M (sonido), Esc (pausa). También mando.
+Flechas o WASD, espacio (freno de mano), C (vista; siempre se empieza con «Desde atrás»), arrastrar (girar la vista), R (volver a la carretera), M (sonido), Esc (pausa). También mando.
 
 ## En el móvil
 
@@ -52,7 +52,7 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/elpuente.js`, `afueras.js`, `barrio.js`, `riego.js`, `sanmiguel.js`, `monte.js`: qué hay y dónde a lo largo de la ruta de San Miguel de Lomba (El Puente, su salida y las fincas del llano, Barrio, Riego, San Miguel y los tramos de campo y monte entre ellos), anotado a mano. `src/asentar.js` lo coloca en el mundo y `src/calle.js` lo modela.
 - `src/zonas.js`: zonas del mapa. Cada una es un cuadrado de 8 km con sus datos, y se carga al conducir en ella.
 - `src/fisica.js`: modelo de conducción. Los ajustes del coche están en `COCHE`.
-- `src/piloto.js`: el piloto que gira solo y el cálculo de la próxima frenada.
+- `src/piloto.js`: el cálculo de la próxima frenada, para la señal, y el giro con el que el coche se para solo al salirse y tras la meta. Las pruebas lo usan para recorrer las rutas.
 - `src/maqueta.js`: cámara de teleobjetivo, desenfoque suave de miniatura y ajuste final de color.
 - `src/rastro.js`: humo, polvo, piedrecillas, chispas y huellas. `src/estela.js`: desenfoque de movimiento de las vistas «Desde atrás» y «Desde dentro»; no se aplica en el móvil ni si el sistema pide menos movimiento.
 - `src/nieve.js`: capa de nieve sobre cualquier material, rodadas, hielo y sombras con penumbra. Todo depende de un uniforme compartido, `nieve`: a 0, el escenario queda como si no existiera. La luz de cada estación está en `LUZ`, en `src/cielo.js`, y el cambio lo hace `ponerEstacion`, en `main.js`.
@@ -69,7 +69,7 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `tools/firmes.py`: prepara esas texturas desde los JPG de 2K de Poly Haven: iguala el tono al que tienen la calzada y el arcén en la ortofoto, quita las manchas grandes para que no se note la repetición y las comprime.
 - `tools/orion_fotos.py`: repinta las texturas del Orion de las fotos a partir del original, `modelos/orion_tripo.glb`: qué se tiñe con el color del coche, ópticas, juntas, rótulos y huecos; y rehace la carrocería sencilla que se ve de lejos (con `tools/orion_lejos.mjs`). `python3 tools/orion_fotos.py` rehace `public/datos/orion-fotos.glb`; no se retoca a mano.
 - `src/retrato.js`: el coche del menú. Se dibuja con la escena del garaje, a ras de suelo, y se copia a un lienzo transparente que sigue la línea del perfil.
-- `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. `src/mapa.js` sombrea el relieve del mapa a partir de `relieve.bin`.
+- `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. El fondo del mapa es la foto de `fondo`, en `src/zonas.js`; en las zonas que no tienen, `src/mapa.js` sombrea el relieve a partir de `relieve.bin`. La letra es Archivo; Overpass queda para señales y carteles.
 - `crearCuadro`, en `src/interfaz.js`: cuadro de instrumentos del Orion, dibujado en SVG con las medidas de una foto. El cuentakilómetros total se guarda entre partidas; gasolina y temperatura son solo decorativas.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
 - `src/ligero.js`: lo que aligera el juego en el móvil: menos hojas en la sombra de los árboles.
@@ -86,6 +86,7 @@ pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba
 - Color del suelo y bosque: contiene datos modificados de Copernicus Sentinel 2026.
 - Relieve de la zona de San Miguel (`lomba`): modelos digitales del terreno MDT02 y MDT05 del Instituto Geográfico Nacional (LiDAR-PNOA), CC-BY 4.0 scne.es, los mismos que consulta Iberpix. La altitud de las carreteras sale del de 2 m.
 - Eje, anchura, rayas y arcenes de la ZA-P-2667 (El Puente a San Miguel): medidos sobre la ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es. Están en `tools/eje_lomba.json`; `tools/calzada.mjs` los aplica al trazado de OpenStreetMap y guarda en `franja.bin` el relieve de 2 m junto a la carretera.
+- Foto del mapa del menú: ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es, retocada con el sombreado del relieve. La genera `python3 tools/fondo.py`.
 - Árboles de El Puente a San Miguel: altura de la vegetación MDSnV025 (LiDAR-PNOA) y ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es.
 - Asfalto y gravilla: Asphalt Pit Lane, Asphalt 02 y Gravel Ground 01 de [Poly Haven](https://polyhaven.com), CC0.
 - Relieve de la zona del lago y horizontes: Terrain Tiles de Mapzen en AWS (EU-DEM, SRTM y otras fuentes).

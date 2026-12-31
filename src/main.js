@@ -1,4 +1,4 @@
-import '@fontsource/overpass/latin-400.css'; import '@fontsource/overpass/latin-600.css'; import '@fontsource/overpass/latin-700.css'; import '@fontsource/overpass/latin-800.css';
+import '@fontsource-variable/archivo/wdth.css'; import '@fontsource/overpass/latin-700.css'; import '@fontsource/overpass/latin-800.css'; // Overpass, solo para las señales y los carteles
 import './estilo.css';
 import * as THREE from 'three';
 import { cargarZonas, cargarRelieve } from './mundo.js';
@@ -24,12 +24,12 @@ import { Maqueta, VISTAS, agujero } from './maqueta.js';
 import { crearRitmo } from './ritmo.js';
 import { crearRastro } from './rastro.js';
 import { guiar, proximaFrenada } from './piloto.js';
-import { crearMenu, crearHud, cartel, carga, crono, marcas, km, volante, estacion, camaraGuardada } from './interfaz.js';
+import { crearMenu, crearHud, cartel, carga, crono, marcas, km, estacion } from './interfaz.js';
 
 const $ = (i) => document.getElementById(i);
-const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 1, lado: .47 }; // lado: carril derecho, en partes de la media calzada
+const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 0, lado: .47 }; // lado: carril derecho, en partes de la media calzada
 const movil = matchMedia('(pointer: coarse)').matches, SOMBRA = 90, MAPA_SOMBRA = movil ? 2048 : 4096, CAMARAS = [...VISTAS.map(v => v.nombre), 'Desde atrás', 'Desde dentro'], nombreVista = () => CAMARAS[J.camara];
-const camara = { nombres: CAMARAS, get actual() { return J.camara; }, set actual(i) { J.camara = i; camaraGuardada.poner(i); } }; J.camara = camaraGuardada.leer(CAMARAS.length, J.camara);
+const TRASERA = VISTAS.length; // «Desde atrás»: con ella se empieza siempre
 const espera = () => new Promise(r => setTimeout(r));
 
 async function arrancar() {
@@ -91,7 +91,7 @@ async function arrancar() {
 
   // Deja la ruta lista y cargada, con el coche en el punto s
   async function preparar(r, s) {
-    esc.add(coche.raiz); J.ruta = r; J.manual = volante.modo === 'yo'; document.documentElement.classList.toggle('manual', J.manual); J.t = 0; if (a30) { a30 = false; toca = crearRitmo(60); } lento = 1 / 60; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
+    esc.add(coche.raiz); J.ruta = r; J.t = 0; if (a30) { a30 = false; toca = crearRitmo(60); } lento = 1 / 60; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
     if (!r.zona.escena) { let n = 0; try { await montar(r.zona, () => carga(++n / 5 * .5)); } catch (e) { console.error(e); carga(1); estado('menu'); dev?.cerrar(); cartel('Sin carretera', 'No se han podido cargar los datos de esta ruta. Comprueba la conexión y vuelve a intentarlo.', [['Volver', () => {}]]); return false; } }
     if (mundo !== r.zona.mundo) activar(r.zona); ponerEstacion(estacion.modo); ventisca.limpiar();
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
@@ -100,7 +100,7 @@ async function arrancar() {
     return true;
   }
   async function conducir(r, desde = null) { // con `desde` es una prueba a mitad de ruta y no cuenta para los tiempos
-    son.iniciar(); tel?.completa(); if (!await preparar(r, desde ?? r.ini)) return; J.desde = desde;
+    son.iniciar(); tel?.completa(); if (!await preparar(r, desde ?? r.ini)) return; J.desde = desde; J.camara = TRASERA;
     hud.ruta(r); hud.aviso(''); rastro.limpiar(); encuadrar(0, fis); gl.compile(esc, cam); carga(1); estado('cuenta'); J.cuenta = 3.6; pitido = 4;
   }
   let pitido = 4, antesDeVolar = null;
@@ -116,7 +116,7 @@ async function arrancar() {
     if (J.estado === 'volar') { if (a === 'pausa') dejarDeVolar(); return; }
     if (J.estado === 'garaje') { if (a === 'pausa' || a === 'volver') cerrarGaraje(); return; }
     if (a === 'volver' && J.estado === 'marcha') { J.salida = 0; colocar(J.s); }
-    if (a === 'camara' && vivo) { camara.actual = (J.camara + 1) % CAMARAS.length; camReinicia = true; }
+    if (a === 'camara' && vivo) { J.camara = (J.camara + 1) % CAMARAS.length; camReinicia = true; }
     if (a === 'sonido') son.mudo = !son.mudo;
     if (a === 'pausa') { if (vivo) { const antes = J.estado; estado('pausa'); J.seguir = () => { cartel(); son.iniciar(); tel?.completa(); estado(antes); }; pausa(); } else if (J.estado === 'pausa') J.seguir(); }
   };
@@ -124,7 +124,7 @@ async function arrancar() {
     ...(movil ? [[son.mudo ? 'Poner sonido' : 'Quitar sonido', () => { son.mudo = !son.mudo; pausa(); }]] : [])]); // sin teclado no hay tecla M
   const ctl = crearControles(accion), tel = movil ? crearMovil(() => { if (accion('jugando')) accion('pausa'); }) : null; $('pausa').onclick = () => { accion('pausa'); };
   for (const b of $('atajos').children) b.onclick = () => accion(b.dataset.a);
-  const abrirGaraje = () => { estado('garaje'); garaje.abrir(); }, retrato = crearRetrato(gl, coche, garaje, abrirGaraje), menu = crearMenu(zonas, conducir, camara, retrato.seguir), cerrarGaraje = () => { garaje.cerrar(); estado('menu'); };
+  const abrirGaraje = () => { estado('garaje'); garaje.abrir(); }, retrato = crearRetrato(gl, coche, garaje, abrirGaraje), menu = crearMenu(zonas, conducir, retrato.seguir), cerrarGaraje = () => { garaje.cerrar(); estado('menu'); };
   const selector = crearSelector(coche, garaje, retrato, abrirGaraje, cerrarGaraje, (m) => cartel('Coche sin cargar', `No se ha podido bajar el ${m.nombre}. Comprueba la conexión y vuelve a elegirlo.`, [['Volver', () => {}]]));
   document.addEventListener('visibilitychange', () => { if (document.hidden && accion('jugando')) accion('pausa'); son.dormir(document.hidden); });
   $('lienzo').addEventListener('webglcontextlost', () => { if (accion('jugando')) accion('pausa'); cartel('Se ha perdido la imagen', 'El sistema ha cerrado los gráficos del juego para liberar memoria. Tus tiempos están guardados.', [['Recargar', () => location.reload()]]); });
@@ -143,8 +143,8 @@ async function arrancar() {
     if (J.salida > 0) { if ((J.salida -= dt) <= 0) { hud.aviso(''); colocar(J.s); } return; }
     for (const p of mundo.cerca(fis.x, fis.z)) if (p.v === v && Math.abs(p.s - J.s) < 45 && (!mejor || p.d < mejor.d)) mejor = p;
     if (mejor) J.s = Math.max(J.s, mejor.s);
-    // girando tú hay margen para volver a la carretera por tu cuenta
-    if (!mejor || mejor.d > (J.manual ? 13 : 6.2) || fis.golpe > (J.manual ? .8 : .55) || fis.y < mundo.nivelEn(fis.x, fis.z) - .5) { // se ha salido
+    // hay margen para volver a la carretera por tu cuenta
+    if (!mejor || mejor.d > 13 || fis.golpe > .8 || fis.y < mundo.nivelEn(fis.x, fis.z) - .5) { // se ha salido
       J.salida = 1.9; J.salidas++; hud.senal(J.freno = null); hud.aviso(`Te has salido en el km ${km(J.s - J.ruta.ini)}`); return;
     }
     if (J.s >= J.ruta.fin) llegada();
@@ -171,12 +171,10 @@ async function arrancar() {
   }
   const medir = () => { const w = innerWidth, h = innerHeight; gl.setPixelRatio(pr); gl.setSize(w, h, false); maq.medir(w, h, pr); espejo?.medir(w, h, pr); ventisca.medir(h * pr); cam.aspect = w / h; cam.updateProjectionMatrix(); }; addEventListener('resize', medir); medir();
 
-  // Con piloto solo cuentan gas y freno, y parado el freno no mete marcha atrás. En manual, todo.
-  const conPiloto = (dt, o) => {
-    if (J.manual && J.estado === 'marcha' && !(J.salida > 0)) { fis.avanzar(dt, o); return; }
-    if (o.mano) o = { ...o, freno: 1 };
-    if (o.freno && Math.abs(fis.velocidad) <= .9) fis.vx = fis.vz = fis.giro = 0; // frenado no rueda cuesta abajo
-    fis.avanzar(dt, { giro: guiar(fis, mundo, J.ruta.via, J.s), gas: o.freno ? 0 : o.gas, freno: fis.velocidad > .9 ? o.freno : 0, mano: false, fino: true });
+  // Al salirse y tras la meta, el coche se para solo siguiendo la carretera; ya parado, no rueda cuesta abajo
+  const parar = (dt, freno) => {
+    const anda = fis.velocidad > .9; if (Math.abs(fis.velocidad) <= .9) fis.vx = fis.vz = fis.giro = 0;
+    fis.avanzar(dt, { giro: guiar(fis, mundo, J.ruta.via, J.s), gas: 0, freno: anda ? freno : 0, mano: false, fino: true });
   };
   function avisar() {
     const f = proximaFrenada(mundo, J.ruta.via, J.s, Math.max(0, fis.velocidad + Math.max(0, fis.axLargo) * .7)); // cuenta con lo que aún va a acelerar
@@ -185,8 +183,8 @@ async function arrancar() {
   const pt = new THREE.Vector3();
   function mover(dt, mando) {
     if (J.estado === 'cuenta') { J.cuenta -= dt; const n = Math.ceil(J.cuenta - .6); if (n < pitido && n >= 0) { pitido = n; son.pita(n === 0); } $('cuenta').hidden = n > 3; $('cuenta').textContent = n > 0 ? n : 'Ya'; if (n <= 0) { J.estado = 'marcha'; J.trasSalida = .8; } else { fis.rpm += ((900 + mando.gas * 4200) - fis.rpm) * Math.min(1, dt * 6); fis.gas = mando.gas; } }
-    else if (J.estado === 'marcha') { J.t += dt; if (J.trasSalida > 0 && (J.trasSalida -= dt) <= 0) $('cuenta').hidden = true; conPiloto(dt, J.salida > 0 ? { gas: 0, freno: .6 } : mando); seguirRuta(dt); if (J.estado === 'marcha' && !(J.salida > 0)) avisar(); }
-    else if (J.estado === 'meta') conPiloto(dt, { gas: 0, freno: .7 });
+    else if (J.estado === 'marcha') { J.t += dt; if (J.trasSalida > 0 && (J.trasSalida -= dt) <= 0) $('cuenta').hidden = true; if (J.salida > 0) parar(dt, .6); else fis.avanzar(dt, mando); seguirRuta(dt); if (J.estado === 'marcha' && !(J.salida > 0)) avisar(); }
+    else if (J.estado === 'meta') parar(dt, .7);
   }
   let toca = crearRitmo(60), a30 = false; const MINIMO = movil ? 1 : .8; let ult = performance.now(), lento = 0, tAgua = 0;
   function cuadro(ahora) {

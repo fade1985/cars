@@ -1,4 +1,4 @@
-// El piloto: lleva el volante solo. La velocidad la pone quien juega.
+// Seguir la carretera: la próxima curva que obliga a frenar, para la señal, y el giro que lleva el coche por su carril al pararse solo.
 export const LATERAL = 5.6;  // m/s² que el coche aguanta con holgura; a partir de 7 se sale
 const CARRIL = .47; // centro del carril derecho, en partes de la media calzada
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -20,7 +20,7 @@ export function proximaFrenada(mundo, via, s, v, alcance = 240) {
   return peor;
 }
 
-// Conduce entero: se usa en las pruebas
+// Conduce entero: solo para las pruebas
 export function pilotar(fisica, mundo, via, s, tope = 60) {
   const v = Math.max(0, fisica.velocidad), f = proximaFrenada(mundo, via, s, v), frena = f.exige > 5 || v > tope;
   return { giro: guiar(fisica, mundo, via, s), gas: !frena && f.exige < 3.5 ? 1 : 0, freno: frena ? Math.min(1, f.exige / 8) : 0, mano: false, fino: true };

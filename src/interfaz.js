@@ -6,37 +6,23 @@ export const crono = (t) => { const d = Math.floor(t * 10 + 1e-6), m = Math.floo
 const traza = (r, tol = 8) => { const v = r.via, l = []; for (let i = Math.round(r.ini / v.paso); i < r.fin / v.paso; i += tol) l.push(`${v.x[i].toFixed(0)} ${v.z[i].toFixed(0)}`); return 'M' + l.join('L'); };
 const alturas = (r, n = 120) => Array.from({ length: n + 1 }, (_, i) => r.via.y[Math.min(r.via.n - 1, Math.round((r.ini + (r.fin - r.ini) * i / n) / r.via.paso))]);
 
-// Quién gira: 'yo' o 'piloto'. Cada modo guarda sus propios tiempos.
-export const volante = {
-  get modo() { try { return localStorage.getItem('sanabria.volante') === 'piloto' ? 'piloto' : 'yo'; } catch { return this.m || 'yo'; } },
-  set modo(v) { this.m = v; try { localStorage.setItem('sanabria.volante', v); } catch {} },
-};
-// Paisaje: 'seca' o 'nevada'. Solo cambia lo que se ve, no el agarre
+// Tiempo que hace: 'seca' (despejado) o 'nevada'. Solo cambia lo que se ve, no el agarre
 export const estacion = {
   get modo() { try { return localStorage.getItem('sanabria.estacion') === 'nevada' ? 'nevada' : 'seca'; } catch { return this.m || 'seca'; } },
   set modo(v) { this.m = v; try { localStorage.setItem('sanabria.estacion', v); } catch {} },
 };
-// Cámara con la que se empieza a conducir: la última usada
-export const camaraGuardada = {
-  leer(n, inicial) { try { const v = localStorage.getItem('sanabria.camara'), i = +v; return v !== null && Number.isInteger(i) && i >= 0 && i < n ? i : inicial; } catch { return inicial; } },
-  poner(i) { try { localStorage.setItem('sanabria.camara', i); } catch {} },
-};
-const clave = (id) => 'sanabria.mejor.' + id + (volante.modo === 'piloto' ? '.piloto' : '.yo');
+const clave = (id) => 'sanabria.mejor.' + id + '.yo';
 const TACTIL = matchMedia('(pointer: coarse)').matches;
-const AYUDA = TACTIL ? {
-  yo: 'Desliza el pulgar izquierdo por la banda para girar: cuanto más lejos del centro, más gira. A la derecha, gas, freno y freno de mano. La señal junto al coche te dice a cuánto pasar la curva. Arriba, los botones cambian la vista y te devuelven a la carretera. Arrastra el paisaje para girar la cámara.',
-  piloto: 'El piloto gira y tú pones la velocidad con el gas y el freno. Si entras pasado en una curva, te sales. Arriba puedes cambiar la vista y arrastrar el paisaje gira la cámara.',
-} : {
-  yo: 'Flechas o WASD para conducir, espacio para el freno de mano. La señal junto al coche te dice a cuánto pasar la curva. R te devuelve a la carretera, C cambia la vista y arrastrar la gira. También funciona con mando.',
-  piloto: 'El piloto gira y tú pones la velocidad: flecha arriba acelera, flecha abajo frena. Si entras pasado en una curva, te sales. C cambia la vista y arrastrar la gira. También funciona con mando.',
-};
+const AYUDA = TACTIL
+  ? 'Desliza el pulgar izquierdo por la banda para girar: cuanto más lejos del centro, más gira. A la derecha, gas, freno y freno de mano. La señal junto al coche te dice a cuánto pasar la curva. Arriba, los botones cambian la vista y te devuelven a la carretera. Arrastra el paisaje para girar la cámara.'
+  : 'Flechas o WASD para conducir, espacio para el freno de mano. La señal junto al coche te dice a cuánto pasar la curva. R te devuelve a la carretera, C cambia la vista y arrastrar la gira. También funciona con mando.';
 export const marcas = {
   leer(id) { try { return +localStorage.getItem(clave(id)) || 0; } catch { return 0; } },
   poner(id, t) { try { localStorage.setItem(clave(id), t); } catch {} },
 };
 
 // Menú: el mapa a toda pantalla y, abajo, el perfil de la ruta elegida, que hace de suelo para los mandos
-export function crearMenu(zonas, conducir, camara, alPerfil = () => {}) { // alPerfil: quien va subido al perfil se entera de cada cambio
+export function crearMenu(zonas, conducir, alPerfil = () => {}) { // alPerfil: quien va subido al perfil se entera de cada cambio
   const todas = zonas.flatMap(z => z.mundo.rutas), rutas = todas.filter(r => !r.pronto), svg = $('mapa'), perfil = $('perfil'), estrecho = matchMedia('(max-width: 760px) and (min-height: 521px), (max-width: 1100px) and (orientation: portrait)'), quieto = matchMedia('(prefers-reduced-motion: reduce)');
   let sel = 0, zona = null, forma = null, anima = 0, guia = null;
   svg.innerHTML = '<g class="base"></g><g class="viva"></g>'; const [base, viva] = svg.children;
@@ -46,10 +32,12 @@ export function crearMenu(zonas, conducir, camara, alPerfil = () => {}) { // alP
     base.innerHTML = `<image x="${-M}" y="${-M}" width="${2 * M}" height="${2 * M}" preserveAspectRatio="none"/><path class="fina" d="${mapa.curvas.finas}"/><path class="maestra" d="${mapa.curvas.maestras}"/>`
       + (mapa.rios ? mapa.rios.map(d => `<path class="rio" d="${d}"/>`).join('') : `<clipPath id="cLago"><path d="${mapa.lago}"/></clipPath><path class="lago" d="${mapa.lago}"/><g clip-path="url(#cLago)">${orilla}</g>`)
       + mundo.vias.map(v => `<path class="otra" d="${traza({ via: v, ini: 0, fin: v.largo })}"/>`).join('') + rotulos.map(([t, x, y, k, c = '']) => `<text class="${c}" x="${x}" y="${y}" text-anchor="${k}">${t}</text>`).join('');
+    if (z.fondo) return; // la foto la pone encajar
     z.sombra ??= sombrear(z).catch((e) => { console.warn(e); return ''; }); z.sombra.then((u) => { if (u && zona === z) base.firstElementChild.setAttribute('href', u); });
   }
   // --u: metros de mapa por píxel, para que letras y trazos midan lo mismo en cualquier pantalla
   function encajar() {
+    if (zona.fondo) { const [f, x0, z0, x1, z1] = zona.fondo[+estrecho.matches], url = `./datos/${zona.dir}${f}`, e = base.firstElementChild; if (e.getAttribute('href') !== url) for (const [k, v] of Object.entries({ x: x0, y: z0, width: x1 - x0, height: z1 - z0, href: url })) e.setAttribute(k, v); }
     let v = zona.vista[+estrecho.matches], [, , w, h] = v.split(' ').map(Number), W = svg.clientWidth || 1, H = svg.clientHeight || 1;
     const franja = estrecho.matches && W / H > w / h * 1.12; // en un móvil bajo el mapa es una franja: se centra en la ruta para que se vea entera
     const mudo = franja && H < 112; svg.classList.toggle('mudo', mudo); // tan bajo no caben los nombres: solo la ruta, más grande
@@ -97,16 +85,13 @@ export function crearMenu(zonas, conducir, camara, alPerfil = () => {}) { // alP
   rutas.forEach((r, i) => { const b = document.createElement('button'); b.className = 'destino'; b.setAttribute('role', 'radio'); b.innerHTML = `<b>${r.nombre}</b><em>${km(r.fin - r.ini)} km</em>`; b.onclick = () => escoger(i); $('postes').append(b); });
   for (const r of todas) if (r.pronto) { const b = document.createElement('button'); b.className = 'destino'; b.disabled = true; b.setAttribute('role', 'radio'); b.innerHTML = `<b>${r.nombre}</b><em>Próximamente</em>`; $('postes').append(b); } // detrás de las abiertas
   $('postes').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); escoger((sel + d + rutas.length) % rutas.length); $('postes').children[sel].focus(); });
-  const modos = [...$('volante').children], elegir = (v) => { volante.modo = v; $('teclas').textContent = AYUDA[volante.modo]; for (const b of modos) { const on = b.dataset.v === volante.modo; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } textos(); };
-  for (const b of modos) b.onclick = () => elegir(b.dataset.v);
-  $('volante').addEventListener('keydown', (e) => { if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); elegir(volante.modo === 'yo' ? 'piloto' : 'yo'); modos.find(b => b.tabIndex === 0).focus(); });
-  const vista = $('camara').querySelector('select'); vista.append(...camara.nombres.map((n, i) => new Option(n, i))); vista.onchange = () => { camara.actual = +vista.value; };
-  const suelo = $('estacion').querySelector('select'); suelo.value = estacion.modo; suelo.onchange = () => { estacion.modo = suelo.value; };
+  const cielos = [...$('estacion').querySelectorAll('button')], hacer = (v) => { estacion.modo = v; for (const b of cielos) { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } };
+  for (const b of cielos) { b.onclick = () => hacer(b.dataset.v); b.addEventListener('keydown', (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); const o = cielos.find(c => c !== b); o.focus(); o.click(); }); } hacer(estacion.modo); $('teclas').textContent = AYUDA;
   $('salir').onclick = () => conducir(rutas[sel]);
   const plegar = (menos) => { for (const d of $('ayuda').children) if (d !== menos) d.open = false; };
   $('menu').addEventListener('click', (e) => plegar(e.target.closest('#ayuda details'))); $('ayuda').addEventListener('keydown', (e) => { if (e.key === 'Escape') { const d = e.target.closest('details'); plegar(); d?.firstElementChild.focus(); } });
-  addEventListener('resize', () => { if ($('menu').hidden) return; encajar(); if (!anima) pintarPerfil(rutas[sel]); }); elegir(volante.modo);
-  return { get ruta() { return rutas[sel]; }, mostrar(v) { const antes = !$('menu').hidden && zona; $('menu').hidden = !v; if (v) { vista.value = camara.actual; if (!antes) pintar(); } } };
+  addEventListener('resize', () => { if ($('menu').hidden) return; encajar(); if (!anima) pintarPerfil(rutas[sel]); });
+  return { get ruta() { return rutas[sel]; }, mostrar(v) { const antes = !$('menu').hidden && zona; $('menu').hidden = !v; if (v && !antes) pintar(); } };
 }
 
 // Cuadro del Ford Orion, con las posiciones y los ángulos medidos sobre una foto del original (0° arriba).

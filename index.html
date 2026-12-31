@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rutas de Sanabria</title>
-<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales de Sanabria. La ruta de El Puente a San Miguel, de 4,5 km, se ve sobre un mapa topográfico y se recorre a contrarreloj como una maqueta: giras tú o dejas el volante al piloto y mides el gas y el freno. Teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales de Sanabria. La ruta de El Puente a San Miguel, de 4,5 km, se ve sobre un mapa topográfico y se recorre a contrarreloj como una maqueta: eliges coche, color y tiempo, y mides el volante, el gas y el freno. Teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#17432f">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,17 +26,16 @@
   </section>
   <nav id="ayuda" aria-label="Ayuda">
     <details name="ayuda"><summary>Controles</summary><p id="teclas"></p></details>
-    <details name="ayuda"><summary>Datos y licencias</summary><p>Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps. Suelo: contiene datos modificados de Copernicus Sentinel 2026. Relieve de la ruta de San Miguel: MDT del Instituto Geográfico Nacional (LiDAR-PNOA, CC-BY 4.0 scne.es). Árboles de El Puente a San Miguel: modelo de vegetación MDSnV025 y ortofoto PNOA del mismo instituto (CC-BY 4.0 scne.es). Resto del relieve: Terrain Tiles de Mapzen en AWS, con datos EU-DEM producidos con financiación de la Unión Europea, SRTM y otras fuentes. El coche es un diseño propio.</p></details>
+    <details name="ayuda"><summary>Datos y licencias</summary><p>Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps. Suelo: contiene datos modificados de Copernicus Sentinel 2026. Foto del mapa: ortofoto PNOA del Instituto Geográfico Nacional, retocada (CC-BY 4.0 scne.es). Relieve de la ruta de San Miguel: MDT del Instituto Geográfico Nacional (LiDAR-PNOA, CC-BY 4.0 scne.es). Árboles de El Puente a San Miguel: modelo de vegetación MDSnV025 y ortofoto PNOA del mismo instituto (CC-BY 4.0 scne.es). Resto del relieve: Terrain Tiles de Mapzen en AWS, con datos EU-DEM producidos con financiación de la Unión Europea, SRTM y otras fuentes. El coche es un diseño propio.</p></details>
   </nav>
   <section id="ficha" aria-label="Prepara la salida">
     <canvas id="retrato" aria-hidden="true"></canvas>
     <svg id="perfil" aria-hidden="true"></svg>
     <button id="escena" aria-label="Ver el coche de cerca" title="Arrastra para girarlo; pulsa para verlo de cerca"></button>
     <div id="mandos">
-      <div class="mando"><span>Coche</span><div id="coche"><select aria-label="Modelo de coche"></select><button id="tinte" title="Cambiar el color"><i></i><span></span></button></div></div>
-      <div class="mando"><span id="quien">Volante</span><div id="volante" role="radiogroup" aria-labelledby="quien"><button role="radio" data-v="yo">Giro yo</button><button role="radio" data-v="piloto">Gira el piloto</button></div></div>
-      <label class="mando" id="camara"><span>Cámara</span><select></select></label>
-      <label class="mando" id="estacion"><span>Carretera</span><select><option value="seca">Sin nieve</option><option value="nevada">Con nieve</option></select></label>
+      <div class="mando" id="estacion"><span id="cielo">Tiempo</span><div class="opciones" role="radiogroup" aria-labelledby="cielo"><button role="radio" data-v="seca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg><b>Despejado</b></button><button role="radio" data-v="nevada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8M9.3 4.2L12 6.6l2.7-2.4M9.3 19.8l2.7-2.4 2.7 2.4M4 10.6l3.4-1.1-.8-3.5M20 13.4l-3.4 1.1.8 3.5M20 10.6l-3.4-1.1.8-3.5M4 13.4l3.4 1.1-.8 3.5"/></svg><b>Nieve</b></button></div></div>
+      <div class="mando" id="coche"><span><span id="cual">Elige coche</span><button id="cerca">Ver de cerca</button></span><div class="opciones" role="radiogroup" aria-labelledby="cual"></div></div>
+      <div class="mando" id="tinte"><span>Color <b id="pintura"></b></span><div role="radiogroup" aria-label="Color del coche"></div></div>
       <div id="salida"><button id="salir">Conducir</button></div>
     </div>
   </section>
