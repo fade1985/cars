@@ -51,9 +51,10 @@ async function arrancar() {
   const hemi = new THREE.HemisphereLight(), sol = new THREE.DirectionalLight(), faro = new THREE.SpotLight(0xffe2b0, 40, 60, .42, .8, 1.6), entornos = {}, suaves = !movil && sombrasSuaves({ ancho: SOMBRA * 2, fondo: 410 }); esc.environmentIntensity = .7; esc.add(hemi, faro, faro.target);
   if (suaves) gl.shadowMap.type = THREE.BasicShadowMap; // la variante que sombrasSuaves cambia por la de penumbra; vale también para el garaje
   const lejanas = new Lejanas(gl, movil);
-  // Cambia luz, cielo y suelo entre la tarde seca y la nevada. Se llama al preparar cada salida, con todo ya montado
+  let maq, fis, luz;
+  // Cambia luz, cielo y suelo entre la tarde seca, el atardecer y la nevada. Se llama al preparar cada salida, con todo ya montado
   function ponerEstacion(id) {
-    const L = ponerLuz(id), nv = id === 'nevada'; if (nv) crearNieve(); nieve.value = +nv; esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv;
+    const L = luz = ponerLuz(id), nv = id === 'nevada'; if (nv) crearNieve(); nieve.value = +nv; esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv; if (maq?.rayos) maq.rayos.fuerza = L.rayos || 0;
     if (!entornos[id]) { // reflejos del cielo para la pintura y las lunas
       const e = new THREE.Scene(), c = crearCielo(); c.material.uniforms.disco.value = 0; e.add(c, new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: L.suelo, side: THREE.BackSide })));
       const p = new THREE.PMREMGenerator(gl); entornos[id] = p.fromScene(e, .01).texture; p.dispose();
@@ -80,8 +81,8 @@ async function arrancar() {
     for (const o of zonas) if (o.escena) o.escena.g.visible = o === z;
     mundo = z.mundo; ({ agua, terreno, veg, hierba, rodales, lejania } = z.escena); if (maq) maq.m = mundo; if (fis) fis.m = mundo;
   }
-  let maq, fis; await montar(rutas[0].zona, suma); activar(rutas[0].zona);
-  maq = new Maqueta(gl, esc, cam, mundo, movil); await espera();
+  await montar(rutas[0].zona, suma); activar(rutas[0].zona);
+  maq = new Maqueta(gl, esc, cam, mundo, movil); if (suaves) maq.rayos.sol = sol; await espera(); // sin la penumbra, los rayos no pueden leer el mapa de sombras
   const coche = crearFlota(), garaje = crearGaraje(gl, coche, suaves); await coche.usar(elegido.modelo).catch(e => { console.warn('Sale el coche de reserva:', e); return coche.usar(reserva(elegido.modelo)); }); suma();
 
   fis = new Fisica(mundo); fis.obstaculos = (x, z, r, f) => { chocarVia(mundo, x, z, r, (nx, nz, d) => f(nx, nz, d, true)); veg.chocar(x, z, r, f); }; // contra hierro o piedra saltan chispas
@@ -204,7 +205,7 @@ async function arrancar() {
     if (J.freno && !vuela) { cam.updateMatrixWorld(); pt.set(f.x, f.y + 1.6, f.z).project(cam); hud.senal(J.freno, (pt.x * .5 + .5) * innerWidth, (.5 - pt.y * .5) * innerHeight); } else hud.senal(null);
     const foco = vuela ? dev.foco : J.camara < VISTAS.length ? maq.foco : cam.position;
     terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
-    cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
+    cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt, luz.nubes); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
     const dentro = !vuela && J.camara >= VISTAS.length, S = vuela ? dev.sombra : dentro ? SOMBRA_CERCA : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = dentro ? Math.min(28, S * .6) : 0; // de más lejos se encarga la sombra lejana
     if (suaves) sol.shadow.radius = SOMBRA / S * (nieve.value ? 1 : -1); if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
     sol.target.position.set(Math.round((foco.x - Math.sin(rumboVe) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboVe) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
@@ -218,7 +219,7 @@ async function arrancar() {
     dev = (await import('./dev.js')).crearDev({ J, cam, esc, lienzo: gl.domElement, rutas, get mundo() { return mundo; }, elegida: () => menu.ruta, ir: volar, conducir: (r, s) => { dev.cerrar(); conducir(r, s); }, salir: dejarDeVolar });
   }
   carga(1); estado('menu'); requestAnimationFrame(cuadro); { const p = dev?.pedido(); if (p) volar(p.ruta, p.en); }
-  window.__juego = { J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq, ponerEstacion, lejanas, reflejo };
+  window.__juego = { get luz() { return luz; }, J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq, ponerEstacion, lejanas, reflejo };
 }
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

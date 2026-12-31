@@ -8,9 +8,9 @@ export const crono = (t) => { const d = Math.floor(t * 10 + 1e-6), m = Math.floo
 const traza = (r, tol = 8) => { const v = r.via, l = []; for (let i = Math.round(r.ini / v.paso); i < r.fin / v.paso; i += tol * v.cada) l.push(`${v.x[i].toFixed(0)} ${v.z[i].toFixed(0)}`); return 'M' + l.join('L'); };
 const alturas = (r, n = 120) => Array.from({ length: n + 1 }, (_, i) => r.via.y[Math.min(r.via.n - 1, Math.round((r.ini + (r.fin - r.ini) * i / n) / r.via.paso))]);
 
-// Tiempo que hace: 'seca' (despejado) o 'nevada'. Solo cambia lo que se ve, no el agarre
+// Tiempo que hace: 'seca' (despejado), 'ocaso' (atardecer) o 'nevada'. Solo cambia lo que se ve, no el agarre
 export const estacion = {
-  get modo() { try { return localStorage.getItem('sanabria.estacion') === 'nevada' ? 'nevada' : 'seca'; } catch { return this.m || 'seca'; } },
+  get modo() { try { const v = localStorage.getItem('sanabria.estacion'); return ['ocaso', 'nevada'].includes(v) ? v : 'seca'; } catch { return this.m || 'seca'; } },
   set modo(v) { this.m = v; try { localStorage.setItem('sanabria.estacion', v); } catch {} },
 };
 const clave = (id) => 'sanabria.mejor.' + id + '.yo';
@@ -88,7 +88,7 @@ export function crearMenu(zonas, conducir, alPerfil = () => {}) { // alPerfil: q
   for (const r of todas) if (r.pronto) { const b = document.createElement('button'); b.className = 'destino'; b.disabled = true; b.setAttribute('role', 'radio'); b.innerHTML = `<b>${r.nombre}</b><em>Próximamente</em>`; $('postes').append(b); } // detrás de las abiertas
   $('postes').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); escoger((sel + d + rutas.length) % rutas.length); $('postes').children[sel].focus(); });
   const cielos = [...$('estacion').querySelectorAll('button')], hacer = (v) => { estacion.modo = v; for (const b of cielos) { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } };
-  for (const b of cielos) { b.onclick = () => hacer(b.dataset.v); b.addEventListener('keydown', (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); const o = cielos.find(c => c !== b); o.focus(); o.click(); }); } hacer(estacion.modo); $('teclas').textContent = AYUDA;
+  for (const b of cielos) { b.onclick = () => hacer(b.dataset.v); b.addEventListener('keydown', (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); const o = cielos[(cielos.indexOf(b) + (/Right|Down/.test(e.key) ? 1 : cielos.length - 1)) % cielos.length]; o.focus(); o.click(); }); } hacer(estacion.modo); $('teclas').textContent = AYUDA;
   $('salir').onclick = () => conducir(rutas[sel]);
   const plegar = (menos) => { for (const d of $('ayuda').children) if (d !== menos) d.open = false; };
   $('menu').addEventListener('click', (e) => plegar(e.target.closest('#ayuda details'))); $('ayuda').addEventListener('keydown', (e) => { if (e.key === 'Escape') { const d = e.target.closest('details'); plegar(); d?.firstElementChild.focus(); } });

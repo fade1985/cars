@@ -7,6 +7,7 @@ const ANCHO = 360, FINO = 512, BORRON = 1.35; // cielo tapado: metros a cada lad
 const TINTE = 'vec3(.42, .46, .39)'; // lo que queda de la luz del cielo con todo tapado: la que pasa entre las hojas llega verdosa
 
 const u = { ljMapa: { value: null }, ljM: { value: new THREE.Matrix4() }, ljSol: { value: new THREE.Vector3(0, 1, 0) }, ljCielo: { value: null }, ljZona: { value: new THREE.Vector4() }, ljHay: { value: new THREE.Vector2() } }; // ljZona: centro (xz), altura de referencia y metros; ljHay: si hay sombra y si hay cielo
+export const mapaLejano = { ljMapa: u.ljMapa, ljM: u.ljM, ljHay: u.ljHay }; // para los rayos de sol
 let conSombra = false;
 // Para los materiales del escenario. `metros`: lo que se adelanta el punto hacia el sol para que nada se dé sombra a sí mismo
 export function usarLejanas(s, metros = .5) {

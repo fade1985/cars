@@ -8,7 +8,9 @@ import { PaseContacto } from './contacto.js';
 import { PaseEstela } from './estela.js';
 import { PaseResplandor } from './resplandor.js';
 import { PaseHaz } from './efectos.js';
+import { PaseRayos } from './rayos.js';
 import { nieve } from './nieve.js';
+import { ocaso } from './cielo.js';
 
 export const VISTAS = [
   { nombre: 'De cerca', dist: 42, alza: .52, fov: 24 },
@@ -43,11 +45,14 @@ const COLOR = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)), verde = 
 // Con nieve, tarde de invierno: sombras azules, luces doradas, más contraste y algo menos de color
 const FRIO = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)); c *= mix(vec3(.90, .98, 1.10), vec3(1.), smoothstep(.0, .42, l)) * mix(vec3(1.), vec3(1.07, 1.01, .91), smoothstep(.30, .95, l));
   c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, .86); c = .30 * pow(max(c, 0.) / .30, vec3(1.16)); c *= 1.12 * (1. - .55 * borde); }`;
+// Al atardecer, sombras frías y luces cálidas; las hojas a contraluz van al oliva en vez de al amarillo limón
+const CALIDO = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)), hoja = smoothstep(.10, .60, (c.g - c.b) / max(c.g, 1e-3)) * smoothstep(-.22, .02, (c.g - c.r) / max(c.g, 1e-3));
+  c = mix(c, vec3(1.14, .98, .60) * l, hoja * .50); c *= mix(vec3(.93, .99, 1.09), vec3(1.05, 1., .93), smoothstep(.02, .50, l)); c = .26 * pow(max(c, 0.) / .26, vec3(1.07)); c *= 1.16 * (1. - .34 * borde); }`;
 const desenfoque = (dx, dy, extra = '', final = false) => // final: sale ya a la pantalla, con su curva de tonos, y se ahorra la última pasada
   ({
-  uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, centro: { value: .5 }, fuerza: { value: 0 }, brillo: { value: null }, derrame: { value: 0 }, nieve: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, centro: { value: .5 }, fuerza: { value: 0 }, brillo: { value: null }, derrame: { value: 0 }, nieve: { value: 0 }, ocaso: { value: 0 } },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse, brillo; uniform vec2 px; uniform float centro, fuerza, derrame, nieve;
+  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse, brillo; uniform vec2 px; uniform float centro, fuerza, derrame, nieve, ocaso;
     void main(){ float k = fuerza * smoothstep(.22, .7, abs(u.y - centro)); vec3 c = vec3(0.); float s = 0.;
       if (k <= 0.) { c = min(texture2D(tDiffuse, u).rgb, vec3(8.)); s = 1.; } // zona nítida: basta una lectura
       else for (int i = -4; i <= 4; i++) { float x = float(i), w = exp(-x * x * .14); c += min(texture2D(tDiffuse, u + vec2(${dx}., ${dy}.) * px * x * k).rgb, vec3(8.)) * w; s += w; }
@@ -62,10 +67,11 @@ export class Maqueta {
     this.comp.addPass(new RenderPass(esc, cam));
     if (!simple) this.comp.addPass(this.contacto = new PaseContacto(cam)); // en el móvil no hay sombra de contacto, estela ni resplandor
     if (!simple) this.comp.addPass(this.haz = new PaseHaz(cam, this.contacto.rt.texture)); // solo con nieve
+    if (!simple) this.comp.addPass(this.rayos = new PaseRayos(cam, this.contacto.rt.texture)); // solo al atardecer
     if (!simple) this.comp.addPass(this.estela = new PaseEstela(cam, this.contacto.rt.texture));
     if (!simple) this.comp.addPass(this.resplandor = new PaseResplandor());
     this.h = new ShaderPass(desenfoque(1, 0));
-    this.v = new ShaderPass(desenfoque(0, 1, `c += texture2D(brillo, u).rgb * derrame; float borde = pow(length((u - .5) * vec2(1., .85)), 2.6); if (nieve > .5) ${FRIO} else { ${COLOR} c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * borde); }`, simple)); this.v.uniforms.nieve = nieve;
+    this.v = new ShaderPass(desenfoque(0, 1, `c += texture2D(brillo, u).rgb * derrame; float borde = pow(length((u - .5) * vec2(1., .85)), 2.6); if (nieve > .5) ${FRIO} else if (ocaso > .5) ${CALIDO} else { ${COLOR} c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * borde); }`, simple)); this.v.uniforms.nieve = nieve; this.v.uniforms.ocaso = ocaso;
     if (!simple) { this.v.uniforms.brillo.value = this.resplandor.textura; this.v.uniforms.derrame.value = .4; }
     this.comp.addPass(this.h); this.comp.addPass(this.v); if (!simple) this.comp.addPass(new OutputPass());
     this.#raton(gl.domElement);
@@ -109,5 +115,5 @@ export class Maqueta {
   precompilar() { const { gl, esc, cam, comp } = this; gl.setRenderTarget(comp.readBuffer); try { return gl.compileAsync(esc, cam); } finally { gl.setRenderTarget(null); } }
   // coche: su matriz en las vistas desde dentro o desde atrás, donde el paisaje deja estela; en la maqueta, nada
   // faros: la matriz del coche en cualquier vista, para los haces de luz
-  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche); this.haz?.preparar(faros); this.h.enabled = this.h.uniforms.fuerza.value > 0; this.comp.render(); } // la pasada vertical queda siempre: también da el color
+  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche); this.haz?.preparar(faros); if (this.rayos?.fuerza) { const p = this.cam.position; this.rayos.preparar(agujero.value.z > 0 ? this.foco.y : this.m.altura(p.x, p.z)); } else if (this.rayos) this.rayos.enabled = false; this.h.enabled = this.h.uniforms.fuerza.value > 0; this.comp.render(); } // la pasada vertical queda siempre: también da el color
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const RADIO = 1.3, MUESTRAS = 12, LEJOS = 240; // metros a los que llega la sombra, y distancia a la que deja de calcularse
+const HONDO = 'uniform highp sampler2D fondo; uniform vec2 planos; float hondo(vec2 q){ float d = texture2D(fondo, q).x; return planos.x * planos.y / (planos.y - d * (planos.y - planos.x)); }';
 const vertexShader = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
 export class PaseContacto extends Pass {
@@ -12,8 +13,7 @@ export class PaseContacto extends Pass {
     this.calculo = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, toneMapped: false, vertexShader,
       uniforms: { fondo: { value: null }, planos: { value: new THREE.Vector2() }, foco: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() } },
-      fragmentShader: /* glsl */`varying vec2 u; uniform highp sampler2D fondo; uniform vec2 planos, foco, px;
-        float hondo(vec2 q){ float d = texture2D(fondo, q).x; return planos.x * planos.y / (planos.y - d * (planos.y - planos.x)); }
+      fragmentShader: /* glsl */`varying vec2 u; uniform vec2 foco, px; ${HONDO}
         vec3 sitio(vec2 q){ float z = hondo(q); return vec3((q * 2. - 1.) / foco * z, -z); }
         void main(){
           vec3 p = sitio(u); float z = -p.z; if (z > ${LEJOS.toFixed(1)}) { gl_FragColor = vec4(1., min(z, 6e4), 0., 1.); return; }
@@ -30,17 +30,17 @@ export class PaseContacto extends Pass {
           gl_FragColor = vec4(mix(clamp(o, 0., 1.), 1., smoothstep(${(LEJOS * .5).toFixed(1)}, ${LEJOS.toFixed(1)}, z)), z, 0., 1.);
         }`,
     });
-    this.mezcla = new THREE.ShaderMaterial({ // suaviza el grano sin mezclar superficies a distinta distancia
+    this.mezcla = new THREE.ShaderMaterial({ // suaviza el grano sin mezclar superficies a distinta distancia. Deja en el alfa la distancia a la cámara a toda resolución: la usan los rayos de sol
       depthTest: false, depthWrite: false, toneMapped: false, vertexShader,
-      uniforms: { imagen: { value: null }, sombra: { value: this.rt.texture }, px: { value: new THREE.Vector2() }, fuerza: { value: fuerza } },
-      fragmentShader: /* glsl */`varying vec2 u; uniform sampler2D imagen; uniform highp sampler2D sombra; uniform vec2 px; uniform float fuerza;
+      uniforms: { imagen: { value: null }, sombra: { value: this.rt.texture }, px: { value: new THREE.Vector2() }, fuerza: { value: fuerza }, fondo: this.calculo.uniforms.fondo, planos: this.calculo.uniforms.planos },
+      fragmentShader: /* glsl */`varying vec2 u; uniform sampler2D imagen; uniform highp sampler2D sombra; uniform vec2 px; uniform float fuerza; ${HONDO}
         void main(){ vec3 c = texture2D(imagen, u).rgb; float z = texture2D(sombra, u).g, s = 0., k = 0.;
           if (z < ${LEJOS.toFixed(1)}) {
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { vec2 m = texture2D(sombra, u + (vec2(float(i), float(j)) - 1.5) * px).rg; float w = 1e-3 + max(0., 1. - abs(m.g - z) / (.12 + z * .01)); s += m.r * w; k += w; }
             float o = mix(1., s / k, fuerza * (1. - .25 * smoothstep(.5, 1.4, dot(c, vec3(.33))))); // a pleno sol pesa menos
             c *= mix(vec3(o), vec3(1.), vec3(.10, .05, 0.) * (1. - o));
           }
-          gl_FragColor = vec4(c, 1.); }`,
+          gl_FragColor = vec4(c, min(hondo(u), 6e4)); }`,
     });
     this.lienzo = new FullScreenQuad(this.calculo);
   }

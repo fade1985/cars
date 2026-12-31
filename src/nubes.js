@@ -19,5 +19,5 @@ else {
   C.lights_fragment_begin = C.lights_fragment_begin.replace(LUZ, LUZ + '\n\t\tdirectLight.color *= solEntreNubes((cameraPosition - vViewPosition * mat3(viewMatrix)).xz);');
   for (const k of ['physical', 'standard', 'lambert']) THREE.ShaderLib[k].uniforms.nubes = NUBES;
 }
-export function moverNubes(dt) { const n = NUBES.value; n.x += VIENTO[0] * dt; n.y += VIENTO[1] * dt; n.z = TAPA; }
+export function moverNubes(dt, tapa = TAPA) { const n = NUBES.value; n.x += VIENTO[0] * dt; n.y += VIENTO[1] * dt; n.z = tapa; }
 export function sinNubes() { NUBES.value.z = 0; } // en el garaje
