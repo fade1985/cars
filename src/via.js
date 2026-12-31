@@ -5,8 +5,9 @@ import { azar, enPuente, riel, tablero } from './mundo.js';
 import { enCalle, enPueblo } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { calzada } from './nieve.js';
-import { colorAsfalto, usarAsfalto } from './firmes.js';
-import { piedra, pizarra, lienzo, textura } from './texturas.js';
+import { colorAsfalto, usarAsfalto, foto } from './firmes.js';
+import { piedra, lienzo, textura } from './texturas.js';
+import { deFoto, LADO } from './muros.js';
 
 // Rayas de la carretera medida, pintadas donde están: trazos de 1 m cada 3 en el eje y de medio metro cada uno en los bordes con entradas
 const TAPA = '\n#define TAPA(x, a, b, w) clamp((min(x + (w) * .5, b) - max(x - (w) * .5, a)) / (w), 0., 1.)\n';
@@ -192,7 +193,7 @@ export function letrero(mundo, v, s, texto) {
 }
 
 export function crearPueblos(mundo, grupo) {
-  const mm = perforable(new THREE.MeshStandardMaterial({ ...piedra(), roughness: 1, envMapIntensity: .4, vertexColors: true })), mt = perforable(new THREE.MeshStandardMaterial({ ...pizarra(), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }));
+  const mm = perforable(new THREE.MeshStandardMaterial({ ...piedra(), roughness: 1, envMapIntensity: .4, vertexColors: true })), mt = perforable(deFoto(new THREE.MeshStandardMaterial({ ...foto('pizarra', ...LADO.pizarra), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), 'pizarra'));
   const bloques = new Map(), r = azar(31), q = {};
   for (const e of mundo.edificios) {
     if (e.hecha) continue; // modelado aparte, en calle.js
@@ -208,7 +209,7 @@ export function crearPueblos(mundo, grupo) {
     cara([-a, b], [a, b], [0, 1], e.a); cara([a, -b], [-a, -b], [0, -1], e.a); cara([a, b], [a, -b], [1, 0], e.b); cara([-a, -b], [-a, b], [-1, 0], e.b);
     for (const l of [-1, 1]) for (const [i, j, y] of [[l * a, l * b, alto], [l * a, -l * b, alto], [l * a, 0, alto + cum]]) { B.p.push(...P(i, y, j)); B.u.push((j + b) / 16, .02 + (y - alto) / 40); B.n.push(...N(l, 0, 0)); B.c.push(tono, tono * .97, tono * .92); }
     const vu = .35, A = a + vu, inc = cum / b, yv = alto - vu * inc, W = Math.hypot(b + vu, cum + vu * inc), nl = Math.hypot(1, inc);
-    for (const l of [-1, 1]) { const f = [[-A * l, yv, l * (b + vu), 0, 0], [A * l, yv, l * (b + vu), 1, 0], [A * l, alto + cum + .04, 0, 1, 1], [-A * l, alto + cum + .04, 0, 0, 1]]; for (const i of [0, 1, 2, 0, 2, 3]) { B.tp.push(...P(f[i][0], f[i][1], f[i][2])); B.tu.push(f[i][3] * e.a / 3, f[i][4] * W / 3); B.tn.push(...N(0, 1 / nl, l * inc / nl)); } }
+    for (const l of [-1, 1]) { const f = [[-A * l, yv, l * (b + vu), 0, 0], [A * l, yv, l * (b + vu), 1, 0], [A * l, alto + cum + .04, 0, 1, 1], [-A * l, alto + cum + .04, 0, 0, 1]]; for (const i of [0, 1, 2, 0, 2, 3]) { B.tp.push(...P(f[i][0], f[i][1], f[i][2])); B.tu.push(f[i][3] * e.a, f[i][4] * W); B.tn.push(...N(0, 1 / nl, l * inc / nl)); } }
   }
   for (const B of bloques.values()) {
     const g = new THREE.BufferGeometry(), t = new THREE.BufferGeometry(), F = (l, n) => new THREE.Float32BufferAttribute(l, n);

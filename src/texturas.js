@@ -1,4 +1,4 @@
-// Texturas generadas por código: ruido, muros, pizarra, hojas y señales.
+// Texturas generadas por código: ruido, muros, hojas y señales.
 import * as THREE from 'three';
 import { azar } from './mundo.js';
 
@@ -42,29 +42,7 @@ export const piedra = () => conRelieve(512, 256, (g, w, h, alto) => { // muro de
   for (let y = 0; y < h; y += 9) for (let x = -r() * 20; x < w;) { const a = 9 + r() * 17, v = 112 + r() * 60; g.fillStyle = alto ? gris(v) : `rgb(${v},${v * .95 | 0},${v * .85 | 0})`; g.fillRect(x + 1, y + 1, a - 1.6, 7.6); x += a; }
   for (const x of [w * .25, w * .75]) { g.fillStyle = '#b9b2a4'; g.fillRect(x - 34, 72, 68, 96); g.fillStyle = '#5a3d28'; g.fillRect(x - 26, 82, 52, 80); g.fillStyle = '#1d2a33'; g.fillRect(x - 21, 87, 19, 70); g.fillRect(x + 2, 87, 19, 70); }
 }, 1.1);
-// Muro de piedra sin huecos. Hiladas de alto desigual y piedras de cantos torcidos; encaja por los cuatro lados.
-const PIEDRAS = {
-  piedra: { filas: [.075, .125], largo: [.09, .30], junta: '#a39c8e', fuerza: 2.2, tonos: [[170, 163, 150], [152, 146, 135], [184, 173, 152], [142, 134, 121], [176, 160, 133], [160, 157, 150]] }, // granito tomado con mortero claro
-  laja: { filas: [.030, .085], largo: [.07, .32], junta: '#9b907c', fuerza: 2.6, tonos: [[158, 134, 100], [134, 110, 84], [170, 150, 118], [120, 108, 94], [148, 116, 84], [142, 136, 124], [110, 96, 80], [178, 156, 116]] }, // la de El Puente: lajas pardas y ocres
-  seca: { filas: [.035, .095], largo: [.07, .30], junta: '#2b2722', fuerza: 4, tonos: [[134, 126, 114], [112, 105, 94], [150, 139, 120], [98, 93, 85], [152, 132, 104], [122, 126, 110], [140, 136, 130]] }, // sin mortero, con las juntas en sombra
-};
-export const mamposteria = (tipo) => { const P = PIEDRAS[tipo], N = matchMedia('(pointer: coarse)').matches ? 512 : 1024; return conRelieve(N, N, (g, w, h, alto) => {
-  const r = azar(tipo.length * 7 + 1), k = N / 512; g.fillStyle = alto ? '#000' : P.junta; g.fillRect(0, 0, w, h);
-  const filas = []; for (let y = 0; y < 1;) { const a = Math.min(1 - y, P.filas[0] + r() * (P.filas[1] - P.filas[0])); filas.push([y, 1 - y - a < P.filas[0] * .6 ? 1 - y : a]); y += filas.at(-1)[1]; }
-  for (const [y, H] of filas) { const ini = r(); for (let x = 0; x < 1;) {
-    let a = P.largo[0] + r() * r() * (P.largo[1] - P.largo[0]) + H * .5; if (1 - x - a < P.largo[0]) a = 1 - x; const X = (x + ini) % 1 * w, A = a * w, B = H * h, Y = y * h, j = () => (r() - .5) * Math.min(A, B) * .22, m = 1.6 * k;
-    const c = [[X + m + j() * .5, Y + m + j()], [X + A - m + j() * .5, Y + m + j()], [X + A - m + j() * .5, Y + B - m + j()], [X + m + j() * .5, Y + B - m + j()]], t = P.tonos[r() * P.tonos.length | 0], v = .84 + r() * .30, f = Math.min(A, B) * .24, manchas = Array.from({ length: 4 }, () => [r(), r(), r(), r()]);
-    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (X + dx > w + 4 || X + A + dx < -4 || Y + dy > h + 4 || Y + B + dy < -4) continue;
-      const forma = () => { g.beginPath(); for (let i = 0; i < 4; i++) { const [px, py] = c[i], [qx, qy] = c[(i + 3) % 4], [sx, sy] = c[(i + 1) % 4], d0 = Math.hypot(qx - px, qy - py), d1 = Math.hypot(sx - px, sy - py); g[i ? 'lineTo' : 'moveTo'](px + (qx - px) / d0 * f + dx, py + (qy - py) / d0 * f + dy); g.quadraticCurveTo(px + dx, py + dy, px + (sx - px) / d1 * f + dx, py + (sy - py) / d1 * f + dy); } g.closePath(); };
-      forma(); if (alto) { g.fillStyle = gris(120 + (v - .84) * 330); g.fill(); g.strokeStyle = 'rgba(40,40,40,.6)'; g.lineWidth = 3 * k; g.stroke(); continue; }
-      g.fillStyle = `rgb(${t.map(q => q * v | 0)})`; g.fill(); g.save(); g.clip();
-      for (const [mx, my, mr, mt] of manchas) { g.fillStyle = mt < .5 ? 'rgba(40,32,22,.14)' : 'rgba(236,226,206,.13)'; g.beginPath(); g.ellipse(X + dx + mx * A, Y + dy + my * B, (.15 + mr * .3) * A, (.2 + mr * .4) * B, mt, 0, 6.3); g.fill(); }
-      forma(); g.strokeStyle = 'rgba(24,18,12,.34)'; g.lineWidth = 3.2 * k; g.stroke(); g.restore(); }
-    x += a; } }
-  for (let i = 0; i < 9000 * k; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.12)`; g.fillRect(r() * w, r() * h, 2, 2); }
-}, P.fuerza); };
-// Revoco rugoso, chapado de piedra y lamas (persianas, cierres metálicos y chapa): blancos, porque el tono lo pone cada casa
-export const revoco = () => conRelieve(256, 256, (g, w, h) => { const r = azar(29); g.fillStyle = gris(238); g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 200 + r() * 55, a = .8 + r() * 1.6; g.fillStyle = `rgba(${v | 0},${v | 0},${v | 0},.5)`; g.fillRect(r() * w, r() * h, a, a); } }, 1.6, { alto: false });
+// Chapado de piedra y lamas (persianas, cierres metálicos y chapa): blancos, porque el tono lo pone cada casa
 export const aplacado = () => conRelieve(512, 512, (g, w, h, alto) => { const r = azar(33); g.fillStyle = alto ? '#000' : gris(168); g.fillRect(0, 0, w, h);
   for (let k = 0; k < 6; k++) for (let i = -1; i < 4; i++) { const v = 214 + r() * 34; g.fillStyle = alto ? gris(200) : `rgb(${v | 0},${v * .985 | 0},${v * .96 | 0})`; g.fillRect((i + (k % 2) / 2) * w / 4 + 1.2, k * h / 6 + 1.2, w / 4 - 2.4, h / 6 - 2.4); }
   for (let i = 0; i < 5000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.07)`; g.fillRect(r() * w, r() * h, 2, 2); } }, 1);
@@ -84,10 +62,6 @@ export const corteza = () => conRelieve(256, 512, (g, w, h, alto) => { // cortez
   }
   for (let i = 0; i < 5000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 1.5, 4); }
 }, 2.2);
-export const pizarra = () => conRelieve(256, 256, (g, w, h, alto) => {
-  const r = azar(3); g.fillStyle = alto ? '#000' : '#3b4148'; g.fillRect(0, 0, w, h);
-  for (let y = 0, k = 0; y < h; y += 16, k++) for (let x = (k % 2) * -8; x < w; x += 16) { const v = 58 + r() * 34; if (alto) { const l = g.createLinearGradient(0, y, 0, y + 14); l.addColorStop(0, gris(v)); l.addColorStop(1, gris(v + 110)); g.fillStyle = l; } else g.fillStyle = `rgb(${v},${v + 6 | 0},${v + 14 | 0})`; g.fillRect(x + .7, y, 14.6, 14); } // cada pizarra monta sobre la de abajo
-}, 1.3);
 // Atlas de follaje 2 x 2: roble, pino, matorral y helecho. Casi gris: el color lo pone cada planta.
 export const hojas = () => {
   const N = 512, c = lienzo(N * 2, N * 2, (g) => {

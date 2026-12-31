@@ -7,9 +7,9 @@ import { perforable } from './maqueta.js';
 import { copa, tronco, NORMAL, traslucida, materialTronco } from './vegetacion.js';
 import { cartel } from './via.js';
 import { Rodal } from './recorte.js';
-import { deFirme, sillares } from './firmes.js';
-import { deMuro, deSillar, SILLAR } from './muros.js';
-import { lienzo, textura, pizarra, mamposteria, ladrillo, losas, revoco, aplacado, lama } from './texturas.js';
+import { deFirme, foto } from './firmes.js';
+import { deMuro, deFoto, LADO } from './muros.js';
+import { lienzo, textura, ladrillo, losas, aplacado, lama } from './texturas.js';
 
 const C = new THREE.Color(), rgb = (h) => C.set(h).toArray();
 const ZONA = 1000, HASTA = { vidrio: 900, luz: 700, lama: 900, lisa: 1200, asfalto: 900, acera: 900, pista: 900, cemento: 900, tierra: 900 }; // metros: lado de las zonas, y hasta dónde se dibuja lo que de lejos no se distingue
@@ -71,10 +71,10 @@ function edificio(o, m, e, r) {
   const portal = (x, f, w, h, c, y = 0) => { o.caja('lisa', x, y, f, w + .2, h + .1, .1, 0x8f887b); o.caja('lisa', x, y, f + .02, w, h, .12, c); };
   const balaustrada = (y, f, w) => { o.caja('lisa', 0, y + .85, f, w, .12, .2, e.balaustre); o.caja('lisa', 0, y, f, w, .1, .2, e.balaustre); for (let x = -w / 2 + .1; x < w / 2; x += .27) o.caja('lisa', x, y + .1, f, .11, .76, .11, e.balaustre); };
   // Una pared entera: el paño, con las terrazas vaciadas, y lo que lleva cada planta de abajo arriba
-  const semilla = Math.abs(Math.round(e.x * 3 + e.z * 7)) % 16 * 64 * SILLAR; // cada casa, con otro reparto de sillares
+  const semilla = Math.abs(Math.round(e.x * 3 + e.z * 7)) % 16 * 64; // cada casa, con otro reparto de piedras (deFoto)
   const cara = (c, filas, liso) => {
     const A = c % 2 ? D : W, f0 = c % 2 ? W / 2 : F, [mat, tono] = c === 0 && e.frente ? [MUROS[e.frente] || 'revoco', 0xffffff] : [muro, color]; gira(c);
-    const plano = (mt, col, x0, x1, y1, y2, z) => o.poli(mt, [[x0, y1, z], [x1, y1, z], [x1, y2, z], [x0, y2, z]], col, [[x0, y1], [x1, y1], [x1, y2], [x0, y2]].map(([u, v]) => [u + c * 7.3 + (mt === 'sillar' ? semilla : 0), v]));
+    const plano = (mt, col, x0, x1, y1, y2, z) => o.poli(mt, [[x0, y1, z], [x1, y1, z], [x1, y2, z], [x0, y2, z]], col, [[x0, y1], [x1, y1], [x1, y2], [x0, y2]].map(([u, v]) => [u + c * 7.3 + semilla * (LADO[mt] || 0), v]));
     const [bm, bc] = c === 0 && e.frente && !e.bajo ? [mat, tono] : bajo; plano(bm, bc, -A / 2 + (c === 1 ? porche : 0), A / 2 - (c === 3 ? porche : 0), hondo, techoBajo, c ? f0 : f0 - porche);
     for (let i = 1; i < n; i++) { const ya = BAJO + (i - 1) * PLANTA, yb = i === n - 1 ? alto : ya + PLANTA, fila = filas?.[i] || '', paso = A / (fila.length || 1);
       if (!fila.includes('T')) { plano(mat, tono, -A / 2, A / 2, ya, yb, f0); continue; }
@@ -337,9 +337,9 @@ function mobiliario(o, grupo, m, { D, v, sitio }, r) {
 export function crearCalles(m, grupo, hojas, ruido) {
   if (!m.calles.length) return [];
   const S = (x) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x }), M = (x) => perforable(S(x)), // S, los suelos: nunca tapan el coche
-    P = (x, n, sucio, viste = (q) => q) => perforable(viste(deMuro(S(metros(x, n)), ruido, n, sucio))), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
-  const mats = { lisa: M({}), piedra: P(mamposteria('piedra'), 2.6, .8), laja: P(mamposteria('laja'), 2.6, .8), seca: M({ ...metros(mamposteria('seca'), 2.4) }), sillar: P(sillares(), SILLAR, .8, deSillar), ladrillo: P(ladrillo(), 1.6, .8),
-    revoco: P(revoco(), 1.5, .6), aplacado: P(aplacado(), 2.4), lama: M({ ...metros(lama(), .4), roughness: .7 }), teja: M({ ...metros(pizarra(), 3), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), vidrio: M({ color: 0x1b2328, roughness: .06, metalness: .1, envMapIntensity: 1.5 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: deFirme(S({}), ruido), acera: S({ ...metros(losas(), 2.4) }), cemento: deFirme(S({}), ruido, 'cemento'), tierra: deFirme(S({ roughness: 1 }), ruido, 'tierra'), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
+    P = (x, n, sucio) => perforable(deMuro(S(metros(x, n)), ruido, n, sucio)), F = (t, sucio) => perforable(deFoto(deMuro(S(foto(t, LADO[t])), ruido, LADO[t], sucio), t)), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
+  const mats = { lisa: M({}), piedra: F('piedra', .8), laja: F('laja', .8), seca: perforable(deFoto(S(foto('seca', LADO.seca)), 'seca')), sillar: F('sillar', .8), ladrillo: P(ladrillo(), 1.6, .8),
+    revoco: F('revoco', .6), aplacado: P(aplacado(), 2.4), lama: M({ ...metros(lama(), .4), roughness: .7 }), teja: perforable(deFoto(S({ ...foto('pizarra', ...LADO.pizarra), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), 'pizarra')), vidrio: M({ color: 0x1b2328, roughness: .06, metalness: .1, envMapIntensity: 1.5 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: deFirme(S({}), ruido), acera: S({ ...metros(losas(), 2.4) }), cemento: deFirme(S({}), ruido, 'cemento'), tierra: deFirme(S({ roughness: 1 }), ruido, 'tierra'), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
   const o = new Obra(), matas = []; for (const K of m.calles) crearCalle(m, K, o, grupo, matas); o.mallas(mats, grupo);
   const autos = m.calles.flatMap(K => K.coches.map((c, i) => ({ ...c, tipo: c.tipo ?? (i * 7 + 1) % 3 }))); return [...coches(grupo, autos), ...arboles(grupo, hojas, m.calles.flatMap(K => K.arboles)), ...(matas.length ? [setos(grupo, hojas, matas)] : [])];
 }

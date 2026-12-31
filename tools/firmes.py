@@ -1,8 +1,9 @@
-"""Prepara el asfalto y la gravilla de la carretera, y los sillares de las casas, a partir de fotos escaneadas -> public/datos/firmes/
+"""Prepara el asfalto y la gravilla de la carretera, y las paredes y tejados de las casas, a partir de fotos escaneadas -> public/datos/firmes/
 
     python3 tools/firmes.py carpeta [nombre...]      sin nombres, los hace todos
 
-En la carpeta, los JPG de 2K (diff, nor_gl y rough) de Poly Haven, con licencia CC0: asphalt_pit_lane, asphalt_02, gravel_ground_01 y large_sandstone_blocks_01 (de este último, también disp).
+En la carpeta, los JPG de 2K (diff, nor_gl y rough) de Poly Haven, con licencia CC0: asphalt_pit_lane, asphalt_02, gravel_ground_01 large_sandstone_blocks_01 (de este, también disp), castle_wall_varriation,
+rustic_stone_wall_02, stone_wall, roof_slates_03 y white_stucco_02.
 Cada material queda en dos imágenes: el color, sin manchas grandes para que no se note que se repite y con el tono medio que se le
 pide; y el relieve, con la normal en rojo y verde y la rugosidad en azul. Hay una versión de 512 px para el móvil.
 """
@@ -16,6 +17,11 @@ DESTINO = Path(__file__).resolve().parent.parent / 'public/datos/firmes'
 # nombre: archivo, tono medio (lineal), cuánto color propio conserva y cuánto se aplanan las manchas grandes
 FIRMES = {'asfalto': ('asphalt_pit_lane', (.118, .117, .114), .45, .95), 'gastado': ('asphalt_02', (.150, .148, .143), .35, .75), 'gravilla': ('gravel_ground_01', (.255, .243, .214), .50, .80),
     'sillar': ('large_sandstone_blocks_01', (.42, .395, .345), .45, .85)} # arenisca con líquenes: sin el amarillo pasa por el granito de la zona
+FIRMES |= {'piedra': ('castle_wall_varriation', (.335, .300, .240), .50, .60), # granito tomado con mortero claro
+    'laja': ('rustic_stone_wall_02', (.270, .205, .130), .80, .60), # la de El Puente: lajas pardas y ocres
+    'seca': ('stone_wall', (.200, .180, .145), .45, .60), # tapias sin mortero
+    'pizarra': ('roof_slates_03', (.074, .080, .092), .35, .85), 'revoco': ('white_stucco_02', (.80, .80, .79), .25, .80)} # el revoco, casi blanco: el tono lo pone cada casa
+RECORTE = {'pizarra': (134, 1833)} # 24 hiladas justas, sin el remate de la cumbrera, para que encaje de arriba abajo
 # Juntas de los sillares en la foto de 2048 px: dónde empieza cada hilada y, en ella, las verticales
 HILADAS = [(145, [530, 1184, 1831]), (640, [411, 1034, 1723]), (1172, [599, 888, 1894]), (1694, [265, 1057, 1481])]
 MORTERO = (.62, .59, .52)
@@ -41,13 +47,16 @@ def rejuntar(c, r, alto):
     return c * tono * (1 - .35 * borde) * (1 - junta) + np.array(MORTERO) * grano * junta
 
 if __name__ == '__main__':
-    lee = lambda n, modo='RGB': np.asarray(Image.open(Path(sys.argv[1]) / n).convert(modo)).astype(float) / 255
     DESTINO.mkdir(parents=True, exist_ok=True)
     for nombre, (archivo, tono, propio, plano) in FIRMES.items():
         if sys.argv[2:] and nombre not in sys.argv[2:]: continue
+        def lee(n, modo='RGB'):
+            im = Image.open(Path(sys.argv[1]) / n).convert(modo); w, h = im.size; y0, y1 = RECORTE.get(nombre, (0, h))
+            return np.asarray(im.resize((w, w), Image.LANCZOS, (0, y0, w, y1)) if nombre in RECORTE else im).astype(float) / 255
         c = lineal(lee(archivo + '_diff_2k.jpg')); g = c.mean(2); ancho = gaussian_filter(g, len(g) / 14, mode='wrap')
         c *= ((g.mean() / ancho) ** plano)[..., None]; g = c.mean(2, keepdims=True); matiz = c / np.maximum(g, 1e-4); matiz /= matiz.mean((0, 1))
         c = g / g.mean() * (1 + (matiz - 1) * propio) * np.array(tono); c *= np.array(tono) / c.mean((0, 1))
+        if nombre == 'piedra': g = c.mean(2, keepdims=True); c *= np.where(g > .45, .45 + (g - .45) * .3, g) / np.maximum(g, 1e-4) # el mortero de la foto, casi blanco, se apaga
         r = lee(archivo + '_nor_gl_2k.jpg') * 2 - 1; r[..., :2] -= r[..., :2].mean((0, 1))
         if nombre == 'sillar': c = rejuntar(c, r, lee(archivo + '_disp_2k.jpg', 'L') * 255)
         r = np.dstack([r[..., :2] * .5 + .5, lee(archivo + '_rough_2k.jpg', 'L')])
