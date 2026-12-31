@@ -7,6 +7,7 @@ se le da la vuelta (el morro mira a -z), se lleva a las medidas reales con un es
 y se aligera. El color es el del original; en la textura de metal y rugosidad se quita el cromado a la pintura y a los negros, y en su
 canal rojo va la máscara que lee src/orion.js: 1 pintura, que se tiñe con el color del coche; 0,5 lo demás.
 Los tapacubos son de otro modelo de Tripo que los traía bien: modelos/orion_tapacubos.glb es solo su rueda trasera, recortada, con sus texturas.
+El original traía techo solar y un panel hundido detrás, que este coche no lleva: el techo se alisa y se repinta.
 Medidas en metros: x a la derecha, y arriba.
 """
 import io, json, subprocess
@@ -85,24 +86,50 @@ def separar(P, I):  # qué triángulos son de cada rueda: de lo que cae en su ci
     queda = np.flatnonzero(~es.any(1)); c = trozos(queda); return es, queda[np.bincount(c)[c] > 3000]  # los trozos pequeños son tiras de goma que se salían del cilindro
 
 
-def texturas(P, U, im, ruedas):  # `P`, ya en su sitio
+def en_techo(x, z):  # 1 donde estaban el techo solar y el panel de detrás; se desvanece antes de llegar al borde del techo
+    return (1 - paso(.418, .445, np.abs(x))) * paso(.012, .035, z) * (1 - paso(1.080, 1.095, z))
+
+
+def curva(x, z, v):  # la superficie suave que mejor pasa por `v`: la misma sirve para la altura y para el color
+    base = lambda x, z: np.stack([x**i * (z - .5)**j for i in range(5) for j in range(5 - i)], -1); k = np.ones(len(x), bool)
+    for _ in range(4):
+        c = np.linalg.lstsq(base(x[k], z[k]), v[k], rcond=None)[0]; e = np.abs(base(x, z) @ c - v).reshape(len(x), -1).max(1); k = e < 3 * np.median(e[k]) + 1e-6
+    return lambda x, z: base(x, z) @ c
+
+
+limpio = lambda x, z: (np.abs(x) < .49) & (z > -.08) & (z < 1.092) & ~((np.abs(x) < .33) & (z > .495) & (z < 1.082)) & ~((np.abs(x) < .425) & (z > .03) & (z < .497) & ~((np.abs(x) < .37) & (z > .08) & (z < .44))) & (np.abs(x) > .02)
+
+
+def alisar(P, Q):  # el techo, sin las juntas ni el escalón; la antena se queda
+    x, y, z = P.T; arriba = (y > 1.3) & (Q[:, 1] > .9); k = arriba & limpio(x, z); f = curva(x[k], z[k], y[k]); t = f(x, z); d = y - t
+    w = en_techo(x, z) * (np.abs(x) < .5) * (d > -.03) * (d < np.where(np.abs(x) > .05, .04, .004)); d1 = .001; print('techo: se ajusta a', round(np.abs(d[k]).mean() * 1000, 2), 'mm; se mueve hasta', round(np.abs(d * w).max() * 1000, 1), 'mm')
+    n = unidad(np.stack([-(f(x + d1, z) - t) / d1, np.ones(len(x)), -(f(x, z + d1) - t) / d1], 1)); P, Q = P.copy(), Q.copy(); P[:, 1] -= d * w; return P, unidad(Q + (n - Q) * w[:, None]), w > 0
+
+
+def texturas(P, U, im, ruedas, techo):  # `P`, ya en su sitio
     color, mr, normal = im; n = 1024; C, M = [np.asarray(i).astype(np.float32) for i in (color, mr)]; N = len(C)
     pos = np.full((n, n, 3), np.nan); q = np.clip((U * n).astype(int), 0, n - 1); pos[q[:, 1], q[:, 0]] = P  # dónde cae cada trozo de textura, según el vértice más cercano
     de = np.zeros((n, n), bool); de[q[ruedas, 1], q[ruedas, 0]] = True
     fy, fx = distance_transform_edt(np.isnan(pos[..., 0]), return_distances=False, return_indices=True); g = N // n; amplia = lambda t: np.repeat(np.repeat(t[fy, fx], g, 0), g, 1)
     x, y, z = [amplia(pos[..., k].astype(np.float32)) for k in range(3)]; de = amplia(de); ax = np.abs(x)
+    liso = np.zeros((n, n), bool); liso[q[techo, 1], q[techo, 0]] = True; i, j = np.nonzero(amplia(liso)); tx, tz = x[i, j].astype(float), z[i, j].astype(float); w = en_techo(tx, tz)[:, None]
+    k = np.flatnonzero(limpio(tx, tz))[::37]; N3 = np.asarray(normal).astype(np.float32)
+    for t in (C, M): t[i, j] += (curva(tx[k], tz[k], t[i, j][k].astype(float))(tx, tz) - t[i, j]) * w
+    N3[i, j] += ([128, 128, 255] - N3[i, j]) * w
     clara = C.mean(2); satura = (C.max(2) - C.min(2)) / np.maximum(C.max(2), 1); metal = M[..., 2] / 255
+    cielo = (C[..., 2] > C[..., 1]) & (C[..., 1] > C[..., 0]) & (z > 1.3) & (z < 2.1) & (y > .85)  # el azul del cielo reflejado en la tapa del maletero es pintura
     faro = (z < -1.5) & dentro(ax, y, FARO[0]) & dentro(z, y, FARO[1]); piloto = (z > 1.9) & dentro(ax, y, PILOTO[0]) & dentro(z, y, PILOTO[1])
     matricula = (z > 1.95) & ((ax < .47) & (y > .693) & (y < .832) | (ax < .275) & (y > .665) & (y < .70)) | (z < -1.85) & (ax < .253) & (y > .254) & (y < .368)
     pegatina = (z > 1.9) & (x > .17) & (x < .52) & (y > .90) & (y < .965)
     ovalo = (z > 1.9) & (np.hypot((x - .443) / .055, (y - .930) / .026) < 1) | (z < -1.85) & (np.hypot(x / .064, (y - .607) / .026) < 1)  # los dos emblemas de Ford
-    pinta = paso(.45, .65, metal) * (1 - np.where(pegatina, paso(.12, .20, satura), paso(.16, .30, satura))) * paso(45, 105, clara) * ~(de | faro | piloto | matricula | ovalo)
+    pinta = paso(.45, .65, metal) * (1 - np.where(pegatina, paso(.12, .20, satura), np.where(cielo, paso(.36, .50, satura), paso(.16, .30, satura)))) * paso(45, 105, clara) * ~(de | faro | piloto | matricula | ovalo)
     luna = (1 - paso(.30, .50, metal)) * paso(25, 45, clara) * (y > .88) * ~de  # con el brillo a manchas del original, los reflejos salían rotos
     negro = (1 - paso(45, 105, clara)) * paso(.3, .6, metal); mezcla = lambda k, valor, a: k + (valor - k) * a
     M[..., 1] = mezcla(mezcla(M[..., 1], 96, pinta), 190, negro); M[..., 2] = mezcla(mezcla(M[..., 2], 108, pinta), 0, negro); M[..., 1] = mezcla(M[..., 1], 80, luna); M[..., 2] = mezcla(M[..., 2], 0, luna); M[..., 0] = 127.5 + 127.5 * pinta
+    C += (clara[..., None] * [.961, .996, 1.043] - C) * (pinta * cielo * paso(.06, .16, satura))[..., None]
     print('pintura, mediana', np.median(C[pinta > .9], 0).round())
     E = np.zeros_like(C); rojo = piloto & (y < .797) & (C[..., 0] > 70) & (C[..., 1] < .42 * C[..., 0]); E[rojo] = C[rojo]
-    return [jpeg(color, 4096, 86), jpeg(M, 2048, 82), jpeg(normal, 2048, 90), jpeg(E, 1024, 85)]
+    return [jpeg(C, 4096, 86), jpeg(M, 2048, 82), jpeg(N3, 2048, 90), jpeg(E, 1024, 85)]
 
 
 def escribir(ruta, mallas, nodos, imagenes):
@@ -136,7 +163,7 @@ if __name__ == '__main__':
     R = aligerar(V, unidad(Q / k), U, r, GOMA, .0012); W, suyas = tapacubos()
 
     z, d = estirar(P[:, 2]); F = np.stack([P[:, 0] * ANCHO, P[:, 1] * ALTO, z], 1); G = unidad(Q / np.stack([np.full(len(P), ANCHO), np.full(len(P), ALTO), d], 1))
-    ruedas = np.zeros(len(P), bool); ruedas[np.unique(I[es.any(1)])] = True
+    F, G, techo = alisar(F, G); ruedas = np.zeros(len(P), bool); ruedas[np.unique(I[es.any(1)])] = True
     B = aligerar(F, G, U, I[queda], TRIANGULOS, .004, .3); C, J = B[:3], B[3]; m = C[0][J].mean(1)
     piloto = (m[:, 2] > 1.75) & (m[:, 1] > .60) & (m[:, 1] < .86) & (np.abs(m[:, 0]) > .40)
     datos = np.array([len(C[0]), len(J)], '<u4').tobytes() + J.astype('<u4').tobytes() + C[0].tobytes() + np.hstack(C[1:]).astype('<f4').tobytes()
@@ -144,5 +171,5 @@ if __name__ == '__main__':
 
     mallas = [('carroceria', C, J[~piloto], 0), ('pilotos', C, J[piloto], 1), ('lejos', C, lejos, 0), ('goma', R[:3], R[3], 2), ('tapacubos', W[:3], W[3], 3)]
     nodos = [{'name': n, 'mesh': i} for i, (n, *_) in enumerate(mallas[:3])] + [{'name': 'caja', 'children': [0, 1, 2]}, {'name': 'goma', 'mesh': 3}, {'name': 'tapacubos', 'mesh': 4}, {'name': 'rueda_dd', 'children': [4, 5]}, {'name': 'orion', 'children': [3, 6]}]
-    destino = RAIZ / 'public/datos/orion.glb'; ims = texturas(F, U, im, ruedas) + suyas; escribir(destino, mallas, nodos, ims)
+    destino = RAIZ / 'public/datos/orion.glb'; ims = texturas(F, U, im, ruedas, techo) + suyas; escribir(destino, mallas, nodos, ims)
     print('carrocería', len(J), 'triángulos y', len(C[0]), 'vértices; goma', len(R[3]), 'y tapacubos', len(W[3]), '|', destino.stat().st_size // 1024, 'KB, imágenes', [len(i) // 1024 for i in ims])
