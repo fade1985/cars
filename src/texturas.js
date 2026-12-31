@@ -69,11 +69,6 @@ export const aplacado = () => conRelieve(512, 512, (g, w, h, alto) => { const r 
   for (let k = 0; k < 6; k++) for (let i = -1; i < 4; i++) { const v = 214 + r() * 34; g.fillStyle = alto ? gris(200) : `rgb(${v | 0},${v * .985 | 0},${v * .96 | 0})`; g.fillRect((i + (k % 2) / 2) * w / 4 + 1.2, k * h / 6 + 1.2, w / 4 - 2.4, h / 6 - 2.4); }
   for (let i = 0; i < 5000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.07)`; g.fillRect(r() * w, r() * h, 2, 2); } }, 1);
 export const lama = () => conRelieve(32, 256, (g, w, h, alto) => { for (let i = 0; i < 8; i++) for (let y = 0; y < 32; y++) { const t = y / 32, v = alto ? 255 * Math.sin(Math.min(1, t * 1.12) * 3.14) : t > .9 ? 120 : 214 + 40 * Math.sin(t * 3.14); g.fillStyle = gris(v); g.fillRect(0, i * 32 + y, w, 1); } }, 5);
-export const sillares = () => conRelieve(512, 512, (g, w, h, alto) => { // granito labrado con el llagueado claro
-  const r = azar(19); g.fillStyle = alto ? '#000' : '#d9d5ca'; g.fillRect(0, 0, w, h); const n = 7, H = h / n;
-  for (let k = 0; k < n; k++) for (let x = -r() * 60, fin = x + w; x < fin - 30;) { const a = Math.min(fin - x, 70 + r() * 90), v = 150 + r() * 46, t = r(); for (const d of [0, w]) { g.fillStyle = alto ? gris(v) : `rgb(${v * (1 + t * .06) | 0},${v * .97 | 0},${v * (.95 - t * .12) | 0})`; g.fillRect(x + d + 3, k * H + 3, a - 6, H - 6); } x += a; }
-  for (let i = 0; i < 6000; i++) { const v = r() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},.10)`; g.fillRect(r() * w, r() * h, 2, 2); }
-}, 1);
 export const ladrillo = () => conRelieve(256, 256, (g, w, h, alto) => { // blanco: el tono lo pone cada fachada
   const r = azar(16); g.fillStyle = alto ? '#000' : '#b9b4a8'; g.fillRect(0, 0, w, h); for (let k = 0; k < 24; k++) for (let i = -1; i < 7; i++) { const v = 205 + r() * 50 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect((i + (k % 2) / 2) * w / 6 + 1, k * h / 24 + 1, w / 6 - 2, h / 24 - 2); }
 }, .7);

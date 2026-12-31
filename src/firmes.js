@@ -1,13 +1,14 @@
-// Asfalto y gravilla de fotos escaneadas (tools/firmes.py). Se leen en metros del mundo, así que casan solos entre carreteras, cruces y arcenes.
+// Asfalto, gravilla y sillares de fotos escaneadas (tools/firmes.py). Los firmes se leen en metros del mundo, así que casan solos entre carreteras, cruces y arcenes.
 import * as THREE from 'three';
 
-const NOMBRES = ['asfalto', 'gastado', 'gravilla'], mapas = {}; // de cada uno, el color y su relieve: normal en RG y rugosidad en B
+const NOMBRES = ['asfalto', 'gastado', 'gravilla', 'sillar'], mapas = {}; // de cada uno, el color y su relieve: normal en RG y rugosidad en B
 for (const n of NOMBRES) { mapas[n] = { value: null }; mapas[n + 'R'] = { value: null }; }
 
 export async function cargarFirmes(movil) {
   const c = new THREE.TextureLoader(), lee = async (n, color) => { const t = await c.loadAsync(`./datos/firmes/${n}${movil ? '-512' : ''}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = movil ? 4 : 12; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
   await Promise.all(NOMBRES.flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })]));
 }
+export const sillares = () => ({ map: mapas.sillar.value, normalMap: mapas.sillarR.value }); // para deSillar, en muros.js
 export const colorAsfalto = () => mapas.asfalto.value;
 export const usarGravilla = (s) => { s.uniforms.gravilla = mapas.gravilla; s.uniforms.gravillaR = mapas.gravillaR; };
 
