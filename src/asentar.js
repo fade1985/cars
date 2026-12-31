@@ -7,7 +7,7 @@ export function asentar(mundo, datos) {
   mundo.calles.push(o);
   const sitio = (s, lat) => { const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
   o.sitio = sitio;
-  for (const [s0, s1, l] of D.llanos) for (let i = 0; i < v.n; i++) { // explanada a ras de la calzada, hasta `l` metros a cada lado
+  for (const [s0, s1, l] of v.medido ? [] : D.llanos) for (let i = 0; i < v.n; i++) { // explanada a ras de la calzada, hasta `l` metros a cada lado; donde se ha medido el terreno no hace falta
     const f = i * v.paso - s0, g = s1 - i * v.paso, k = Math.min(1, Math.max(0, 1 + Math.min(f, g) / 8)); if (k > 0) { v.llano[i] = Math.max(v.llano[i], l * k); v.influye[i] = Math.max(v.influye[i], (l + 3.5) * k); }
   }
   for (const [x, z] of D.quita) mundo.quitar(mundo.edificios.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); // huellas de los datos que no son una casa

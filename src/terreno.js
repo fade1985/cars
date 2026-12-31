@@ -1,6 +1,7 @@
 // Terreno en árbol de cuadrantes: cuanto más cerca de la cámara, malla más fina.
 import * as THREE from 'three';
 import { pradera, hojarasca, roquedo } from './texturas.js';
+import { enCalle } from './asentar.js';
 import { usarGravilla } from './firmes.js';
 import { NIEVE_PARS, usarNieve } from './nieve.js';
 let suelos; const pintados = () => suelos ||= { prado: { value: pradera() }, hojar: { value: hojarasca() }, roque: { value: roquedo() } }; // todas las zonas comparten los mismos dibujos
@@ -103,7 +104,7 @@ export class Terreno {
   #construir(o) {
     const n = SEG + 1, paso = o.lado / SEG, tot = n * n, pos = new Float32Array((tot + SEG * 4) * 3), nor = new Float32Array(pos.length), via = new Float32Array(tot + SEG * 4);
     const h = new Float32Array((n + 2) * (n + 2)), m = this.m;
-    for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) h[j * (n + 2) + i] = m.altura(o.x + (i - 1) * paso, o.z + (j - 1) * paso, paso);
+    for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) { const x = o.x + (i - 1) * paso, z = o.z + (j - 1) * paso; h[j * (n + 2) + i] = m.altura(x, z, paso) - (m.medida && paso < 3 && enCalle(m, x, z) === 2 ? .3 : 0); } // bajo los suelos pavimentados, hundido para que no asome
     let a = 1e9, b = -1e9;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const q = (j + 1) * (n + 2) + i + 1, k = j * n + i, y = h[q]; a = Math.min(a, y); b = Math.max(b, y);

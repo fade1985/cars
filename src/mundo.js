@@ -9,11 +9,11 @@ const CELDA = 40;
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Mundo {
-  constructor(json, relieve, mascaras, franja) {
+  constructor(json, relieve, mascaras, franja, cuneta) {
     Object.assign(this, json);
-    this.nm = this.n - 1; this.fino = null; this.medida = Object.values(json.carreteras).some(c => c.desvio); // carretera medida sobre la ortofoto, ver tools/calzada.mjs
+    this.nm = this.n - 1; this.fino = null; this.medida = Object.values(json.carreteras).some(c => c.desvio); // carretera medida con láser y ortofoto, ver docs/medir-una-ruta.md
     if (relieve) this.poner(relieve, mascaras, franja);
-    this.vias = Object.values(json.carreteras).map((c, k) => this.#via(c, k));
+    this.vias = Object.values(json.carreteras).map((c, k) => this.#via(c, k)); if (cuneta) this.#cunetas(cuneta);
     this.celdas = new Map();
     this.vias.forEach((v, k) => {
       for (let i = 0; i < v.n; i++) {
@@ -44,7 +44,10 @@ export class Mundo {
     for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) { const k = (Math.floor(e.x / CELDA) + p) * 4096 + Math.floor(e.z / CELDA) + q; let l = this.celdaCasas.get(k); if (!l) this.celdaCasas.set(k, l = []); l.push(e); }
   }
   quitar(e) { for (const l of [this.edificios, ...this.celdaCasas.values()]) { const i = l.indexOf(e); if (i >= 0) l.splice(i, 1); } }
-  poner(relieve, mascaras, franja) {
+  // cuneta.bin: por cada lado (izquierdo, derecho), punto de la vía medida y separación de SEPARA, centímetros sobre el borde del asfalto
+  #cunetas(d) { const v = this.vias.find(v => v.caida), k = v.n * SEPARA.length; v.cuneta = [d.subarray(0, k), d.subarray(k, 2 * k)]; }
+  poner(relieve, mascaras, franja, cuneta) {
+    if (cuneta) this.#cunetas(cuneta);
     if (franja) { this.fino = new Map(); for (let k = 1; k < franja.length; k += FINO.dato) this.fino.set(franja[k] * 4096 + franja[k + 1], franja.subarray(k + 2, k + FINO.dato)); }
     this.h = new Float32Array(relieve.length);
     for (let i = 0; i < relieve.length; i++) this.h[i] = relieve[i] * this.escala + this.hmin;
@@ -59,16 +62,17 @@ export class Mundo {
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = v.x[b] - v.x[a], dz = v.z[b] - v.z[a], l = Math.hypot(dx, dz);
       v.tx[i] = dx / l; v.tz[i] = dz / l;
     }
-    for (let i = 2; i < n - 2; i++) { // curvatura con signo: + gira a la derecha
-      const c1 = v.tx[i - 2] * v.tz[i + 2] - v.tz[i - 2] * v.tx[i + 2];
-      v.curva[i] = Math.asin(Math.max(-1, Math.min(1, c1))) / (4 * v.paso);
+    const K = v.cada = Math.max(1, Math.round(4 / v.paso)), e = 2 * K; // puntos por cada 4 m
+    for (let i = e; i < n - e; i++) { // curvatura con signo: + gira a la derecha
+      const c1 = v.tx[i - e] * v.tz[i + e] - v.tz[i - e] * v.tx[i + e];
+      v.curva[i] = Math.asin(Math.max(-1, Math.min(1, c1))) / (2 * e * v.paso);
     }
     v.largo = (n - 1) * c.paso;
     if (c.desvio) {
-      Object.assign(v, { medido: true, desvio: c.desvio, rayas: c.rayas, medio: Float32Array.from(c.medio) });
+      Object.assign(v, { medido: true, rayas: c.rayas, medio: Float32Array.from(c.medio), campo: new Float32Array(n), caida: c.caida.map(l => Float32Array.from(l, p => p / 1000)) }); // caida: metros que baja o sube la calzada por cada metro a la derecha, en la mitad izquierda y en la derecha
       for (let i = 0; i < n; i++) { let k = 1; for (const [a, b] of v.puentes) k = Math.min(k, suave(25, 60, Math.max(a - i * v.paso, i * v.paso - b, 0))); // junto a un puente el relieve es el del cauce tallado: allí, el terraplén ancho
-        v.llano[i] = (v.medio[i] + .6) * k + LLANO * (1 - k); v.influye[i] = (v.medio[i] + 2.4) * k + INFLUENCIA * (1 - k); }
-      const x = v.x.map((q, i) => q + v.tz[i] * c.desvio[i]), z = v.z.map((q, i) => q - v.tx[i] * c.desvio[i]), t = [0, 1].map(e => x.map((_, i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = x[b] - x[a], dz = z[b] - z[a]; return (e ? dz : dx) / Math.hypot(dx, dz); }));
+        v.campo[i] = k; v.llano[i] = (v.medio[i] + 4.6) * k + LLANO * (1 - k); v.influye[i] = (v.medio[i] + SEPARA.at(-1)) * k + INFLUENCIA * (1 - k); }
+      const x = v.x.map((q, i) => q + v.tz[i] * c.desvio[i] + v.tx[i] * c.avance[i]), z = v.z.map((q, i) => q - v.tx[i] * c.desvio[i] + v.tz[i] * c.avance[i]), t = [0, 1].map(e => x.map((_, i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = x[b] - x[a], dz = z[b] - z[a]; return (e ? dz : dx) / Math.hypot(dx, dz); }));
       v.viejo = { x, z, tx: t[0], tz: t[1] }; // eje sobre el que se anotaron las calles
     }
     return v;
@@ -80,6 +84,7 @@ export class Mundo {
     const tx = m(v.tx), tz = m(v.tz), l = Math.hypot(tx, tz);
     o.tx = tx / l; o.tz = tz / l;
     o.x = m(v.x) - o.tz * lat; o.z = m(v.z) + o.tx * lat; o.y = m(v.y); o.curva = m(v.curva);
+    if (v.caida && lat) { const a = m(v.medio); o.y += m(v.caida[lat < 0 ? 0 : 1]) * Math.max(-a, Math.min(a, lat)); } // peralte y bombeo; más allá del asfalto, la altura del borde
     return o;
   }
 
@@ -90,7 +95,7 @@ export class Mundo {
   anotado(v, s, lat = 0, o = {}) {
     if (!v.medido) return this.punto(v, s, lat, o);
     const a = Math.abs(lat), m = this.semi(v, s); if (a <= ANCHO) return this.punto(v, s, lat * m / ANCHO, o);
-    this.punto(v, s, 0, o); const f = Math.min(v.n - 1.001, Math.max(0, s / v.paso)), i = Math.floor(f), t = f - i, w = v.viejo, M = (A) => A[i] + (A[i + 1] - A[i]) * t, vx = M(w.tx), vz = M(w.tz), g = lat > 0 ? 1 : -1;
+    const yb = this.punto(v, s, Math.sign(lat) * m, o).y; this.punto(v, s, 0, o); o.y = yb; const f = Math.min(v.n - 1.001, Math.max(0, s / v.paso)), i = Math.floor(f), t = f - i, w = v.viejo, M = (A) => A[i] + (A[i + 1] - A[i]) * t, vx = M(w.tx), vz = M(w.tz), g = lat > 0 ? 1 : -1;
     const dx = M(w.x) - vz * lat - o.x, dz = M(w.z) + vx * lat - o.z, k = suave(ANCHO, 5.4, a), l = Math.max(m + Math.min(1.1, (a - ANCHO) * .7), (m + a - ANCHO) * (1 - k) + g * (dz * o.tx - dx * o.tz) * k), e = (dx * o.tx + dz * o.tz) * k;
     o.x += o.tx * e - o.tz * l * g; o.z += o.tz * e + o.tx * l * g; o.lat = l * g; const tx = o.tx * (1 - k) + vx * k, tz = o.tz * (1 - k) + vz * k, h = Math.hypot(tx, tz); o.tx = tx / h; o.tz = tz / h; return o;
   }
@@ -120,7 +125,7 @@ export class Mundo {
       const v = this.vias[(c / 100000) | 0], i = c % 100000;
       const dx = x - v.x[i], dz = z - v.z[i], d2 = dx * dx + dz * dz;
       if (d2 > lim) continue;
-      if (!g || c - ult > 6) r.push(g = { v, i, d2 }); else if (d2 < g.d2) { g.i = i; g.d2 = d2; }
+      if (!g || c - ult > 6 * v.cada) r.push(g = { v, i, d2 }); else if (d2 < g.d2) { g.i = i; g.d2 = d2; }
       ult = c;
     }
     for (const p of r) {
@@ -131,6 +136,7 @@ export class Mundo {
         const qx = x - ax - ex * t, qz = z - az - ez * t, d = Math.hypot(qx, qz);
         if (d < mejor) { mejor = d; p.d = d; p.s = (i + t) * v.paso; p.y = v.y[i] + (v.y[i + 1] - v.y[i]) * t; p.lat = (ex * qz - ez * qx) > 0 ? d : -d; p.m = v.medio[i] + (v.medio[i + 1] - v.medio[i]) * t; }
       }
+      if (v.caida) { const f = Math.min(v.n - 1.001, p.s / v.paso), i = f | 0, c = v.caida[p.lat < 0 ? 0 : 1]; p.y += (c[i] + (c[i + 1] - c[i]) * (f - i)) * Math.max(-p.m, Math.min(p.m, p.lat)); }
     }
     return r;
   }
@@ -142,22 +148,31 @@ export class Mundo {
     return y;
   }
 
+  // Lo que sube o baja el terreno a `u` metros del asfalto, medido con láser. Junto a los puentes no cuenta, que allí manda el cauce tallado
+  #orilla(p, u) {
+    const v = p.v; if (!v.cuneta || u <= 0) return 0; const S = SEPARA, n = S.length, f = Math.min(v.n - 1.001, p.s / v.paso), i = f | 0, t = f - i, d = v.cuneta[p.lat < 0 ? 0 : 1];
+    let k = 1; while (k < n - 1 && S[k] < u) k++; const w = Math.min(1, (u - S[k - 1]) / (S[k] - S[k - 1])), h = (i) => d[i * n + k - 1] + (d[i * n + k] - d[i * n + k - 1]) * w;
+    return (h(i) * (1 - t) + h(i + 1) * t) / 100 * (v.campo[i] + (v.campo[i + 1] - v.campo[i]) * t);
+  }
+
   // Altura del suelo pisable. En los puentes, el tablero va por el aire y debajo queda el relieve. `malla` > 0 hunde el terreno bajo la calzada para que no asome.
   altura(x, z, malla = 0) {
     const base = this.relieve(x, z), l = this.cerca(x, z);
-    let a = 0, sw = 0, sh = 0, borde = 1e9, tope = 1e9; // borde: metros hasta el asfalto
+    let a = 0, sw = 0, sh = 0, borde = 1e9, tope = 1e9, real = 0; // borde: metros hasta el asfalto
     for (const p of l) {
       const I = p.v.influye[p.i]; if (p.d > I) continue;
       const aire = enPuente(p.v, p.s); if (aire && p.d < 7) { if (!malla && p.d < tablero(p.v, p.i)) return p.y; tope = Math.min(tope, p.y - 1.1); }
       if (aire === 1) continue;
       const ai = (1 - suave(p.v.llano[p.i], I, p.d)) * (1 - aire), e = Math.max(0, p.d - p.m - 1.6), w = (ai + 1e-4) / (e * e + .05);
-      if (ai > a) a = ai; sw += w; sh += w * p.y; if (p.d - p.m < borde) borde = p.d - p.m;
+      if (ai > a) a = ai; const u = p.d - p.m; let y = p.y + this.#orilla(p, u);
+      if (malla && p.v.cuneta) { const r = malla * .6; y += (Math.min(y, p.y + this.#orilla(p, u - r), p.y + this.#orilla(p, u + r), p.y + this.#orilla(p, u - r / 2), p.y + this.#orilla(p, u + r / 2)) - y) * (1 - suave(3.4, 5, u)); } // la malla del terreno es más basta que la cuneta: que no la tape
+      sw += w; sh += w * y; if (u < borde) { borde = u; real = p.v.cuneta ? p.v.campo[p.i] : 0; }
     }
     if (!sw) return Math.min(base, tope);
     const via = sh / sw;
     let y = base + (via - base) * a;
     if (malla) y -= (.18 + (malla > 3 ? malla * .1 : 0)) * (1 - suave(1.6 + malla * .25, 2.6 + malla * .8, borde));
-    return Math.min(tope, y - .1 * suave(.2, 1.2, borde) * a);
+    return Math.min(tope, y - .1 * (1 - real) * suave(.2, 1.2, borde) * a);
   }
 
   casasCerca(x, z) { return this.celdaCasas.get(Math.floor(x / CELDA) * 4096 + Math.floor(z / CELDA)) || NADA; }
@@ -167,7 +182,8 @@ export class Mundo {
     return m[j * this.nm + i] / 255;
   }
 }
-const NADA = [], AUX = {}, FINO = { lado: 64, paso: 2, n: 33, dato: 2 + 33 * 33 }; // franja.bin, ver tools/calzada.mjs
+const NADA = [], AUX = {}, FINO = { lado: 64, paso: 2, n: 33, dato: 2 + 33 * 33 }; // franja.bin, ver tools/medir/
+export const SEPARA = [0, .25, .5, .75, 1, 1.5, 2, 2.5, 3, 4, 5, 6]; // metros desde el asfalto a los que se midió el terreno, ver cuneta.bin
 export const tablero = (v, i) => v.medido ? v.medio[i] + 1.5 : 4.6; // medio ancho del tablero de los puentes
 export const riel = (v, i) => v.medio[i] + (v.medido && v.puentes.some(([a, b]) => i * v.paso > a - 14 && i * v.paso < b + 14) ? 1.15 : .85); // del eje al quitamiedos; en el puente medido queda por fuera de la acera
 // 0 en tierra, 1 sobre el vano; entre medias, los estribos
@@ -182,8 +198,8 @@ export function cargarZonas(aviso = () => {}) {
   }));
 }
 export async function cargarRelieve({ mundo, dir, medidos }, aviso = () => {}) {
-  const [r, m, l, a, f] = await Promise.all(['relieve.bin', 'mascaras.bin', 'horizonte.bin', ...(medidos ? ['arboles.bin', 'franja.bin'] : [])].map(f => pedir(dir + f, 'arrayBuffer', aviso)));
-  mundo.poner(new Uint16Array(r), new Uint8Array(m), f && new Int16Array(f)); mundo.hLejos = new Uint16Array(l); if (a) mundo.medidos = leerMedidos(new Uint16Array(a));
+  const [r, m, l, a, f, c] = await Promise.all(['relieve.bin', 'mascaras.bin', 'horizonte.bin', ...(medidos ? ['arboles.bin', 'franja.bin', 'cuneta.bin'] : [])].map(f => pedir(dir + f, 'arrayBuffer', aviso)));
+  mundo.poner(new Uint16Array(r), new Uint8Array(m), f && new Int16Array(f), c && new Int16Array(c)); mundo.hLejos = new Uint16Array(l); if (a) mundo.medidos = leerMedidos(new Uint16Array(a));
 }
 
 // Azar repetible: el mismo árbol siempre en el mismo sitio

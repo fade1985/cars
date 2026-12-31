@@ -11,7 +11,7 @@ import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
 
 const lee = (f) => readFileSync(new URL('../public/datos/' + f, import.meta.url));
 const entero = (b) => new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
-const zonas = ZONAS.map(({ dir, detalle, medidos }) => { const b = lee(dir + 'relieve.bin'), m = new Mundo(JSON.parse(lee(dir + 'mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee(dir + 'mascaras.bin')), medidos && entero(lee(dir + 'franja.bin'))); for (const d of detalle || []) asentar(m, d); return m; });
+const zonas = ZONAS.map(({ dir, detalle, medidos }) => { const b = lee(dir + 'relieve.bin'), m = new Mundo(JSON.parse(lee(dir + 'mundo.json')), new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), new Uint8Array(lee(dir + 'mascaras.bin')), medidos && entero(lee(dir + 'franja.bin')), medidos && entero(lee(dir + 'cuneta.bin'))); for (const d of detalle || []) asentar(m, d); return m; });
 const mundo = zonas[0], rutas = zonas.flatMap(m => m.rutas.map(r => [r, m]));
 
 test('las rutas miden unos 5 km', () => {
@@ -28,9 +28,11 @@ test('el suelo coincide con la calzada y la malla queda por debajo', () => {
 
 test('la carretera a San Miguel tiene el ancho y el relieve medidos', () => {
   const m = zonas[1], v = m.rutas[0].via, q = {}, de = (a, b) => Array.from(v.medio.slice(a / v.paso | 0, b / v.paso | 0));
-  assert.ok(de(110, 3270).every(a => a > 2.4 && a < 2.7), 'unos 5 m de asfalto'); assert.ok(de(20, 80).every(a => a > 3), 'la plaza, más ancha'); assert.ok(Math.min(...de(3500, 3560)) < 2, 'el estrechamiento de Riego');
+  assert.ok(de(850, 2580).every(a => a > 2.45 && a < 3.1), 'unos 5,4 m de asfalto hasta Barrio'); assert.ok(de(2660, 3330).every(a => a > 1.9 && a < 2.5), 'y unos 4,6 m desde allí'); assert.ok(de(20, 80).every(a => a > 3) && de(700, 760).every(a => a > 2.95), 'la plaza y la calle Barrero, más anchas'); assert.ok(Math.min(...de(3500, 3560)) < 2, 'el estrechamiento de Riego');
   assert.equal(m.semi(zonas[0].rutas[0].via, 500), zonas[0].rutas[0].via.medio[0]); assert.ok(m.fino.size > 200);
   const y = (s, l) => { m.punto(v, s, l, q); return m.altura(q.x, q.z) - q.y; }; assert.ok(y(3070, 8) > 1.5 && y(3070, -10) < -.7, 'en el robledal, talud a la derecha y caída a la izquierda');
+  assert.ok(y(600, 6) > 2, 'el talud de roca de la calle Barrero'); assert.ok(y(2700, -5) < -.3, 'la cuneta pasado el cruce de Barrio');
+  const cae = (s) => m.punto(v, s, 2).y - m.punto(v, s, -2).y; let mayor = 0; for (let s = 30; s < 4540; s += 5) { mayor = Math.max(mayor, Math.abs(cae(s)) / 4); assert.ok(Math.abs(cae(s)) / 4 < .14, `peralte imposible en s=${s}`); } assert.ok(mayor > .05, 'las curvas llevan peralte');
   for (let s = 10; s < 4690; s += 7) for (const l of [-3.4, 3.4]) { const p = m.anotado(v, s, l), c = m.cerca(p.x, p.z, 8).filter(c => c.v === v).sort((a, b) => a.d - b.d)[0]; assert.ok(Math.abs(c.d - c.m) < .1, `el borde anotado cae en el borde: s=${s}`); }
 });
 

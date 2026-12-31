@@ -77,15 +77,15 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `tools/`: generación de `public/datos/` a partir de datos abiertos. Solo hace falta para cambiar las zonas (`lago` y `lomba`) o sus rutas:
 
 ```bash
-pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba && python3 tools/preparar.py lomba && python3 tools/arboles.py lomba && node tools/calzada.mjs
+pip install -r tools/requirements.txt && python3 tools/extraer_overture.py lomba && python3 tools/preparar.py lomba && python3 tools/arboles.py lomba && python3 tools/medir/medir.py lomba
 ```
 
 ## Datos y licencias
 
 - Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps.
 - Color del suelo y bosque: contiene datos modificados de Copernicus Sentinel 2026.
-- Relieve de la zona de San Miguel (`lomba`): modelos digitales del terreno MDT02 y MDT05 del Instituto Geográfico Nacional (LiDAR-PNOA), CC-BY 4.0 scne.es, los mismos que consulta Iberpix. La altitud de las carreteras sale del de 2 m.
-- Eje, anchura, rayas y arcenes de la ZA-P-2667 (El Puente a San Miguel): medidos sobre la ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es. Están en `tools/eje_lomba.json`; `tools/calzada.mjs` los aplica al trazado de OpenStreetMap y guarda en `franja.bin` el relieve de 2 m junto a la carretera.
+- Relieve de la zona de San Miguel (`lomba`): modelos digitales del terreno MDT02 y MDT05 del Instituto Geográfico Nacional (LiDAR-PNOA), CC-BY 4.0 scne.es, los mismos que consulta Iberpix. La altitud de las demás carreteras sale del de 2 m.
+- Trazado, anchura, altitud, peralte, cunetas y taludes de la ZA-P-2667 (El Puente a San Miguel): obra derivada de LiDAR-PNOA-cob3 2022-2025 CC-BY 4.0 scne.es y de la ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es. Los mide `tools/medir/medir.py`; el método, para esta y las siguientes rutas, está en [docs/medir-una-ruta.md](docs/medir-una-ruta.md).
 - Foto del mapa del menú: ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es, retocada con el sombreado del relieve. La genera `python3 tools/fondo.py`.
 - Árboles de El Puente a San Miguel: altura de la vegetación MDSnV025 (LiDAR-PNOA) y ortofoto PNOA del Instituto Geográfico Nacional, CC-BY 4.0 scne.es.
 - Asfalto y gravilla: Asphalt Pit Lane, Asphalt 02 y Gravel Ground 01 de [Poly Haven](https://polyhaven.com), CC0.

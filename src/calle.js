@@ -166,9 +166,9 @@ function cruce(o, m, v, [s0, s1, l0, l1]) {
 }
 function solado(o, m, v, [s0, s1, l0, l1, mat]) {
   if (mat === 'cruce') return cruce(o, m, v, [s0, s1, l0, l1]);
-  const ns = Math.ceil((s1 - s0) / 2), nl = Math.max(1, Math.ceil((l1 - l0) / 1.5)), q = {}, alta = mat === 'acera' || mat === 'hormigon', alza = alta ? .13 : .03, izq = Math.abs(l0) > Math.abs(l1);
+  const ns = Math.ceil((s1 - s0) / 2), nl = Math.max(1, Math.ceil((l1 - l0) / (v.medido ? .75 : 1.5))), q = {}, alta = mat === 'acera' || mat === 'hormigon', alza = alta ? .13 : .03, asienta = v.medido && alta ? -.1 : 0, izq = Math.abs(l0) > Math.abs(l1);
   if (mat === 'hormigon') mat = 'cemento'; // acera de cemento alisado, con el mismo bordillo
-  const P = (i, j, baja = 0) => { const s = s0 + (s1 - s0) * i / ns, l = l0 + (l1 - l0) * j / nl; m.anotado(v, s, l, q); const t = Math.min(1, Math.max(0, (Math.abs(l) - 3.6))); return [q.x, Math.max(m.altura(q.x, q.z) + .1 * t, Math.abs(l) < (v.medido ? 4.6 : 6) ? q.y - .02 : -1e9) + alza - baja, q.z]; };
+  const P = (i, j, baja = 0) => { const s = s0 + (s1 - s0) * i / ns, l = l0 + (l1 - l0) * j / nl; m.anotado(v, s, l, q); const t = Math.min(1, Math.max(0, (Math.abs(l) - 3.6))); return [q.x, Math.max(m.altura(q.x, q.z) + (v.medido ? asienta : .1 * t), Math.abs(l) < (v.medido ? 4.6 : 6) ? q.y - .02 : -1e9) + alza - baja, q.z]; };
   o.origen(0, 0, 0, 0); const U = (i, j) => [(s0 + (s1 - s0) * i / ns), (l0 + (l1 - l0) * j / nl)], c = [1, 1, 1];
   for (let i = 0; i < ns; i++) { for (let j = 0; j < nl; j++) o.poli(mat, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)].reverse());
     o.poli(mat, [P(i, 0), P(i + 1, 0), P(i + 1, 0, .4), P(i, 0, .4)], c); o.poli(mat, [P(i, nl), P(i, nl, .4), P(i + 1, nl, .4), P(i + 1, nl)], c); }

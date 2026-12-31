@@ -1,0 +1,60 @@
+# Medir una ruta
+
+Cómo se copia una carretera real: curvas, anchura, altitud, peraltes, cunetas y taludes. Es el método de El Puente a San Miguel y el que hay que usar en las siguientes. Primero la forma; las texturas y el decorado van después.
+
+## De dónde sale cada cosa
+
+| Qué | Fuente | Precisión |
+|---|---|---|
+| Altitud, peralte, bombeo, cunetas y taludes | Láser aéreo LiDAR-PNOA, 3ª cobertura (2025, 5 puntos por m²) | 1,5 cm |
+| Eje | Raya central en el láser y en la ortofoto PNOA; donde no se ve, el centro entre los dos bordes del asfalto | 3 cm donde hay raya; hasta medio metro bajo árboles |
+| Anchura | Línea blanca del borde, en la ortofoto y en el láser | 10 cm |
+| Qué hay en cada sitio, y comprobar | Google Street View y la vista de satélite | solo para mirar |
+
+OpenStreetMap solo da el punto de partida: se deja muchas curvas pequeñas. De Google no se copia ninguna medida ni imagen, por licencia y porque el IGN es más exacto.
+
+## Pasos
+
+1. **Bajar el láser.** En la [página de la 3ª cobertura](https://centrodedescargas.cnig.es/CentroDescargas/lidar-tercera-cobertura) del CNIG se buscan los cuadrados de 1 × 1 km que pisa la ruta. El nombre lleva la esquina noroeste en km UTM: `PNOA_2025_CYL_692-4661_H29_NPC01.LAZ`. Tiene captcha, así que los baja una persona. Pesan unos 70 MB cada uno y no van al repositorio.
+2. **Crear la zona**, si es nueva, con los comandos del README, hasta `preparar.py`.
+3. **Crear `tools/medir/<zona>.json`** copiando el de `lomba`, con `mano`, `fijas` y `limites` vacíos.
+4. **Medir:** `python3 tools/medir/medir.py <zona>`. Son unos dos minutos la primera vez. Lo ya bajado y la nube recortada se guardan en `tools/cache/<zona>/medir/`; si cambian los LAZ, se borra `nube.npy`.
+5. **Revisar toda la vía a ojo:** `python3 tools/medir/medir.py <zona> ver 0 90 180 …` dibuja cada 90 m la ortofoto de hoy, la de 2014, el brillo del láser y su altura, con el eje y los bordes medidos en rojo. Donde el rojo no siga la carretera, se corrige en el JSON.
+6. **Repetir** con lo corregido: `medir.py <zona> eje perfil escribir comprobar`. Son unos segundos.
+7. **Comparar con Street View:** `node tools/medir/parejas.mjs <zona> 640 1700 …` da el mismo punto y rumbo en Street View y en el juego. Mirar sobre todo pueblos, cruces, curvas bajo árboles y estrechamientos.
+8. **Anotar las rayas** (`rayas` en el JSON) mirando la ortofoto y Street View.
+9. **Pasar las pruebas** (`npm test`) y conducirla entera.
+
+## El archivo de la ruta
+
+Todo va en metros desde el principio de la vía (`s`) y metros a la derecha (`lat`), **sobre la vía de partida**, que queda guardada en `partida_<zona>.json`. No se borra: si se rehace, las correcciones a mano dejan de casar.
+
+- `ref`, `ini`, `fin`: vía y tramo de la ruta. `laz`: dónde están los archivos del láser.
+- `busca`: hasta cuántos metros del eje de partida se busca la raya en la foto (1,3 si no se dice). Con un trazado de OpenStreetMap sin corregir hace falta más.
+- `mano`: listas de `[s, lat]` por donde pasa el eje donde ni la raya ni los bordes se ven bien (árboles, cruces, plazas).
+- `linea.limites`: `[s0, s1, mín, máx]` de la distancia del eje a la línea blanca. `linea.fijas`: `[s0, s1, valor]` o `[s0, s1, desde, hasta]`. Ahora mismo los límites separan la carretera ancha de la estrecha.
+- `rayas.eje`: `[s0, s1, raya]`, con 0 sin raya, 1 discontinua (lo normal) y 2 continua. `rayas.borde`: `[s0, s1, lado, raya]`, con lado -1 izquierda, 1 derecha y 0 los dos; lo normal es continua. `rayas.claro`: donde el asfalto pasa de oscuro a claro.
+
+## Lo que se escribe
+
+- `mundo.json`: la vía cada 2 m, con `medio` (medio ancho del asfalto) y `caida` (pendiente hacia la derecha a cada lado del eje, en milésimas). `desvio` y `avance` llevan del eje nuevo al de antes, sobre el que están anotadas las calles y las casas.
+- `cuneta.bin`: altura del suelo respecto al borde del asfalto, a 12 distancias de 0 a 6 m, a cada lado.
+- `franja.bin`: suelo de 2 m a menos de 50 m de la vía.
+
+## Lo que ya nos ha engañado
+
+- **La ortofoto y el láser no casan bajo los árboles**, hasta medio metro. Manda el láser.
+- **El láser no trae el agua ni los tableros de los puentes** como suelo: ahí se conserva lo tallado a mano.
+- **Un peralte del 12 % puede ser real.** En la plaza de Riego lo es: miles de puntos lo confirman.
+- **Las casas estaban colocadas sobre el eje viejo.** Al mover la vía, alguna queda dentro: se recoloca con la fachada que se ve en el láser.
+- **Street View engaña con las anchuras**, porque su gran angular estira los lados. Sirve para ver formas, no para medir.
+- **Cuidado con partir de los datos ya medidos.** Por eso existe `partida_<zona>.json`: todo se calcula siempre desde ahí.
+
+## Resultado en El Puente a San Miguel
+
+`comprobar` compara lo que lee el juego con el láser:
+
+- Altura del asfalto: 1,4 cm de diferencia mediana y 4 cm en el peor 5 % de 98.500 puntos.
+- Raya central: 2,5 cm de mediana y 17 cm en el peor 10 %, en los 3,5 km donde se ve.
+- El eje se movió 7 cm de mediana y 2,35 m como mucho (la curva del km 3,05, bajo árboles).
+- Quedan 33 m sin ninguna pista del eje, interpolados, y 64 m con pocos puntos de altura.

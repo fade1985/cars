@@ -46,24 +46,25 @@ function gastar(mat, ruido, medida) {
 function rayasEn(v, s) {
   let eje = 1, bi = 2, bd = 2, r = v.rayas; for (const [a, b, e] of r.eje) if (s >= a && s < b) eje = e;
   for (const [a, b, lado, t] of r.borde) if (s >= a && s < b) { if (lado <= 0) bi = t; if (lado >= 0) bd = t; }
-  return [eje, bi, bd, s < r.claro ? .1 : .38];
+  return [eje, bi, bd, .12];
 }
 // Arcén y cuneta de una vía medida, siguiendo el terreno de verdad: metros desde el asfalto, altura, grava y nieve. Llega hasta donde la malla del terreno deja de ir hundida
-const CUNETA = [[-.1, -.012, 1, 0], [.7, -.03, .9, .05], [1.5, -.035, .6, .62], [2.5, -.035, .25, .5], [3.8, -.035, 0, .1], [4.9, -.03, 0, 0], [5.8, -.7, 0, 0]], ARCEN = [[3.3, -.012, 1, 0], [4.1, -.05, 1, .05], [5.2, -.12, .45, .62], [6.1, -.16, .1, .5], [7, -.7, 0, .1]]; // lo último, altura del montón de nieve
+const CUNETA = [[-.1, -.012, 1, 0], [.25, -.01, .96, .02], [.5, 0, .92, .04], [.75, 0, .88, .08], [1, 0, .78, .25], [1.5, 0, .6, .62], [2, 0, .42, .58], [2.5, 0, .25, .5], [3, 0, .15, .32], [4, 0, 0, .1], [5, 0, 0, 0], [5.9, -.7, 0, 0]], ARCEN = [[3.3, -.012, 1, 0], [4.1, -.05, 1, .05], [5.2, -.12, .45, .62], [6.1, -.16, .1, .5], [7, -.7, 0, .1]]; // lo último, altura del montón de nieve
 export function crearVias(mundo, grupo, matSuelo, ruido) {
   const material = (medida) => calzada(gastar(new THREE.MeshStandardMaterial({ map: colorAsfalto(), roughness: 1, envMapIntensity: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ruido, medida)), normal = material(false), medida = mundo.medida && material(true);
   normal.customProgramCacheKey = () => 'calzada sin medir'; if (medida) medida.customProgramCacheKey = () => 'calzada medida';
   for (const v of mundo.vias) {
     const mat = v.medido ? medida : normal, perf = v.medido ? CUNETA : ARCEN, C = perf.length, trazo = [], tinta = [];
-    const TR = 60, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012; // cada ramal, un pelo por debajo de la carretera de la que sale
+    const TR = 60 * v.cada, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012; // cada ramal, un pelo por debajo de la carretera de la que sale
     for (let a = ini; a < v.n - 1; a += TR) {
       const b = Math.min(v.n - 1, a + TR), p = [], u = [], n = [], idx = [], q = {}; let desde = a; trazo.length = tinta.length = 0;
       for (let i = a; i <= b; i++) {
         const s = i * v.paso, A = v.medio[i], ry = v.medido && rayasEn(v, s);
-        for (const [lat, baja, uu] of [[-A - .12, -.12, -.01], [-A, .02, .0], [0, .05, .5], [A, .02, 1], [A + .12, -.12, 1.01]]) {
+        const c = v.caida, g = c ? (v.y[Math.min(v.n - 1, i + 1)] - v.y[Math.max(0, i - 1)]) / (2 * v.paso) : 0;
+        for (const [lat, baja, uu] of [[-A - .12, -.12, -.01], [-A, .02, .0], [0, c ? .02 : .05, .5], [A, .02, 1], [A + .12, -.12, 1.01]]) {
           if (ry) { trazo.push(lat, s, A, s < v.rayas.claro ? 0 : 1); tinta.push(...ry); }
           mundo.punto(v, s, lat, q); if (ini && i === ini) { q.x -= q.tx * 7; q.z -= q.tz * 7; } // el ramal arranca metido bajo la principal
-          p.push(q.x, q.y + baja - hunde, q.z); u.push(uu, s / 12); n.push(0, 1, 0);
+          p.push(q.x, q.y + baja - hunde, q.z); u.push(uu, s / 12); if (!c) n.push(0, 1, 0); else { const w = lat < 0 ? c[0][i] : lat > 0 ? c[1][i] : (c[0][i] + c[1][i]) / 2, a = q.tz * w - q.tx * g, e = -q.tx * w - q.tz * g, l = Math.hypot(a, 1, e); n.push(a / l, 1 / l, e / l); } // la luz nota la cuesta y el peralte
         }
         if (i < b) { const k = (i - a) * 5; for (let c = 0; c < 4; c++) idx.push(k + c, k + c + 1, k + c + 5, k + c + 1, k + c + 6, k + c + 5); }
       }
@@ -78,7 +79,7 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
           const acera = v.medido && aire && mundo.punto(v, s, l * (v.medio[i] + .7), q) && enCalle(mundo, q.x, q.z) === 2;
           if (v.medido) for (const [oo, y, gr, nv] of perf) { // cada punto a la altura del terreno; hundido si le toca un suelo pavimentado u otra carretera
             const pega = aire ? tablero(v, i) - .1 : 99, o = Math.min(v.medio[i] + oo, pega); mundo.punto(v, s, l * o, q); const x = q.x, z = q.z, h = oo < 0 || o === pega ? q.y : mundo.altura(x, z);
-            ap.push(x, h + y - (oo > 0 && mundo.cerca(x, z, 6).some(p => p.v !== v && p.d < p.m + .4) ? .3 : oo > .3 && (acera || enCalle(mundo, x, z) === 2) ? .1 : 0), z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0);
+            ap.push(x, h + y - (oo > 0 && mundo.cerca(x, z, 6).some(p => p.v !== v && p.d < p.m + .4) ? .3 : oo > .3 && (acera || enCalle(mundo, x, z) === 2) ? .25 : 0), z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0);
           } else for (const [oo, y, gr, nv] of perf) { const o = aire ? Math.min(oo, tablero(v, i) - .1) : oo; mundo.punto(v, i * v.paso, l * o, q); ap.push(q.x, q.y + y - hunde - (oo > 4 ? boca : 0), q.z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0); }
           if (i < b) { const k = (i - desde) * C; for (let c = 0; c < C - 1; c++) l > 0 ? ai.push(k + c, k + c + 1, k + c + C, k + c + 1, k + c + C + 1, k + c + C) : ai.push(k + c, k + c + C, k + c + 1, k + c + 1, k + c + C, k + c + C + 1); } }
         for (let i = desde; i <= b; i++) { mundo.punto(v, i * v.paso, 0, q); const f = i - desde, F = b - desde; // inclinación del montón a lo ancho y a lo largo
@@ -96,8 +97,8 @@ function quitamiedos(mundo, grupo) {
   for (const v of mundo.vias) {
     v.rail = { '-1': new Uint8Array(v.n), '1': new Uint8Array(v.n) };
     for (const l of [-1, 1]) {
-      const r = v.rail[l], q = {};
-      for (let i = 3; i < v.n - 3; i++) {
+      const r = v.rail[l], q = {}, K = v.cada;
+      for (let i = 3 * K; i < v.n - 3 * K; i++) {
         const s = i * v.paso; mundo.punto(v, s, l * 17, q); const cae = mundo.punto(v, s).y - mundo.altura(q.x, q.z);
         const fuera = -l * v.curva[i]; // curva que echa el coche hacia este lado
         if (cae > (fuera > .008 ? 3.2 : 5)) r[i] = 1;
@@ -105,16 +106,16 @@ function quitamiedos(mundo, grupo) {
       }
       for (const [a, b] of v.puentes) r.fill(1, Math.max(0, Math.floor((a - 12) / v.paso)), Math.ceil((b + 12) / v.paso));
       const lista = Array.from(r); // rellena huecos y quita tramos sueltos
-      for (let i = 0; i < v.n; i++) { let c = 0; for (let k = -6; k <= 6; k++) c += lista[i + k] === 1; r[i] = lista[i] !== 2 && c >= 6 ? 1 : 0; }
+      for (let i = 0; i < v.n; i++) { let c = 0; for (let k = -6 * K; k <= 6 * K; k++) c += lista[i + k] === 1; r[i] = lista[i] !== 2 && c >= 6 * K ? 1 : 0; }
       let i = 0; while (i < v.n) {
         if (!r[i]) { i++; continue; } let j = i; while (j < v.n && r[j]) j++;
-        if (j - i < 7) { r.fill(0, i, j); i = j; continue; }
+        if (j - i < 7 * K) { r.fill(0, i, j); i = j; continue; }
         const p = [], idx = [], perf = [[0, .78], [.07, .7], [0, .62], [.07, .53], [0, .45]];
         for (let k = i; k < j; k++) {
           const punta = k === i || k === j - 1 ? -.55 : 0;
           for (const [o, y] of perf) { mundo.punto(v, k * v.paso, l * (riel(v, k) - o), q); p.push(q.x, q.y + y + punta, q.z); }
           if (k < j - 1) { const b = (k - i) * 5; for (let c = 0; c < 4; c++) idx.push(b + c, b + c + 1, b + c + 5, b + c + 1, b + c + 6, b + c + 5); }
-          mundo.punto(v, k * v.paso, l * (riel(v, k) + .08), q); postes.push(q.x, q.y + punta, q.z);
+          if ((k - i) % K === 0) { mundo.punto(v, k * v.paso, l * (riel(v, k) + .08), q); postes.push(q.x, q.y + punta, q.z); }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
         const m = new THREE.Mesh(g, acero); m.castShadow = true; grupo.add(m); i = j;

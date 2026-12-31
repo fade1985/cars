@@ -3,7 +3,7 @@ import { sombrear } from './mapa.js';
 const $ = (i) => document.getElementById(i);
 export const km = (m) => (m / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const crono = (t) => { const d = Math.floor(t * 10 + 1e-6), m = Math.floor(d / 600); return `${m}:${String(Math.floor(d % 600 / 10)).padStart(2, '0')},${d % 10}`; };
-const traza = (r, tol = 8) => { const v = r.via, l = []; for (let i = Math.round(r.ini / v.paso); i < r.fin / v.paso; i += tol) l.push(`${v.x[i].toFixed(0)} ${v.z[i].toFixed(0)}`); return 'M' + l.join('L'); };
+const traza = (r, tol = 8) => { const v = r.via, l = []; for (let i = Math.round(r.ini / v.paso); i < r.fin / v.paso; i += tol * v.cada) l.push(`${v.x[i].toFixed(0)} ${v.z[i].toFixed(0)}`); return 'M' + l.join('L'); };
 const alturas = (r, n = 120) => Array.from({ length: n + 1 }, (_, i) => r.via.y[Math.min(r.via.n - 1, Math.round((r.ini + (r.fin - r.ini) * i / n) / r.via.paso))]);
 
 // Tiempo que hace: 'seca' (despejado) o 'nevada'. Solo cambia lo que se ve, no el agarre

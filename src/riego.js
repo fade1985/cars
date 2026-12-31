@@ -64,7 +64,7 @@ export const RIEGO = {
     { en: [-1202.4, 260.5], mira: [-.5, 1], muro: 'piedra', plantas: ['v.p', 'v.v'], tejado: 'dos' },
     { en: [-1215, 273.9], ocupa: [6.6, 6], mira: [-1, 1], muro: 'piedra', plantas: ['.G'], altura: 2.7, tejado: 'dos' },
     { en: [-1251.3, 260.4], color: BLANCO, plantas: ['.G.'], altura: 2.9, tejado: 'dos', porton: 0x8a4a34 },
-    { huella: [-1268.6, 255.6, 11, 5.6, -.17], muro: 'piedra', plantas: ['.p.p.', 'gg.bb'], tejado: 'cuatro', galeria: 0xf2f0ea, marco: 0x2f6b45 },
+    { huella: [-1268.5, 257, 11, 5, -.17], muro: 'piedra', plantas: ['.p.p.', 'gg.bb'], tejado: 'cuatro', galeria: 0xf2f0ea, marco: 0x2f6b45 },
     { huella: [-1267.6, 264.3, 10, 5, 1.22], mira: [-1, 0], muro: 'piedra', plantas: ['...', 'v.v'], tejado: 'dos' },
     { en: [-1262.8, 274.8], mira: [-1, 0], muro: 'piedra', plantas: ['..p'], altura: 3, tejado: 'dos' },
     { en: [-1340.4, 369.4], color: 0xd8b39c, plantas: ['.p'], altura: 2.5, tejado: 'dos' },
