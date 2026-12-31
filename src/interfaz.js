@@ -1,6 +1,7 @@
 // Menú con el mapa, perfiles de altitud y marcadores en marcha.
 import { sombrear } from './mapa.js';
 import { crearCuadroSamurai } from './samurai.js';
+import { crearCuadroCivic } from './pantallas.js';
 const $ = (i) => document.getElementById(i);
 export const km = (m) => (m / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const crono = (t) => { const d = Math.floor(t * 10 + 1e-6), m = Math.floor(d / 600); return `${m}:${String(Math.floor(d % 600 / 10)).padStart(2, '0')},${d % 10}`; };
@@ -138,12 +139,12 @@ function crearCuadro() {
     },
   };
 }
-const CUADROS = { orion: crearCuadro, samurai: () => crearCuadroSamurai(cambia) };
+const CUADROS = { orion: crearCuadro, samurai: () => crearCuadroSamurai(cambia), civic: () => crearCuadroCivic(cambia) };
 export function crearHud() {
   let cuadro, puesto, ruta, perfil, ultV = -1, ultT = '', ultM = '', ultD = '', ultS = '', gl = 0, gt = 0;
   return {
-    ruta(r, tipo = 'orion') { // `tipo`: el cuadro del coche, de `cuadro` en modelos.js
-      if (tipo !== puesto) { puesto = tipo; cuadro = CUADROS[tipo](); ultV = -1; ultM = ''; } cuadro.empezar(r.ini); ruta = r; const h = alturas(r, 80), mi = Math.min(...h), ma = Math.max(...h), l = perfil = h.map((v, i) => [i / 80 * 100, 36 - (v - mi) / Math.max(80, ma - mi) * 26]);
+    ruta(r, tipo = 'orion', desde = r.ini) { // `tipo`: el cuadro del coche, de `cuadro` en modelos.js; `desde`: dónde arranca, para no contar lo que no se ha recorrido
+      if (tipo !== puesto) { puesto = tipo; cuadro = CUADROS[tipo](); ultV = -1; ultM = ''; } cuadro.empezar(desde); ruta = r; const h = alturas(r, 80), mi = Math.min(...h), ma = Math.max(...h), l = perfil = h.map((v, i) => [i / 80 * 100, 36 - (v - mi) / Math.max(80, ma - mi) * 26]);
       const d = 'M0 44L' + l.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'L100 44Z', a = $('avance'); a.setAttribute('viewBox', '0 0 100 46'); a.setAttribute('preserveAspectRatio', 'none');
       a.innerHTML = `<defs><clipPath id="rec"><rect x="0" y="0" width="0" height="46"/></clipPath></defs><path class="f" d="${d}"/><path class="h" d="${d}" clip-path="url(#rec)"/>`;
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = r.ini; s < r.fin; s += 20) { const p = r.zona.mundo.punto(r.via, s); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
@@ -154,7 +155,7 @@ export function crearHud() {
     actualizar(f, s, t, vista) {
       const v = Math.round(Math.abs(f.velocidad) * 3.6), T = crono(t), M = f.velocidad < -.5 ? 'R' : String(f.marcha + 1);
       if (v !== ultV) { ultV = v; if ($('vel')) $('vel').textContent = v; } if (T !== ultT) $('tiempo').textContent = ultT = T; if (M !== ultM) $('marcha').textContent = ultM = M;
-      cuadro.poner(f.rpm, Math.abs(f.velocidad) * 3.6, s, t, s - ruta.ini, f.mano);
+      cuadro.poner(f.rpm, Math.abs(f.velocidad) * 3.6, s, t, s - ruta.ini, f.mano, f.gas);
       gl += (f.axLargo / 9.81 - gl) * .15; gt += (-f.velocidad * f.giro / 9.81 - gt) * .15; const g = Math.hypot(gl, gt), q = 40 / Math.max(1.1, g);
       cambia($('bola'), 'transform', `translate(${(-gt * q).toFixed(1)} ${(gl * q).toFixed(1)})`); $('fuerza').classList.toggle('limite', Math.abs(gt) > .62); const G = g.toFixed(1).replace('.', ',') + ' g'; if ($('ge').textContent !== G) $('ge').textContent = G;
       const D = `${ruta.ref}, km ${km(Math.max(0, s - ruta.ini))}. ${vista}`; if (D !== ultD) $('donde').textContent = ultD = D;

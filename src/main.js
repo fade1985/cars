@@ -102,7 +102,7 @@ async function arrancar() {
   }
   async function conducir(r, desde = null) { // con `desde` es una prueba a mitad de ruta y no cuenta para los tiempos
     son.iniciar(); tel?.completa(); if (!await preparar(r, desde ?? r.ini)) return; J.desde = desde; J.camara = TRASERA;
-    hud.ruta(r, coche.modelo.cuadro); hud.aviso(''); rastro.limpiar(); encuadrar(0, fis); dibujar(0); carga(1); estado('cuenta'); J.cuenta = 3.6; pitido = 4;
+    hud.ruta(r, coche.modelo.cuadro, desde ?? r.ini); hud.aviso(''); rastro.limpiar(); encuadrar(0, fis); dibujar(0); carga(1); estado('cuenta'); J.cuenta = 3.6; pitido = 4;
   }
   let pitido = 4, antesDeVolar = null;
   async function volar(r, en) {
