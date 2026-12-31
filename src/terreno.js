@@ -1,10 +1,8 @@
 // Terreno en árbol de cuadrantes: cuanto más cerca de la cámara, malla más fina.
 import * as THREE from 'three';
-import { pradera, hojarasca, roquedo } from './texturas.js';
 import { enCalle } from './asentar.js';
-import { usarGravilla } from './firmes.js';
+import { usarGravilla, usarCampo } from './firmes.js';
 import { NIEVE_PARS, usarNieve } from './nieve.js';
-let suelos; const pintados = () => suelos ||= { prado: { value: pradera() }, hojar: { value: hojarasca() }, roque: { value: roquedo() } }; // todas las zonas comparten los mismos dibujos
 const SEG = 50, NIVELES = [2000, 1000, 500, 250, 125]; // lado de las teselas en metros
 
 export class Terreno {
@@ -16,8 +14,8 @@ export class Terreno {
     this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35 });
     this.mat.userData.nieve = true;
     this.mat.onBeforeCompile = (s) => {
-      usarNieve(s); usarGravilla(s);
-      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, ...pintados(), nivel: { value: mundo.nivel } }); // el nivel va como uniforme: Three comparte el programa entre zonas
+      usarNieve(s); usarGravilla(s); usarCampo(s);
+      Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, nivel: { value: mundo.nivel } }); // el nivel va como uniforme: Three comparte el programa entre zonas
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float nieve; attribute float via; attribute vec3 talud; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(talud.y, 0., talud.z) * nieve);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += talud.x * nieve; vP = (modelMatrix*vec4(transformed,1.)).xyz; vN = normal; vVia = via;'); // talud: nieve amontonada en la cuneta
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar, roque, gravilla, gravillaR; varying float vVia; varying vec3 vP; varying vec3 vN;' + NIEVE_PARS)
         .replace('#include <map_fragment>', /* glsl */`
@@ -33,14 +31,18 @@ export class Terreno {
           float seco = smoothstep(.3,.8, mk.g + (r2.g-.5)*.5), corro = smoothstep(.50,.66, r3.r*.55 + r2.r*.45 + (r1.r-.5)*.12);
           float roca = clamp(seco * corro * (1. - bos*.45) + smoothstep(.17,.36, pend + (r2.r-.5)*.30), 0., 1.);
           // cada textura se lee a dos escalas y girada para que no se note la repetición
-          vec2 g1 = vP.xz / 6., g2 = mat2(.8, .6, -.6, .8) * vP.xz / 14.5; float mz = smoothstep(.35, .65, r2.g);
+          vec2 g1 = vP.xz / 2.8, g2 = mat2(.8, .6, -.6, .8) * vP.xz / 5.3; float mz = smoothstep(.35, .65, r2.g);
           vec3 pr = mix(texture2D(prado, g1).rgb, texture2D(prado, g2).rgb, mz), hj = mix(texture2D(hojar, g1).rgb, texture2D(hojar, g2).rgb, mz);
           // en lo empinado la roca se proyecta de lado, que desde arriba saldría estirada
           vec3 an = abs(normalize(vN)); float lado = smoothstep(.10,.20, pend), eje = smoothstep(.42,.58, an.x / (an.x + an.z + 1e-4));
           vec3 rq = vec3(.19), px = dFdx(vP), py = dFdy(vP); mat2 gi = mat2(.8, .6, -.6, .8); // solo se lee donde hay roca, y de lado solo en lo empinado; por eso el nivel de detalle va a mano
           if (roca > .001) {
-            if (lado < .999) rq = mix(textureGrad(roque, g1, px.xz / 6., py.xz / 6.).rgb, textureGrad(roque, g2, gi * px.xz / 14.5, gi * py.xz / 14.5).rgb, mz);
-            if (lado > .001) rq = mix(rq, mix(textureGrad(roque, vP.xy / 11., px.xy / 11., py.xy / 11.).rgb, textureGrad(roque, vP.zy / 11., px.zy / 11., py.zy / 11.).rgb, eje) * (.62 + .76*r2.b), lado);
+            if (lado < .999) rq = mix(textureGrad(roque, vP.xz / 4.4, px.xz / 4.4, py.xz / 4.4).rgb, textureGrad(roque, gi * vP.xz / 7.7, gi * px.xz / 7.7, gi * py.xz / 7.7).rgb, mz);
+            if (lado > .001) rq = mix(rq, mix(textureGrad(roque, vP.xy / 6., px.xy / 6., py.xy / 6.).rgb, textureGrad(roque, vP.zy / 6., px.zy / 6., py.zy / 6.).rgb, eje) * (.62 + .76*r2.b), lado);
+          }
+          if (lado > .001) { // la hierba y las hojas, igual
+            pr = mix(pr, mix(textureGrad(prado, vP.xy / 2.8, px.xy / 2.8, py.xy / 2.8).rgb, textureGrad(prado, vP.zy / 2.8, px.zy / 2.8, py.zy / 2.8).rgb, eje), lado);
+            hj = mix(hj, mix(textureGrad(hojar, vP.xy / 2.8, px.xy / 2.8, py.xy / 2.8).rgb, textureGrad(hojar, vP.zy / 2.8, px.zy / 2.8, py.zy / 2.8).rgb, eje), lado);
           }
           vec3 hierba = pr * mix(vec3(.62,.80,.52), vec3(1.06,.98,.92), smoothstep(.3, .7, r2.r*.7 + r3.g*.35));
           vec3 hoja = hj * mix(vec3(.66,.76,.66), vec3(1.0,.95,.90), r2.r);
@@ -58,9 +60,9 @@ export class Terreno {
           vec3 c = mix(sat*vec3(1.45,1.32,.95), cerca, .2 + .75*med);
           c *= mix(1., .86 + .28*r1.g, cer) * mix(1., .80 + .40*r2.r, med) * (.86 + .28*r3.r);
           float gv = 0.; vec2 gvR = vec2(0.);
-          if (vVia > .02) { // arcén de gravilla; hacia el campo asoma a corros, y las piedras claras aguantan más que la tierra
+          if (vVia > .02) { // arcén de gravilla; hacia el campo asoma a corros, y las piedras claras aguantan más que la tierra; en lo empinado no se sostiene
             vec2 gu = gi * vP.xz / 3., gx = gi * px.xz / 3., gy = gi * py.xz / 3.; vec3 gc = mix(textureGrad(gravilla, gu, gx, gy).rgb, textureGrad(gravilla, vP.zx / 4.3, px.zx / 4.3, py.zx / 4.3).rgb, mz);
-            gv = smoothstep(.35, .62, vVia + (r1.g-.5)*.75 + (dot(gc, vec3(.33)) - .237) * .9); gvR = ((textureGrad(gravillaR, gu, gx, gy).xy * 2. - 1.) * gi) * (1. - mz) + (textureGrad(gravillaR, vP.zx / 4.3, px.zx / 4.3, py.zx / 4.3).yx * 2. - 1.) * mz;
+            gv = smoothstep(.35, .62, vVia + (r1.g-.5)*.75 + (dot(gc, vec3(.33)) - .237) * .9) * (1. - smoothstep(.20, .36, pend)); gvR = ((textureGrad(gravillaR, gu, gx, gy).xy * 2. - 1.) * gi) * (1. - mz) + (textureGrad(gravillaR, vP.zx / 4.3, px.zx / 4.3, py.zx / 4.3).yx * 2. - 1.) * mz;
             c = mix(c, gc * mix(.72, 1.1, r2.r*.6 + r3.g*.4), gv * .95);
           }
           float orilla = 1. - smoothstep(.15, 1.5, vP.y - nivel + (r2.r-.5)*.8);

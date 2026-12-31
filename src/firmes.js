@@ -1,16 +1,18 @@
-// Asfalto, gravilla, paredes y tejados de fotos escaneadas (tools/firmes.py). Los firmes se leen en metros del mundo, así que casan solos entre carreteras, cruces y arcenes.
+// Asfalto, gravilla, paredes, tejados y campo de fotos escaneadas (tools/firmes.py). Los firmes se leen en metros del mundo, así que casan solos entre carreteras, cruces y arcenes.
 import * as THREE from 'three';
 
-const NOMBRES = ['asfalto', 'gastado', 'gravilla', 'sillar', 'piedra', 'laja', 'seca', 'pizarra', 'revoco'], mapas = {}; // de cada uno, el color y su relieve: normal en RG y rugosidad en B
+const NOMBRES = ['asfalto', 'gastado', 'gravilla', 'sillar', 'piedra', 'laja', 'seca', 'pizarra', 'revoco'], SUELOS = ['prado', 'hojar', 'roque'], mapas = {}; // de cada uno, el color y su relieve: normal en RG y rugosidad en B
 for (const n of NOMBRES) { mapas[n] = { value: null }; mapas[n + 'R'] = { value: null }; }
+for (const n of SUELOS) mapas[n] = { value: null }; // del campo, solo el color
 
 export async function cargarFirmes(movil) {
   const c = new THREE.TextureLoader(), lee = async (n, color) => { const t = await c.loadAsync(`./datos/firmes/${n}${movil ? '-512' : ''}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = movil ? 4 : 12; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  await Promise.all(NOMBRES.flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })]));
+  await Promise.all([...NOMBRES, ...SUELOS].flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), !SUELOS.includes(n) && lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })]));
 }
 // Una pared o un tejado, con los metros a lo ancho y a lo alto de cada repetición. Copias, que comparten la imagen: cada material lleva su medida. Para deFoto, en muros.js
 export const foto = (n, ancho, alto = ancho) => { const [map, normalMap] = [mapas[n], mapas[n + 'R']].map(({ value }) => { const t = value.clone(); t.repeat.set(1 / ancho, 1 / alto); return t; }); return { map, normalMap }; };
 export const colorAsfalto = () => mapas.asfalto.value;
+export const usarCampo = (s) => { for (const n of SUELOS) s.uniforms[n] = mapas[n]; };
 export const usarGravilla = (s) => { s.uniforms.gravilla = mapas.gravilla; s.uniforms.gravillaR = mapas.gravillaR; };
 
 // firme(): asfalto a dos escalas y giros, para que no se vea la repetición, y a manchas el gastado, con el árido al aire. Llena fmColor, fmRelieve (inclinación en el mundo) y fmRugoso
