@@ -70,7 +70,7 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx);
       if (v.medido) { g.setAttribute('trazo', new THREE.Float32BufferAttribute(trazo, 4)); g.setAttribute('tinta', new THREE.Float32BufferAttribute(tinta, 4)); }
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grupo.add(m);
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grupo.add(m); const A = { p: [], n: [], v: [], i: [], t: [] }; // los arcenes de los dos lados, en una sola malla
       for (const l of [-1, 1]) { // arcén de tierra con el mismo material que el terreno
         if (ini && a === ini) { let k = a; while (k < b && Math.min(...mundo.cerca(v.x[k], v.z[k], 30).filter(p => p.v !== v).map(p => p.d), 99) < 11) k++; desde = k; } else desde = a;
         const ap = [], an = [], av = [], ai = [], at = [];
@@ -84,9 +84,10 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
           if (i < b) { const k = (i - desde) * C; for (let c = 0; c < C - 1; c++) l > 0 ? ai.push(k + c, k + c + 1, k + c + C, k + c + 1, k + c + C + 1, k + c + C) : ai.push(k + c, k + c + C, k + c + 1, k + c + 1, k + c + C, k + c + C + 1); } }
         for (let i = desde; i <= b; i++) { mundo.punto(v, i * v.paso, 0, q); const f = i - desde, F = b - desde; // inclinación del montón a lo ancho y a lo largo
           for (let c = 0; c < C; c++) { const h = (j, e) => at[(Math.min(F, Math.max(0, j)) * C + Math.min(C - 1, Math.max(0, e))) * 3], w = -(h(f, c + 1) - h(f, c - 1)) / 2 * l, t = -(h(f + 1, c) - h(f - 1, c)) / (2 * v.paso), k = (f * C + c) * 3; at[k + 1] = -q.tz * w + q.tx * t; at[k + 2] = q.tx * w + q.tz * t; } }
-        const ag = new THREE.BufferGeometry(); ag.setAttribute('talud', new THREE.Float32BufferAttribute(at, 3)); ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('normal', new THREE.Float32BufferAttribute(an, 3)); ag.setAttribute('via', new THREE.Float32BufferAttribute(av, 1)); ag.setIndex(ai); if (v.medido) ag.computeVertexNormals();
-        const am = new THREE.Mesh(ag, matSuelo); am.receiveShadow = true; grupo.add(am);
+        const base = A.v.length; for (const [k, q] of [['p', ap], ['n', an], ['v', av], ['t', at]]) for (const x of q) A[k].push(x); for (const x of ai) A.i.push(x + base);
       }
+      const ag = new THREE.BufferGeometry(); ag.setAttribute('talud', new THREE.Float32BufferAttribute(A.t, 3)); ag.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); ag.setAttribute('normal', new THREE.Float32BufferAttribute(A.n, 3)); ag.setAttribute('via', new THREE.Float32BufferAttribute(A.v, 1)); ag.setIndex(A.i); if (v.medido) ag.computeVertexNormals();
+      const am = new THREE.Mesh(ag, matSuelo); am.receiveShadow = true; am.userData.hasta = 1000; grupo.add(am);
     }
   }
   quitamiedos(mundo, grupo); balizas(mundo, grupo); puentes(mundo, grupo);
@@ -118,7 +119,7 @@ function quitamiedos(mundo, grupo) {
           if ((k - i) % K === 0) { mundo.punto(v, k * v.paso, l * (riel(v, k) + .08), q); postes.push(q.x, q.y + punta, q.z); }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, acero); m.castShadow = true; grupo.add(m); i = j;
+        const m = new THREE.Mesh(g, acero); m.castShadow = true; m.userData.hasta = 1200; grupo.add(m); i = j;
       }
     }
   }

@@ -22,6 +22,7 @@ import { Sonido } from './sonido.js';
 import { ruido, hojas } from './texturas.js';
 import { Maqueta, VISTAS, agujero } from './maqueta.js';
 import { crearRitmo } from './ritmo.js';
+import { recortar, Lejania } from './recorte.js';
 import { crearRastro } from './rastro.js';
 import { guiar, proximaFrenada } from './piloto.js';
 import { crearMenu, crearHud, cartel, carga, crono, marcas, km, estacion } from './interfaz.js';
@@ -61,21 +62,21 @@ async function arrancar() {
   Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 10, far: 420 }); esc.add(sol, sol.target);
   await cargarFirmes(movil); const nz = ruido(); prepararNieve(nz); ponerEstacion('seca');
   const hoja = hojas(), rutas = zonas.flatMap(z => z.mundo.rutas).filter(r => !r.pronto), aMenu = rutas.length > 1 ? 'Cambiar de ruta' : 'Volver al menú';
-  let mundo, agua, terreno, veg, hierba; // escenario de la zona activa
+  let mundo, agua, terreno, veg, hierba, rodales, lejania; // escenario de la zona activa
   // Cada zona se construye la primera vez que se conduce en ella y luego solo se muestra u oculta
   async function montar(z, avance = () => {}) {
     const m = z.mundo, g = new THREE.Group(), [, suelo, lejos] = await Promise.all([cargarRelieve(z, avance), tex(z.dir + 'suelo.webp'), tex(z.dir + 'horizonte.webp')]); avance(); await espera();
     for (const d of z.detalle || []) asentar(m, d);
-    crearPueblos(m, g); crearCalles(m, g, hoja, nz); await espera();
-    const e = { agua: crearAgua(m, nz), terreno: new Terreno(m, g, suelo, nz), veg: new Vegetacion(m, g, gl, hoja, nz, movil ? .6 : 1), hierba: new Hierba(m, g, movil ? .5 : 1) }; g.add(crearHorizonte(m, lejos), e.agua);
+    crearPueblos(m, g); const plantado = crearCalles(m, g, hoja, nz); await espera();
+    const e = { agua: crearAgua(m, nz), terreno: new Terreno(m, g, suelo, nz), veg: new Vegetacion(m, g, gl, hoja, nz, movil ? .6 : 1), hierba: new Hierba(m, g, movil ? .5 : 1) }; e.rodales = [...e.veg.rodales, ...plantado]; g.add(crearHorizonte(m, lejos), e.agua);
     crearVias(m, g, e.terreno.mat, nz); avance();
     for (const [id, s, t] of z.letreros) { const r = m.rutas.find(r => r.id === id); g.add(letrero(m, r.via, r.ini + s, t)); }
     nevarGrupo(g); g.traverse(o => { if (!e.hierba.libres.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); // nada de esto se mueve: no hace falta recalcular dónde está
-    g.visible = false; esc.add(g); z.escena = Object.assign(e, { g });
+    e.lejania = new Lejania(g); g.visible = false; esc.add(g); z.escena = Object.assign(e, { g });
   }
   function activar(z) {
     for (const o of zonas) if (o.escena) o.escena.g.visible = o === z;
-    mundo = z.mundo; ({ agua, terreno, veg, hierba } = z.escena); if (maq) maq.m = mundo; if (fis) fis.m = mundo;
+    mundo = z.mundo; ({ agua, terreno, veg, hierba, rodales, lejania } = z.escena); if (maq) maq.m = mundo; if (fis) fis.m = mundo;
   }
   let maq, fis; await montar(rutas[0].zona, suma); activar(rutas[0].zona);
   maq = new Maqueta(gl, esc, cam, mundo, movil); await espera();
@@ -205,6 +206,7 @@ async function arrancar() {
     const S = vuela ? dev.sombra : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = vuela || J.camara < VISTAS.length ? 0 : 28;
     if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
     sol.target.position.set(Math.round((foco.x - Math.sin(rumboVe) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboVe) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
+    recortar(rodales, cam, sol, espejo && nieve.value > 0 && !mundo.rios.length); lejania.actualizar(cam.position, vuela); // con reflejo en el lago, también hace falta lo que no se ve de frente
     coche.raiz.updateMatrixWorld(); faro.position.set(0, .8, -2).applyMatrix4(coche.raiz.matrixWorld); faro.target.position.set(0, -.2, -14).applyMatrix4(coche.raiz.matrixWorld);
     if (espejo) { const hueco = agujero.value.z; agujero.value.z = 0; espejo.dibujar(esc, cam, mundo, agua, [ventisca.malla], nieve.value > 0); agujero.value.z = hueco; } // el corte de la maqueta no vale para el reflejo
     maq.dibujar(dt, !vuela && J.camara >= VISTAS.length ? coche.raiz.matrixWorld : null, coche.raiz.matrixWorld);

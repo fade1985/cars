@@ -1,4 +1,4 @@
-// Versiones ligeras para el móvil: menos hojas en la sombra de los árboles.
+// Versiones ligeras: menos hojas en la sombra de los árboles.
 
 // Baraja las láminas de una copa para poder dibujar solo una parte sin que se note por dónde falta
 export function barajar(geo, r) {

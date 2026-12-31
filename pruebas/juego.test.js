@@ -8,7 +8,9 @@ import { asentar, enCalle } from '../src/asentar.js';
 import { leerMedidos, medidosEn } from '../src/medidos.js';
 import { chocarVia } from '../src/via.js';
 import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
+import * as THREE from 'three';
 import { Hierba } from '../src/vegetacion.js';
+import { Rodal, recortar } from '../src/recorte.js';
 
 const lee = (f) => readFileSync(new URL('../public/datos/' + f, import.meta.url));
 const entero = (b) => new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
@@ -160,4 +162,14 @@ test('la hierba sale igual de un tirón que sembrada a trozos', () => {
   assert.equal(otra.libres.length, 0); assert.equal(otra.act.size, una.act.size); let matas = 0;
   for (const [k, { o }] of una.act) { const b = otra.act.get(k).o; assert.equal(b.count, o.count); matas += o.count; assert.deepEqual(b.position.toArray(), o.position.toArray()); assert.deepEqual(b.instanceMatrix.array.slice(0, o.count * 16), o.instanceMatrix.array.slice(0, o.count * 16)); }
   assert.ok(matas > 1000, `solo ${matas}`);
+});
+
+test('el recorte dibuja solo las copias que se ven, y en la sombra solo las que caen en su mapa', () => {
+  const g = new THREE.Group(), R = new Rodal(g, [[new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial(), { tinte: true }]], 4), M = new THREE.Matrix4();
+  for (const [x, z] of [[0, -20], [0, 20], [500, -20], [0, -400]]) assert.ok(R.poner(M.makeTranslation(x, 0, z), new THREE.Color(1, .5, 0))); assert.ok(!R.poner(M), 'no caben más de las previstas');
+  const cam = new THREE.PerspectiveCamera(50, 1, .1, 1000), sol = new THREE.DirectionalLight(); sol.position.set(0, 100, 0); Object.assign(sol.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, far: 200 }); sol.shadow.camera.updateProjectionMatrix();
+  const donde = (o) => Array.from({ length: o.count }, (_, i) => { o.getMatrixAt(i, M); return M.elements[12] + ',' + M.elements[14]; }).join(' '), [vista] = R.vista.mallas, [sombra] = R.oscuro.mallas;
+  recortar([R], cam, sol); assert.equal(donde(vista), '0,-20 0,-400'); assert.equal(donde(sombra), '0,-20 0,20'); assert.ok(sombra.castShadow && !vista.castShadow);
+  recortar([R], cam, sol, true); assert.equal(vista.count, 4, 'con reflejo se dibujan todas');
+  cam.position.y = 900; cam.lookAt(0, 2000, 0); recortar([R], cam, sol); assert.equal(vista.visible, false);
 });
