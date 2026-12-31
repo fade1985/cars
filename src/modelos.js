@@ -1,11 +1,11 @@
 // Los modelos de coche y el que se está usando. El primero es el principal. Cada uno se baja la primera vez que se usa.
-import { crearDeFotos } from './orion.js';
+import { crearOrion } from './orion.js';
 import { crearCivic } from './civic.js';
 import { conducir } from './fisica.js';
 import { nevable } from './nieve.js';
 
 export const MODELOS = [
-  { id: 'fotos', nombre: 'Ford Orion Ghia Si', archivo: 'orion-fotos.glb', hacer: crearDeFotos }, // de Tripo, a partir de fotos; trae las sombras en su propia textura
+  { id: 'fotos', nombre: 'Ford Orion Ghia Si', archivo: 'orion.glb', hacer: crearOrion }, // de Tripo, a partir de fotos
   { id: 'civic', nombre: 'Honda Civic', archivo: 'civic.glb', hacer: crearCivic }, // el de 2008, también de Tripo; con su propia física
 ];
 export const reserva = (m) => MODELOS.find(o => o !== m); // el que sale si falla el elegido
@@ -19,7 +19,7 @@ async function leer(datos, hacer) { // de los bytes del .glb al coche
 // Hace de coche para el resto del juego: se le cambia el modelo sin que nadie más se entere
 export function crearFlota() { // hasta el primer `usar` no hay coche
   const hechos = new Map(); let usa, pintura, postura, pedido = 0;
-  const prepara = (m, coche) => { for (const k of NEVADAS) nevable(coche.mats[k], { coche: true }); return { m, coche }; };
+  const prepara = (m, coche) => { for (const k of NEVADAS) if (coche.mats[k]) nevable(coche.mats[k], { coche: true }); return { m, coche }; };
   const trae = (m) => { // el que falla no se guarda: se puede volver a intentar
     if (!hechos.has(m.id)) hechos.set(m.id, baja(m.archivo).then(d => leer(d, m.hacer)).then(c => prepara(m, c)).catch(e => { hechos.delete(m.id); throw e; }));
     return hechos.get(m.id);

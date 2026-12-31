@@ -1,4 +1,4 @@
-// Carrocería sencilla para ver el Orion de las fotos de lejos. La llaman tools/orion_fotos.py y tools/civic.py: lee la malla por la entrada
+// Carrocería sencilla para ver el coche de lejos, y malla aligerada del Orion. La llaman tools/orion.py y tools/civic.py: lee la malla por la entrada
 // (vértices y triángulos, uint32; luego posición, normal y uv, float32) y devuelve los triángulos que quedan, sobre los mismos vértices.
 import { readFileSync, writeSync } from 'node:fs';
 import { MeshoptSimplifier as S } from 'three/addons/libs/meshopt_simplifier.module.js';

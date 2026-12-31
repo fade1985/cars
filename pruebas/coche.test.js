@@ -7,18 +7,17 @@ test('solo quedan los coches de Tripo, y si falla uno sale el otro', async () =>
   assert.deepEqual(MODELOS.map(m => m.id), ['fotos', 'civic']); for (const m of MODELOS) { assert.ok(existsSync(new URL('../public/datos/' + m.archivo, import.meta.url)), m.archivo); assert.ok(reserva(m) && reserva(m) !== m); }
 });
 
-test('el Orion de las fotos trae todas las piezas que se buscan por nombre', () => {
-  const b = readFileSync(new URL('../public/datos/orion-fotos.glb', import.meta.url)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
-  for (const n of ['caja', 'carroceria', 'lejos', 'rueda_dd']) assert.ok(j.nodes.some(o => o.name === n), `falta la pieza ${n}`);
-  for (const n of ['chapa', 'piloto', 'faro', 'vidrio', 'rotulos', 'tapacubos']) assert.ok(j.materials.some(o => o.name === n), `falta el material ${n}`);
+test('el Orion trae todas sus piezas, no pesa de más y mide lo que el de verdad', () => {
+  const b = readFileSync(new URL('../public/datos/orion.glb', import.meta.url)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))), malla = (n) => j.meshes.find((m) => m.name === n).primitives[0];
+  for (const n of ['caja', 'carroceria', 'pilotos', 'lejos', 'goma', 'tapacubos', 'rueda_dd']) assert.ok(j.nodes.some((o) => o.name === n), `falta la pieza ${n}`);
+  for (const n of ['chapa', 'piloto', 'goma', 'tapacubos']) assert.ok(j.materials.some((o) => o.name === n), `falta el material ${n}`);
+  const { min, max } = j.accessors[malla('carroceria').attributes.POSITION], rueda = j.accessors[malla('goma').attributes.POSITION], triangulos = (n) => j.accessors[malla(n).indices].count / 3;
+  assert.ok(Math.abs(max[2] - min[2] - 4.229) < .02, 'largo'); for (const k of [1, 2]) assert.ok(Math.abs(rueda.max[k] - .292) < .002 && Math.abs(rueda.min[k] + .292) < .002, 'la rueda, redonda y centrada: si no, baila al girar');
+  assert.ok(triangulos('carroceria') + triangulos('pilotos') < 95000 && triangulos('lejos') < 20000 && b.length < 6e6); assert.deepEqual(malla('lejos').attributes, malla('carroceria').attributes, 'la de lejos usa los vértices de la buena: así no lee mal la textura');
 });
 
-test('el retoque del Orion de las fotos no toca la forma, y three conserva los trozos de sombreador que se cambian', async () => {
-  const lee = (n) => { const b = readFileSync(new URL('../' + n, import.meta.url)); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))); }, a = lee('modelos/orion_tripo.glb'), b = lee('public/datos/orion-fotos.glb');
-  const forma = (j) => j.meshes.filter((m) => m.name !== 'lejos').map((m) => [m.name, ...[m.primitives[0].indices, ...Object.values(m.primitives[0].attributes)].map((i) => { const { count, min, max } = j.accessors[i]; return { count, min, max }; })]);
-  assert.deepEqual(forma(b), forma(a)); const [buena, lejos] = ['carroceria', 'lejos'].map((n) => b.meshes.find((m) => m.name === n).primitives[0]);
-  assert.deepEqual(lejos.attributes, buena.attributes, 'la de lejos usa los vértices de la buena: así no lee mal la textura'); assert.ok(b.accessors[lejos.indices].count < 60000);
-  const { ShaderLib } = await import('three'); for (const n of ['map_fragment', 'lights_physical_fragment', 'aomap_fragment']) assert.ok(ShaderLib.physical.fragmentShader.includes(`#include <${n}>`), n);
+test('three conserva los trozos de sombreador que se cambian en la pintura', async () => {
+  const { ShaderLib } = await import('three'); for (const n of ['map_fragment', 'lights_physical_fragment', 'aomap_fragment', 'clearcoat_normal_fragment_begin']) assert.ok(ShaderLib.physical.fragmentShader.includes(`#include <${n}>`), n);
 });
 
 test('el Civic trae todas sus piezas, no pesa de más y mide lo que el de verdad', () => {

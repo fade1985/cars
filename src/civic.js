@@ -1,5 +1,5 @@
 // El Honda Civic de 2008: malla de Tripo corregida, despiezada y repintada por tools/civic.py (public/datos/civic.glb).
-// Lleva los mismos nombres de piezas y materiales que el Orion de las fotos, así que se monta igual; aquí van sus medidas y su interior.
+// Lleva los mismos nombres de piezas y materiales que el Orion, así que se monta igual; aquí van sus medidas y su interior.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { crearDeFotos, M, caj } from './orion.js';
