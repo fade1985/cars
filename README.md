@@ -26,7 +26,7 @@ El menú enseña el coche elegido sobre el perfil de la ruta. Debajo están los 
 
 ## Modo dev: ver la ruta volando
 
-Con `npm run dev`, el botón «Ver la ruta volando» del menú (o F en cualquier momento, también conduciendo) suelta la cámara: WASD para moverse, Q y E para bajar y subir, Mayús para ir rápido, arrastrar para mirar y rueda para acercar. El panel salta a cada zona o a cualquier punto de la ruta, T la pone desde arriba con el norte arriba y espacio la recorre sola. Un clic mide un punto y da su `s` y su `lat`, los mismos números que usan los archivos de detalle. «Conducir desde aquí» deja el coche en ese punto, sin contar para los tiempos.
+Con `npm run dev`, el botón «Ver la ruta volando» del menú (o F en cualquier momento, también conduciendo) suelta la cámara: WASD para moverse, Q y E para bajar y subir, flechas para girar, Mayús para ir rápido y C para ir despacio. Con el ratón, arrastrar mira, con el botón derecho rodea lo que se señala, con el central mueve el mapa, la rueda acerca a lo que hay bajo el cursor y doble clic vuela hasta ese punto. El panel salta a cada zona o a cualquier punto de la ruta, T la pone desde arriba con el norte arriba y espacio la recorre sola. Un clic mide un punto y da su `s` y su `lat`, los mismos números que usan los archivos de detalle. «Conducir desde aquí» deja el coche en ese punto, sin contar para los tiempos.
 
 La dirección guarda dónde estás, así que al recargar se vuelve al mismo sitio. También se puede ir directo con `?volar=lomba,3400` (ruta y metros), que además activa el modo en la versión publicada. Está en `src/dev.js`.
 
