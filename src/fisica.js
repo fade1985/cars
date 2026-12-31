@@ -25,7 +25,7 @@ export class Fisica {
   constructor(mundo) { this.m = mundo; this.obstaculos = null; this.toque = null; this.colocar(0, 0, 0); }
 
   colocar(x, z, rumbo) {
-    Object.assign(this, { x, z, rumbo, vx: 0, vz: 0, giro: 0, vy: 0, y: this.m.altura(x, z), volante: 0, marcha: 0, rpm: 900, cambio: 0, gas: 0, freno: 0,
+    Object.assign(this, { x, z, rumbo, vx: 0, vz: 0, giro: 0, vy: 0, y: this.m.altura(x, z), volante: 0, marcha: 0, rpm: 900, cambio: 0, gas: 0, freno: 0, mano: true, // en la salida, con el freno de mano puesto
       cabeceo: 0, balanceo: 0, vCab: 0, vBal: 0, pend: 0, peralte: 0, aire: false, derrape: 0, patina: 0, golpe: 0, firme: 'asfalto', rodado: 0, axLargo: 0, resto: 0, velocidad: 0, antes: null });
     this.suelo();
   }
@@ -40,6 +40,7 @@ export class Fisica {
   }
 
   avanzar(dt, mando) {
+    this.mano = !!mando.mano;
     this.resto = Math.min(this.resto + dt, .1); this.golpe *= Math.exp(-dt * 6);
     while (this.resto >= DT) { this.resto -= DT; if (this.resto < DT) { this.antes ||= {}; for (const k of VISIBLE) this.antes[k] = this[k]; } this.paso(mando); }
   }

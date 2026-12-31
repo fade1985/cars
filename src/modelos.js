@@ -8,7 +8,7 @@ import { nevable } from './nieve.js';
 export const MODELOS = [
   { id: 'fotos', nombre: 'Ford Orion Ghia Si', archivo: 'orion.glb', hacer: crearOrion }, // de Tripo, a partir de fotos
   { id: 'civic', nombre: 'Honda Civic', archivo: 'civic.glb', hacer: crearCivic }, // el de 2008, también de Tripo; con su propia física
-  { id: 'suzuki', nombre: 'Suzuki Samurai', archivo: 'suzuki.glb', hacer: crearSuzuki, color: 'rojo' }, // el largo, con techo duro; de Tripo y con su propia física. `color`: el suyo de serie, que se elige aparte del de los demás
+  { id: 'suzuki', nombre: 'Suzuki Samurai', archivo: 'suzuki.glb', hacer: crearSuzuki, color: 'rojo', cuadro: 'samurai' }, // el largo, con techo duro; de Tripo y con su propia física y su cuadro de mandos (los demás llevan el del Orion). `color`: el suyo de serie, que se elige aparte del de los demás
   { id: 'antiguo', nombre: 'Orion antiguo', archivo: 'orion-antiguo.glb', hacer: crearOrionAntiguo }, // el Orion que hubo antes del principal: otra malla de Tripo, con la chapa repintada
 ];
 export const reserva = (m) => MODELOS.find(o => o !== m); // el que sale si falla el elegido

@@ -73,6 +73,7 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/retrato.js`: el coche del menú. Se dibuja con la escena del garaje, a ras de suelo, y se copia a un lienzo transparente que sigue la línea del perfil.
 - `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. El fondo del mapa es la foto de `fondo`, en `src/zonas.js`; en las zonas que no tienen, `src/mapa.js` sombrea el relieve a partir de `relieve.bin`. La letra es Archivo; Overpass queda para señales y carteles.
 - `crearCuadro`, en `src/interfaz.js`: cuadro de instrumentos del Orion, dibujado en SVG con las medidas de una foto. El cuentakilómetros total se guarda entre partidas; gasolina y temperatura son solo decorativas.
+- `src/samurai.js`: cuadro del Suzuki Samurai, calcado de una foto del original, con sus rodillos y la luz del freno de mano. Cada coche elige el suyo con `cuadro`, en `src/modelos.js`; sin él lleva el del Orion.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
 - `src/ligero.js`: menos hojas en la sombra de los árboles, y todavía menos en el móvil.
 - `src/recorte.js`: lo que no se ve no se dibuja. Los árboles, coches y setos se eligen uno a uno en cada fotograma, por separado para la vista y para la sombra; las piezas pequeñas dejan de dibujarse de lejos (`userData.hasta`, en metros).
