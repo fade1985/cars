@@ -8,6 +8,7 @@ import { asentar, enCalle } from '../src/asentar.js';
 import { leerMedidos, medidosEn } from '../src/medidos.js';
 import { chocarVia } from '../src/via.js';
 import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
+import { Hierba } from '../src/vegetacion.js';
 
 const lee = (f) => readFileSync(new URL('../public/datos/' + f, import.meta.url));
 const entero = (b) => new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
@@ -150,4 +151,13 @@ for (const [r, mundo] of rutas) test(`se puede conducir a mano con teclas en ${r
 test('están las texturas de los firmes, y las del móvil pesan mucho menos', () => {
   const peso = (cola) => ['asfalto', 'gastado', 'gravilla'].flatMap(n => [n, n + '-relieve']).reduce((s, n) => s + readFileSync(new URL(`../public/datos/firmes/${n}${cola}.jpg`, import.meta.url)).length, 0);
   assert.ok(peso('') < 3.2e6); assert.ok(peso('-512') < peso('') / 4);
+});
+
+test('la hierba sale igual de un tirón que sembrada a trozos', () => {
+  const m = zonas[1], p = m.punto(m.rutas[0].via, 3000), grupo = { add() {} }, [una, otra] = [new Hierba(m, grupo), new Hierba(m, grupo)];
+  assert.equal(una.actualizar(p, Infinity), 0); let veces = 0; while (otra.actualizar(p, 0)) assert.ok(++veces < 1e5); assert.ok(veces > 100);
+  const q = m.punto(m.rutas[0].via, 3100); otra.actualizar(q, 0); while (otra.actualizar(p, 0)); // irse con una tesela a medias y volver no la pierde
+  assert.equal(otra.libres.length, 0); assert.equal(otra.act.size, una.act.size); let matas = 0;
+  for (const [k, { o }] of una.act) { const b = otra.act.get(k).o; assert.equal(b.count, o.count); matas += o.count; assert.deepEqual(b.position.toArray(), o.position.toArray()); assert.deepEqual(b.instanceMatrix.array.slice(0, o.count * 16), o.instanceMatrix.array.slice(0, o.count * 16)); }
+  assert.ok(matas > 1000, `solo ${matas}`);
 });

@@ -5,7 +5,9 @@ import { azar } from './mundo.js';
 
 export const nieve = { value: 0 };
 const mapas = { ruido: { value: null }, normal: { value: null }, rodada: { value: null } };
-export function prepararNieve(ruido) { mapas.ruido.value = ruido; mapas.normal.value = normalNieve(ruido); mapas.rodada.value = rodadas(); }
+export function prepararNieve(ruido) { mapas.ruido.value = ruido; }
+// Los dibujos de la nieve tardan un par de segundos: se hacen la primera vez que nieva. En seco los materiales no los leen
+export function crearNieve() { mapas.normal.value ??= normalNieve(mapas.ruido.value); mapas.rodada.value ??= rodadas(); }
 
 export const NIEVE_PARS = /* glsl */`
 uniform float nieve; uniform sampler2D nvRuido, nvNormal;

@@ -7,7 +7,7 @@ import { Terreno, crearHorizonte } from './terreno.js';
 import { Vegetacion, Hierba } from './vegetacion.js';
 import { moverNubes, sinNubes } from './nubes.js';
 import { crearCielo, crearAgua, ponerLuz, SOL, BRUMA } from './cielo.js';
-import { nieve, prepararNieve, nevarGrupo, sombrasSuaves } from './nieve.js';
+import { nieve, prepararNieve, crearNieve, nevarGrupo, sombrasSuaves } from './nieve.js';
 import { Espejo, crearVentisca } from './efectos.js';
 import { crearVias, crearPueblos, arco, letrero, chocarVia, despejado } from './via.js';
 import { cargarFirmes } from './firmes.js';
@@ -48,7 +48,7 @@ async function arrancar() {
   // Cambia luz, cielo y suelo entre la tarde seca y la nevada. Se llama al preparar cada salida, con todo ya montado
   let tipoSombra = gl.shadowMap.type;
   function ponerEstacion(id) {
-    const L = ponerLuz(id), nv = id === 'nevada'; nieve.value = +nv; esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv;
+    const L = ponerLuz(id), nv = id === 'nevada'; if (nv) crearNieve(); nieve.value = +nv; esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv;
     if (!entornos[id]) { // reflejos del cielo para la pintura y las lunas
       const e = new THREE.Scene(), c = crearCielo(); c.material.uniforms.disco.value = 0; e.add(c, new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: L.suelo, side: THREE.BackSide })));
       const p = new THREE.PMREMGenerator(gl); entornos[id] = p.fromScene(e, .01).texture; p.dispose();
@@ -97,11 +97,11 @@ async function arrancar() {
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
     colocar(s); maq.reinicia = true; J.salida = 0; J.salidas = 0; J.freno = null; hud.senal(null); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
     let max = 1; for (;;) { const t0 = performance.now(); let q; do q = terreno.actualizar(ojo, 4) + veg.actualizar(ojo, 0, 4) + hierba.actualizar(ojo, 8); while (q && performance.now() - t0 < 40); max = Math.max(max, q); if (!q) break; carga(Math.min(.98, 1 - q / max)); await espera(); }
-    return true;
+    await maq.precompilar(); return true;
   }
   async function conducir(r, desde = null) { // con `desde` es una prueba a mitad de ruta y no cuenta para los tiempos
     son.iniciar(); tel?.completa(); if (!await preparar(r, desde ?? r.ini)) return; J.desde = desde; J.camara = TRASERA;
-    hud.ruta(r); hud.aviso(''); rastro.limpiar(); encuadrar(0, fis); gl.compile(esc, cam); carga(1); estado('cuenta'); J.cuenta = 3.6; pitido = 4;
+    hud.ruta(r); hud.aviso(''); rastro.limpiar(); encuadrar(0, fis); dibujar(0); carga(1); estado('cuenta'); J.cuenta = 3.6; pitido = 4;
   }
   let pitido = 4, antesDeVolar = null;
   async function volar(r, en) {
@@ -200,7 +200,7 @@ async function arrancar() {
     const vuela = J.estado === 'volar'; if (vuela) dev.mover(dt); else { coche.actualizar(f, 1 - Math.exp(-dt * 22)); encuadrar(dt, f); hud.actualizar(f, J.s, J.t, nombreVista()); }
     if (J.freno && !vuela) { cam.updateMatrixWorld(); pt.set(f.x, f.y + 1.6, f.z).project(cam); hud.senal(J.freno, (pt.x * .5 + .5) * innerWidth, (.5 - pt.y * .5) * innerHeight); } else hud.senal(null);
     const foco = vuela ? dev.foco : J.camara < VISTAS.length ? maq.foco : cam.position;
-    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco, movil ? 1 : 2); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
+    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
     cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
     const S = vuela ? dev.sombra : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = vuela || J.camara < VISTAS.length ? 0 : 28;
     if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más

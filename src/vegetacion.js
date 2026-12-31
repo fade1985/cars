@@ -12,7 +12,7 @@ import { barajar, sombraLigera } from './ligero.js';
 // Matas de hierba alrededor de la cámara, en teselas que se reciclan
 export class Hierba {
   constructor(mundo, grupo, calidad = 1) {
-    this.m = mundo; this.L = 14; this.R = calidad < 1 ? 2 : 3; this.matas = Math.round(620 * calidad); this.libres = []; this.act = new Map();
+    this.m = mundo; this.L = 14; this.R = calidad < 1 ? 2 : 3; this.matas = Math.round(620 * calidad); this.libres = []; this.act = new Map(); this.obra = null; // obra: la tesela a medio sembrar
     const p = [], n = [], c = [], r = azar(8);
     for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = r() * .42, x = Math.cos(a) * d, z = Math.sin(a) * d, g = r() * 3.14, w = .018 + r() * .014, h = .16 + r() * .3, ix = (r() - .5) * .22, iz = (r() - .5) * .22; p.push(x - Math.cos(g) * w, -.05, z - Math.sin(g) * w, x + Math.cos(g) * w, -.05, z + Math.sin(g) * w, x + ix, h, z + iz); for (let k = 0; k < 3; k++) { n.push(ix, 1, iz); c.push(...(k < 2 ? [.42, .42, .4] : [1.2, 1.15, 1])); } }
     const g = new THREE.BufferGeometry(); for (const [k, l] of [['position', p], ['normal', n], ['color', c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, 3));
@@ -20,21 +20,28 @@ export class Hierba {
     mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
     for (let i = 0; i < (2 * this.R + 1) ** 2; i++) { const o = new THREE.InstancedMesh(g, mat, this.matas); o.count = 0; o.receiveShadow = true; o.setColorAt(0, new THREE.Color()); o.boundingSphere = new THREE.Sphere(); grupo.add(o); this.libres.push(o); }
   }
-  actualizar(cam, cupo = 2) {
-    const { L, R, m } = this, ci = Math.floor(cam.x / L), cj = Math.floor(cam.z / L); let faltan = 0;
-    for (const [k, t] of this.act) if (Math.abs(t.i - ci) > R || Math.abs(t.j - cj) > R) { t.o.count = 0; this.libres.push(t.o); this.act.delete(k); }
-    const M = new THREE.Matrix4(), c = new THREE.Color();
+  // Siembra durante `ms` como mucho y sigue en el fotograma siguiente. Devuelve las teselas que faltan
+  actualizar(cam, ms = 2) {
+    const { L, R, m } = this, ci = Math.floor(cam.x / L), cj = Math.floor(cam.z / L), fin = performance.now() + ms, lejos = (t) => Math.abs(t.i - ci) > R || Math.abs(t.j - cj) > R; let faltan = 0;
+    for (const [k, t] of this.act) if (lejos(t)) { t.o.count = 0; this.libres.push(t.o); this.act.delete(k); }
+    if (this.obra && lejos(this.obra)) { this.libres.push(this.obra.o); this.obra = null; }
+    let avanza = !!this.obra; if (avanza && !this.#sembrar(fin)) faltan++; // avanza: ya se ha avanzado algo y toca mirar el reloj
     for (let d = 0; d <= R; d++) for (let a = -d; a <= d; a++) for (let b = -d; b <= d; b++) {
-      if (Math.max(Math.abs(a), Math.abs(b)) !== d) continue; const i = ci + a, j = cj + b, k = i * 10000 + j; if (this.act.has(k)) continue; if (cupo-- <= 0) { faltan++; continue; }
-      const o = this.libres.pop(), r = azar(i * 5171 + j * 91193), x0 = i * L, z0 = j * L; let n = 0, y0 = m.altura(x0 + L / 2, z0 + L / 2);
-      for (let q = 0; q < this.matas; q++) {
-        const x = r() * L, z = r() * L, g = r() * 6.283, s = .6 + r() * .9, t = r(), X = x0 + x, Z = z0 + z, rc = m.mascara(m.roca, X, Z), bo = m.mascara(m.bosque, X, Z);
-        if (t < rc * .7 + bo * .55) continue; let e = 99; for (const p of m.cerca(X, Z, 12)) e = Math.min(e, p.d - p.m); if (e < .9 + t * .9) continue; if (enCalle(m, X, Z) === 2) continue; const y = m.altura(X, Z); if (y < m.nivelEn(X, Z) + .5) continue;
-        const cs = Math.cos(g) * s, sn = Math.sin(g) * s; M.set(cs, 0, sn, x, 0, s * (e < 3.6 ? .6 : 1), 0, y - y0 - .04, -sn, 0, cs, z, 0, 0, 0, 1); o.setMatrixAt(n, M); o.setColorAt(n++, c.setRGB(.27 + t * .20, .26 + t * .13, .11 + t * .07));
-      }
-      o.count = n; o.position.set(x0, y0, z0); o.boundingSphere.center.set(L / 2, 0, L / 2); o.boundingSphere.radius = L * 1.2; o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; this.act.set(k, { i, j, o });
+      if (Math.max(Math.abs(a), Math.abs(b)) !== d) continue; const i = ci + a, j = cj + b, k = i * 10000 + j; if (this.act.has(k) || this.obra?.k === k) continue;
+      if (this.obra || (avanza && performance.now() >= fin)) { faltan++; continue; } avanza = true;
+      const x0 = i * L, z0 = j * L; this.obra = { i, j, k, x0, z0, o: this.libres.pop(), r: azar(i * 5171 + j * 91193), q: 0, n: 0, y0: m.altura(x0 + L / 2, z0 + L / 2) }; if (!this.#sembrar(fin)) faltan++;
     }
     return faltan;
+  }
+  #sembrar(fin) { // sigue con la tesela en obra; devuelve si la ha terminado
+    const { L, m, obra: t } = this, { o, r, x0, z0, y0 } = t, M = new THREE.Matrix4(), c = new THREE.Color();
+    for (let hechas = 0; t.q < this.matas; t.q++) {
+      if (++hechas % 16 === 0 && performance.now() >= fin) return false; // aún no se ha contado ni sorteado esta mata: al volver se sigue por ella
+      const x = r() * L, z = r() * L, g = r() * 6.283, s = .6 + r() * .9, h = r(), X = x0 + x, Z = z0 + z, rc = m.mascara(m.roca, X, Z), bo = m.mascara(m.bosque, X, Z);
+      if (h < rc * .7 + bo * .55) continue; let e = 99; for (const p of m.cerca(X, Z, 12)) e = Math.min(e, p.d - p.m); if (e < .9 + h * .9) continue; if (enCalle(m, X, Z) === 2) continue; const y = m.altura(X, Z); if (y < m.nivelEn(X, Z) + .5) continue;
+      const cs = Math.cos(g) * s, sn = Math.sin(g) * s; M.set(cs, 0, sn, x, 0, s * (e < 3.6 ? .6 : 1), 0, y - y0 - .04, -sn, 0, cs, z, 0, 0, 0, 1); o.setMatrixAt(t.n, M); o.setColorAt(t.n++, c.setRGB(.27 + h * .20, .26 + h * .13, .11 + h * .07));
+    }
+    o.count = t.n; o.position.set(x0, y0, z0); o.boundingSphere.center.set(L / 2, 0, L / 2); o.boundingSphere.radius = L * 1.2; o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; this.act.set(t.k, t); this.obra = null; return true;
   }
 }
 const LADO = 200, RADIO = 1300, CERCA = 150, TOPE = 2000;

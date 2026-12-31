@@ -105,6 +105,8 @@ export class Maqueta {
   // Las vistas desde el coche no llevan corte ni desenfoque
   quitar() { agujero.value.z = 0; this.h.uniforms.fuerza.value = this.v.uniforms.fuerza.value = 0; this.reinicia = true; this.cam.near = .25; }
   pantalla(f, alto = .6) { return (this.q ||= new THREE.Vector3()).set(f.x, f.y + alto, f.z).project(this.cam); }
+  // Compila los materiales de la escena sin parar el juego. Three guarda un programa distinto según se pinte en la pantalla o en un búfer: hay que pedirlos para el búfer, que es donde se dibuja
+  precompilar() { const { gl, esc, cam, comp } = this; gl.setRenderTarget(comp.readBuffer); try { return gl.compileAsync(esc, cam); } finally { gl.setRenderTarget(null); } }
   // coche: su matriz en las vistas desde dentro o desde atrás, donde el paisaje deja estela; en la maqueta, nada
   // faros: la matriz del coche en cualquier vista, para los haces de luz
   dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche); this.haz?.preparar(faros); this.h.enabled = this.h.uniforms.fuerza.value > 0; this.comp.render(); } // la pasada vertical queda siempre: también da el color
