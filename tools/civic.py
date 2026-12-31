@@ -4,18 +4,23 @@
 
 De Tripo sale una sola malla de 487.000 triángulos, con todo pegado, en forma de cuña (el morro, 27 cm más estrecho que la zaga)
 y con los reflejos de las fotos pintados en la chapa. Aquí se corrige la forma, se recortan ruedas, lunas, faros y pilotos por el
-contorno medido, se aligera y se repinta. Se puede repetir: siempre parte del original.
+contorno medido, se aligera y se repinta. Lo que la malla aligerada pierde de relieve va en la textura de normales, como diferencia: src/orion.js la suma. Se puede repetir: siempre parte del original.
 Medidas en metros: x a la derecha, y arriba, el morro mira a -z. Los contornos están tomados con el coche ya sin cuña pero antes de
 `encajar`, que lo estira a la batalla real. En el canal rojo de la textura de metal y rugosidad va la máscara que lee src/orion.js.
 """
 import io, json, subprocess
+from functools import lru_cache
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from scipy.interpolate import PchipInterpolator
+from scipy.ndimage import map_coordinates
+from scipy.sparse import coo_matrix
 
 RAIZ = Path(__file__).resolve().parent.parent
-N = 2048
+N = 4096  # la textura de color; las demás salen a la mitad
 LARGO, ALTO, BATALLA = 4.248, 1.452, 2.635  # el alto, sin contar lo que sube el coche al apoyar las ruedas nuevas
 EJES, BUJE, SUBE = (-1.296, 1.300), .3005, .0095  # centros de las ruedas en la malla de Tripo
 PINTURA, RUG, MET = np.array([164., 171, 176]), 96., 108.  # la chapa en la textura; src/civic.js la tiñe
@@ -23,25 +28,28 @@ paso = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a)
 espejo = lambda l: l + [(-x, y) for x, y in reversed(l)]  # contorno simétrico a partir de su mitad derecha
 
 # --- contornos. De costado (z, y); de frente y de atrás (x, y); desde arriba (x, z)
-PUERTA_D = [(-.660, .902), (-.5, .914), (0, .945), (.178, .957), (.262, 1.318), (.18, 1.312), (.1, 1.307), (0, 1.299), (-.1, 1.285), (-.2, 1.264), (-.3, 1.231), (-.4, 1.188), (-.5, 1.140), (-.6, 1.088), (-.660, 1.053)]
-PUERTA_T = [(.364, .992), (.6, 1.011), (.872, 1.033), (.874, 1.207), (.82, 1.260), (.765, 1.306), (.72, 1.325), (.6, 1.331), (.398, 1.330)]
-MARCO = [(-1.0, .938), (-.8, 1.036), (-.67, 1.106), (-.5, 1.187), (-.35, 1.252), (-.2, 1.297), (0, 1.329), (.2, 1.341), (.5, 1.347), (.7, 1.342), (.77, 1.326), (.85, 1.260), (.9, 1.215), (1.0, 1.122), (1.036, 1.058), (1.0, 1.041), (.5, .998), (0, .948), (-.5, .902), (-.68, .886), (-.9, .892)]
-PARABRISAS = [(0, -.345), (.3, -.327), (.505, -.288), (.628, -1.05), (.4, -1.122), (0, -1.175), (-.4, -1.122), (-.628, -1.05), (-.505, -.288), (-.3, -.327)]
-SALPICADERO = [(0, -.330), (.3, -.312), (.522, -.268), (.668, -1.075), (.66, -1.175), (.5, -1.243), (.3, -1.300), (0, -1.335), (-.3, -1.300), (-.5, -1.243), (-.66, -1.175), (-.668, -1.075), (-.522, -.268), (-.3, -.312)]
-LUNETA = espejo([(.36, 1.190), (.480, 1.218), (.538, 1.32), (.580, 1.45), (.572, 1.53), (.52, 1.62), (.42, 1.715), (.28, 1.785), (0.001, 1.815)])
-LUNETA_FUERA = espejo([(.40, 1.165), (.520, 1.200), (.575, 1.32), (.612, 1.45), (.606, 1.54), (.55, 1.65), (.45, 1.745), (.29, 1.815), (0.001, 1.845)])
-LUNETA_BAJA = espejo([(.001, 1.076), (.42, 1.084), (.535, 1.103), (.575, 1.135), (.55, 1.163), (.47, 1.176), (.001, 1.176)])
-LUNETA_BAJA_FUERA = espejo([(.001, 1.043), (.40, 1.052), (.52, 1.068), (.648, 1.110), (.628, 1.165), (.55, 1.19), (.001, 1.20)])
-FARO_FRENTE = espejo([(.001, .533), (.1, .537), (.30, .566), (.37, .573), (.55, .600), (.73, .633), (.86, .655), (.86, .7035), (.6, .690), (.4, .676), (.001, .672)])
-FARO_LADO = [(-1.565, .7035), (-1.62, .668), (-1.70, .643), (-1.80, .624), (-1.92, .602), (-2.0, .582), (-2.2, .40), (-2.2, .80), (-1.98, .715), (-1.8, .7035)]
-PILOTO_ATRAS = espejo([(.001, .857), (.2, .862), (.395, .873), (.41, .878), (.65, .888), (.90, .896), (.90, 1.0), (.001, .993)])
-PILOTO_LADO = [(1.440, .950), (1.47, .968), (1.52, .985), (1.6, .996), (1.7, .999), (1.95, .995), (2.2, .990), (2.2, .80), (2.02, .860), (2.01, .874), (1.82, .889), (1.6, .897), (1.52, .908), (1.47, .930)]
-PARRILLA = espejo([(.001, .252), (.575, .252), (.560, .288), (.47, .375), (.41, .394), (.001, .397)])
-ANTINIEBLA = [(.758, .402), (.592, .388), (.735, .272), (.752, .300)]
+PUERTA_D = [(-.660, .902), (-.5, .914), (0, .950), (.178, .966), (.262, 1.318), (.18, 1.312), (.1, 1.307), (0, 1.299), (-.1, 1.285), (-.2, 1.264), (-.3, 1.231), (-.4, 1.188), (-.5, 1.140), (-.6, 1.088), (-.660, 1.053)]
+PUERTA_T = [(.364, .992), (.6, 1.012), (.872, 1.038), (.874, 1.207), (.82, 1.260), (.765, 1.306), (.72, 1.325), (.6, 1.331), (.398, 1.330)]
+MARCO = [(-1.0, .938), (-.8, 1.036), (-.67, 1.106), (-.5, 1.187), (-.35, 1.252), (-.2, 1.297), (0, 1.329), (.2, 1.341), (.5, 1.347), (.7, 1.342), (.77, 1.326), (.85, 1.260), (.9, 1.215), (1.0, 1.122), (1.037, 1.056), (1.0, 1.040), (.865, 1.025), (.5, .991), (.267, .962), (0, .938), (-.33, .909), (-.68, .880), (-.9, .892)]
+PARABRISAS = espejo([(.001, -.340), (.15, -.336), (.3, -.323), (.42, -.306), (.507, -.287), (.53, -.39), (.582, -.68), (.618, -.92), (.634, -1.045), (.4, -1.120), (.2, -1.155), (.001, -1.170)])
+SALPICADERO = espejo([(.001, -.318), (.15, -.314), (.3, -.301), (.42, -.284), (.528, -.262), (.548, -.37), (.602, -.68), (.638, -.92), (.664, -1.07), (.681, -1.11), (.682, -1.185), (.58, -1.245), (.45, -1.295), (.32, -1.345), (.24, -1.375), (.14, -1.392), (.001, -1.397)])  # hasta el canto del capó
+LUNETA = espejo([(.001, 1.235), (.2, 1.222), (.36, 1.200), (.430, 1.200), (.478, 1.217), (.51, 1.25), (.54, 1.32), (.567, 1.40), (.582, 1.46), (.575, 1.51), (.538, 1.565), (.495, 1.62), (.435, 1.675), (.36, 1.73), (.28, 1.772), (.19, 1.795), (.1, 1.806), (.001, 1.809)])
+LUNETA_FUERA = espejo([(.001, 1.205), (.1, 1.200), (.2, 1.190), (.3, 1.176), (.40, 1.160), (.455, 1.172), (.495, 1.190), (.53, 1.217), (.56, 1.285), (.59, 1.36), (.611, 1.45), (.606, 1.50), (.565, 1.565), (.52, 1.635), (.46, 1.695), (.38, 1.755), (.29, 1.80), (.2, 1.821), (.1, 1.831), (.001, 1.834)])
+LUNETA_BAJA = espejo([(.001, 1.066), (.3, 1.070), (.42, 1.077), (.52, 1.092), (.575, 1.112), (.588, 1.130), (.575, 1.146), (.52, 1.156), (.40, 1.163), (.25, 1.160), (.001, 1.163)])
+LUNETA_BAJA_FUERA = espejo([(.001, 1.035), (.3, 1.038), (.42, 1.045), (.50, 1.055), (.56, 1.068), (.652, 1.104), (.640, 1.135), (.615, 1.156), (.40, 1.167), (.25, 1.163), (.001, 1.167)])
+FARO_FRENTE = espejo([(.001, .535), (.095, .543), (.2, .555), (.32, .568), (.46, .580), (.58, .589), (.72, .606), (.82, .627), (.90, .650), (.90, .7045), (.6, .690), (.4, .676), (.001, .672)])
+FARO_LADO = [(-1.5575, .7045), (-1.575, .690), (-1.600, .6725), (-1.635, .6535), (-1.70, .6375), (-1.79, .620), (-1.875, .604), (-1.95, .5875), (-2.0, .575), (-2.2, .40), (-2.2, .80), (-1.98, .715), (-1.8, .7045)]
+PILOTO_ATRAS = espejo([(.001, .848), (.25, .860), (.405, .868), (.67, .879), (.90, .884), (.90, .998), (.46, .995), (.001, .990)])
+PILOTO_LADO = [(1.430, .9325), (1.445, .9525), (1.47, .965), (1.52, .980), (1.6, .990), (1.7, .9935), (1.83, .993), (1.96, .992), (2.2, .988), (2.2, .80), (2.012, .850), (2.005, .871), (1.91, .8775), (1.82, .882), (1.69, .8825), (1.545, .884), (1.5, .889), (1.465, .9025), (1.4375, .9225)]
+PARRILLA = espejo([(.001, .397), (.41, .394), (.47, .380), (.52, .340), (.560, .292), (.578, .252), (.001, .252)])
+ANTINIEBLA = [(.757, .397), (.595, .3895), (.600, .384), (.725, .270), (.737, .264), (.747, .290), (.757, .375)]
 FALDON = espejo([(.001, .10), (.80, .10), (.80, .262), (.745, .300), (.70, .345), (.62, .408), (.56, .428), (.001, .432)])
-JUNTAS = [[(-.900, .890), (-.905, .860), (-.935, .725), (-.920, .600), (-.900, .480), (-.895, .250)], [(.262, .945), (.235, .860), (.225, .700), (.215, .550), (.217, .250)], [(1.036, 1.050), (1.080, 1.000), (1.110, .930), (1.100, .800), (1.090, .735)]]  # puertas (z, y)
-PORTON = [(.655, 1.110), (.675, 1.000), (.665, .880), (.640, .750), (.600, .620), (.565, .555), (.540, .540), (0, .533)]  # (x, y)
-CAPO = [(.530, -1.930), (.620, -1.600), (.670, -1.350), (.685, -1.180)]  # (x, z)
+JUNTAS = [[(-.896, .889), (-.9015, .845), (-.9275, .723), (-.9205, .645), (-.909, .567), (-.897, .500), (-.891, .440), (-.8885, .38), (-.885, .324), (-.863, .270), (-.82, .246)],  # puertas (z, y)
+          [(.2675, .943), (.241, .857), (.2355, .818), (.2317, .742), (.222, .633), (.2193, .548), (.2225, .43), (.231, .35), (.232, .269)], [(1.0395, 1.054), (1.067, 1.029), (1.088, 1.004), (1.106, .970), (1.118, .935), (1.122, .86), (1.124, .78), (1.125, .700)]]
+SOLERA = [(-.82, .246), (.232, .269), (.833, .284), (.876, .308), (.898, .356), (.919, .433), (.958, .53), (1.017, .617), (1.07, .660), (1.125, .700)]  # el canto de abajo de las puertas, hasta el paso de rueda
+PORTON = [(.6573, 1.1104), (.663, 1.083), (.668, 1.04), (.6765, .998), (.6765, .985), (.672, .92), (.667, .878), (.6575, .831), (.642, .751), (.624, .688), (.601, .618), (.5813, .577), (.567, .5525), (.539, .5385), (.30, .532), (.10, .5275), (0, .5265)]  # (x, y)
+MONTANTE = [(.565, -.26), (.595, -.45), (.625, -.64), (.65, -.85), (.675, -1.03)]  # la moldura del parabrisas (x, z)
+CAPO = [(.521, -1.928), (.537, -1.893), (.570, -1.80), (.6075, -1.676), (.639, -1.538), (.658, -1.431), (.669, -1.35), (.678, -1.253), (.6812, -1.18)]  # (x, z)
 ESCAPE = [(.605, .365), (.745, .262), (.535, .262)]
 RETROVISOR = [(.822, 1.030), (.826, .930), (.850, .918), (.93, .928), (.975, .955), (.985, .985), (.965, 1.025), (.92, 1.046), (.85, 1.050)]
 
@@ -96,36 +104,52 @@ def encajar(P):  # a la batalla real, sin cambiar el largo; y arriba lo que leva
     P[:, 2] = np.interp(z, [-f, EJES[0], EJES[1], f], [-f, m + (EJES[0] - m) * k, m + (EJES[1] - m) * k, f]); P[:, 1] += SUBE; return P
 
 
-def al_borde(u, v, pts, margen=.05):  # distancia con signo al polígono: positiva dentro. Lejos de él no se mide: -1
-    pts = np.array(pts, float); a, b = pts.min(0) - margen, pts.max(0) + margen; cerca = (u > a[0]) & (u < b[0]) & (v > a[1]) & (v < b[1])
-    if not cerca.all(): d = np.full(u.shape, -1.); d[cerca] = al_borde(u[cerca], v[cerca], pts) if cerca.any() else 0; return d
-    d = np.full(u.shape, 9.); dentro = np.zeros(u.shape, bool)
-    for (x0, y0), (x1, y1) in zip(pts, np.roll(pts, -1, 0)):
-        l = (x1 - x0) ** 2 + (y1 - y0) ** 2
-        if l < 1e-12: continue
-        t = np.clip(((u - x0) * (x1 - x0) + (v - y0) * (y1 - y0)) / l, 0, 1); d = np.minimum(d, np.hypot(u - x0 - t * (x1 - x0), v - y0 - t * (y1 - y0)))
-        with np.errstate(divide='ignore', invalid='ignore'): dentro ^= ((y0 > v) != (y1 > v)) & (u < (x1 - x0) * (v - y0) / (y1 - y0) + x0)
-    return np.where(dentro, d, -d)
+def curvo(pts, cerrado, quiebro=40.):  # pasa una curva por los puntos, menos donde el contorno gira de golpe, que es una esquina
+    p = np.array(pts, float); n = len(p); d = np.roll(p, -1, 0) - p; a = np.degrees(np.arctan2(d[:, 1], d[:, 0])); g = np.abs((a - np.roll(a, 1) + 180) % 360 - 180) > quiebro
+    if cerrado: k = int(g.argmax()); p, g = np.roll(p, -k, 0), np.roll(g, -k); p = np.vstack([p, p[:1]]); g = np.append(g, True)
+    g[0] = g[-1] = True; e = np.flatnonzero(g); sale = []
+    for i, j in zip(e, e[1:]): t = np.r_[0, np.cumsum(np.hypot(*np.diff(p[i:j + 1], axis=0).T))]; q = np.linspace(0, t[-1], max(2, int(t[-1] / .003))); sale.append(PchipInterpolator(t, p[i:j + 1])(q)[:-1] if j - i > 1 else p[i:j])
+    return np.vstack([*sale, p[-1:]])
 
 
-def a_linea(u, v, pts):  # distancia a una línea quebrada
-    d = np.full(u.shape, 9.)
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]): t = np.clip(((u - x0) * (x1 - x0) + (v - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1); d = np.minimum(d, np.hypot(u - x0 - t * (x1 - x0), v - y0 - t * (y1 - y0)))
-    return d
+@lru_cache(None)
+def plano(pts, cerrado, fino=.0005, margen=.05):  # la distancia al contorno (positiva dentro) o a la línea, dibujada en una imagen de medio milímetro por píxel
+    c = curvo(pts, cerrado); o = c.min(0) - margen; h, w = np.ceil((c.max(0) + margen - o) / fino).astype(int)[::-1]; g = np.zeros((h, w), 'u1'); q = [np.round((c - o) / fino * 16).astype(int)]; d = lambda g: cv2.distanceTransform(g, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    if cerrado: cv2.fillPoly(g, q, 1, cv2.LINE_8, 4); t = cv2.GaussianBlur(d(g) - d(1 - g), (0, 0), 1.5)
+    else: cv2.polylines(g, q, False, 1, 1, cv2.LINE_8, 4); t = d(1 - g)
+    return (t * fino).astype('f4'), o, fino
 
 
-def alisar(P, Q, I):  # quita a las normales el ruido de Tripo, que en la chapa se vería como abolladuras, sin tocar aristas ni juntas
+def _lee(u, v, pts, cerrado, lejos):
+    t, o, f = plano(tuple(map(tuple, pts)), cerrado); x, y = (u - o[0]) / f, (v - o[1]) / f; k = (x > 0) & (y > 0) & (x < t.shape[1] - 1) & (y < t.shape[0] - 1); r = np.full(np.shape(u), lejos, 'f4')
+    if k.any(): r[k] = map_coordinates(t, [y[k], x[k]], order=1, output='f4')
+    return r
+
+
+al_borde = lambda u, v, pts: _lee(u, v, pts, True, -1.)  # distancia con signo al contorno: positiva dentro. Lejos de él no se mide: -1
+a_linea = lambda u, v, pts: _lee(u, v, pts, False, 9.)  # distancia a una línea
+
+
+def alisar(P, Q, I, lisa):  # quita a las normales el ruido de Tripo sin tocar aristas ni juntas: cuánto pasa de un vértice a otro se decide al principio, por el giro entre los dos (grados); si se decide sobre la marcha, la chapa queda a parches. En `lisa` no hay aristas que guardar
     w = soldar(P); n = w.max() + 1; q = np.zeros((n, 3)); np.add.at(q, w, Q); T = w[I]; ar = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); ar = np.unique(ar[:, 0] * n + ar[:, 1]); i, j = ar // n, ar % n; una = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9); q = una(q)
-    for _ in range(70): k = np.exp((np.einsum('ij,ij->i', q[i], q[j]) - 1) / .002); q = una(q + np.stack([np.bincount(i, k * q[j, e], n) + np.bincount(j, k * q[i, e], n) for e in range(3)], 1))
+    l = np.zeros(n, bool); l[w[lisa]] = True; l = l[i] & l[j]
+    k = np.exp(-(np.degrees(np.arccos(np.clip(np.einsum('ij,ij->i', q[i], q[j]), -1, 1))) / 8) ** 2); k[l] = 1; A = coo_matrix((np.concatenate([k, k]), (np.concatenate([i, j]), np.concatenate([j, i]))), shape=(n, n)).tocsr()
+    for _ in range(60): q = una(q + A @ q)
     return q[w]
+
+
+def cristal(P, Q, s):  # en `s`, la curva suave que mejor sigue a las normales: el cristal de un faro no tiene bultos
+    p = (P[s] - P[s].mean(0)) / .3; B = np.stack([p[:, 0] ** i * p[:, 1] ** j * p[:, 2] ** k for i in range(3) for j in range(3) for k in range(3) if i + j + k < 3], 1); v = np.ones(len(p), bool)
+    for _ in range(5): c = np.linalg.lstsq(B[v], Q[s][v], rcond=1e-5)[0]; e = np.linalg.norm(B @ c - Q[s], axis=1); v = e < max(.05, 1.5 * np.median(e))
+    n = B @ c; Q[s] = n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
 def zonas(P, Q):  # distancia a cada pieza: positiva dentro
     x, y, z = P.T; nx, ny, nz = Q.T; ax = np.abs(x); si = lambda c, d: np.where(c, d, -1.)
     costado = (np.abs(nx) > .35) & (ax < .80) & (ax > .4)
     return dict(
-        marco=np.maximum.reduce([si((np.abs(nx) > .2) & (ax < .80) & (ax > .4), al_borde(z, y, MARCO)), si((y > .9) & (z < -.2), al_borde(x, z, SALPICADERO)),
-                                 si((ny > .15) & (y > 1.1) & (z > 1.0) & ~((ax < .03) & (z < 1.2)), al_borde(x, z, LUNETA_FUERA)), si((z > 1.6) & (nz > .2) & (ny > -.3) & (y < 1.18), al_borde(x, y, LUNETA_BAJA_FUERA))]),
+        marco=np.maximum.reduce([si((np.abs(nx) > .2) & (ax < .80) & (ax > .4), al_borde(z, y, MARCO)), si((y > .855) & (z < -.2), al_borde(x, z, SALPICADERO)),
+                                 si((ny > .15) & (y > 1.1) & (z > 1.0), al_borde(x, z, LUNETA_FUERA)), si((z > 1.6) & (nz > -.1) & (ny > -.5) & (y < 1.18), al_borde(x, y, LUNETA_BAJA_FUERA))]),
         vidrio=np.maximum.reduce([si(costado, al_borde(z, y, PUERTA_D)), si(costado, al_borde(z, y, PUERTA_T)), si((ny > .3) & (y > .9), al_borde(x, z, PARABRISAS)),
                                   si((ny > .3) & (y > 1.1) & (z > 1.0), al_borde(x, z, LUNETA)), si((nz > .3) & (z > 1.6) & (ny > -.2), al_borde(x, y, LUNETA_BAJA))]),
         faro=si((z < -1.5) & (y > .5) & (y < .75), np.minimum(al_borde(x, y, FARO_FRENTE), al_borde(z, y, FARO_LADO))),
@@ -162,7 +186,7 @@ def hondura(P, Q, I):  # cuánto se hunde cada vértice respecto a sus vecinos: 
 
 
 # --- pintura
-def desplegar(V, U, I):  # lo que vale cada columna de V en cada píxel de la textura
+def desplegar(V, U, I, N=N):  # lo que vale cada columna de V en cada píxel de la textura
     sale = np.zeros((N, N, V.shape[1]), 'f4'); hay = np.zeros((N, N), bool); W = U * N - .5; T = W[I]; lo = np.floor(T.min(1)).astype(int); lado = (np.ceil(T.max(1)).astype(int) - lo).max(1) + 1
     a, b, c = T[:, 0], T[:, 1], T[:, 2]; d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1]); vale = np.abs(d) > 1e-9; antes = 0
     for k in (3, 4, 6, 8, 12, 16, 32, 64, 256):
@@ -178,14 +202,13 @@ def desplegar(V, U, I):  # lo que vale cada columna de V en cada píxel de la te
 
 def pintar(P, Q, honda, C):  # color, metal y rugosidad, y luz de cada píxel
     x, y, z = P.T; nx, ny, nz = Q.T; ax = np.abs(x); clara = C.mean(1); n = len(x); gris = clara[:, None].repeat(3, 1); zona = zonas(P, Q); faro, piloto = zona['faro'], zona['piloto']
-    K = np.tile(PINTURA, (n, 1)); M = np.tile([255., RUG, MET], (n, 1)); E = np.zeros((n, 3)); mix = lambda a, b, t: a + (np.asarray(b, float) - a) * np.asarray(t)[:, None]
+    K = np.tile(PINTURA.astype('f4'), (n, 1)); M = np.tile(np.array([255., RUG, MET], 'f4'), (n, 1)); E = np.zeros((n, 3), 'f4'); mix = lambda a, b, t: a + (np.asarray(b, 'f4') - a) * np.asarray(t, 'f4')[:, None]
     def pon(s, color, rug, metal=0., mascara=.5):
         K[s] = np.asarray(color, float)[s] if np.ndim(color) == 2 else color; M[s] = 255 * mascara, rug, metal
-    grieta = paso(.10, .34, honda); K = mix(K, [20., 21, 22], .92 * grieta)
     NEGRO = (19., 20, 21)
 
-    linea = np.where((np.abs(nx) > .5) & (ax > .6) & (ax < .92) & (y < 1.05), np.minimum.reduce([a_linea(z, y, l) for l in JUNTAS]), 9.); linea = np.where((z > 1.6) & (nz > .15) & (y < 1.12), np.minimum(linea, a_linea(ax, y, PORTON)), linea)
-    linea = np.where((ny > .4) & (z < -1.1) & (y > .67), np.minimum(linea, a_linea(ax, z, CAPO)), linea); K = mix(K, [26., 27, 28], .9 * paso(.0040, .0014, linea))
+    linea = np.where((np.abs(nx) > .5) & (ax > .6) & (ax < .92) & (y < 1.05), np.minimum.reduce([a_linea(z, y, l) for l in (*JUNTAS, SOLERA)]), 9.); linea = np.where((z > 1.6) & (nz > .15) & (y < 1.12), np.minimum(linea, a_linea(ax, y, PORTON)), linea)
+    linea = np.where((ny > .4) & (z < -1.1) & (y > .67), np.minimum(linea, a_linea(ax, z, CAPO)), linea); K = mix(K, [26., 27, 28], .9 * paso(.0030, .0010, linea))
 
     # morro: parrilla de panal, antinieblas y bajos
     frente = (z < -1.6) & (nz < .3); s = frente & (al_borde(x, y, PARRILLA) > 0); pon(s, np.outer(34 - 26 * paso(.0, .25, honda), [1, 1.02, 1.05]), 140, 0, .3)
@@ -200,6 +223,7 @@ def pintar(P, Q, honda, C):  # color, metal y rugosidad, y luz de cada píxel
 
     # retrovisores y manillas
     d = al_borde(ax, y, RETROVISOR); pon((ax > .80) & (nz > .5) & (y > .85) & (d > -.02), NEGRO, 130); pon((ax > .80) & (nz > .5) & (d > 0), (150., 158, 164), 12, 255)
+    pon((z > -.86) & (z < -.45) & (ax > .70) & (ax < .82) & (y < .942) & (y > .004 + np.interp(z, [-.9, -.68, -.33], [.892, .880, .909])), NEGRO, 130)  # el pie
     pon((z > -.100) & (z < .172) & (y > .782) & (y < .862) & (ax > .845) & (clara > 60) & (np.abs(nx) > .1), (188., 191, 194), 55, 215)
 
     # faros: óptica plateada con dos focos redondos; en medio, la parrilla transparente con la marca, que sí sale bien en las fotos
@@ -216,11 +240,11 @@ def pintar(P, Q, honda, C):  # color, metal y rugosidad, y luz de cada píxel
     d = np.minimum(np.minimum(ax - .262, .405 + (y - .885) * .5 - .012 - ax), np.minimum(y - .888, .926 - y)); banda = mix(banda, [206., 208, 206], paso(-.001, .002, d)); marcha = paso(-.004, 0, d)
     ambar = al_borde(z, y, [(1.505, .948), (1.54, .925), (1.68, .918), (1.655, .962), (1.56, .965)]); lateral = np.abs(nx) > .5; banda = mix(banda, [206., 96, 20], paso(-.003, .003, ambar) * lateral); claro = al_borde(z, y, [(1.70, .905), (1.80, .900), (1.775, .985), (1.70, .985)]); banda = mix(banda, [150., 120, 122], .7 * paso(-.004, .004, claro) * lateral)
     banda *= estria[:, None]; marca = (ax < .062) & (y > .865) & (y < .972) & (C.min(1) > 105); banda[marca] = np.clip(gris[marca] * 1.15, 120, 225); filo = paso(.001, .006, piloto); banda = mix(np.full_like(banda, 16.), banda, filo) * (1 - .6 * paso(.12, .4, honda))[:, None]
-    ranura = np.abs(ax - (.405 + (y - .875) * .50)) < .0035; banda[ranura] = 16; K[p] = banda[p]; M[p] = 127, 38, 0; E[p] = (np.array([170., 0, 0]) * (bloque * filo * (1 - marcha) * (ambar < -.003) * paso(1.60, 1.72, z) * estria)[:, None])[p]
+    ranura = np.abs(ax - (.405 + (y - .875) * .50)) < .0035; banda[ranura] = 16; banda = mix(banda, [16.] * 3, paso(.0030, .0012, np.where(z > 1.6, a_linea(ax, y, PORTON), 9.))); K[p] = banda[p]; M[p] = 127, 38, 0; E[p] = (np.array([170., 0, 0]) * (bloque * filo * (1 - marcha) * (ambar < -.003) * paso(1.60, 1.72, z) * estria)[:, None])[p]
 
     # huecos: pasos de rueda y bajos
     r = np.minimum(np.hypot(z - EJES[0], y - BUJE), np.hypot(z - EJES[1], y - BUJE)); pon((r < .352) & (y < .70) & ((np.abs(nx) < .85) | (r < .335)), (8., 8, 9), 240, 0, 0)
-    pon((ny < -.3) & (y < .235) & (np.abs(z) < 1.9) | (y < .172) | (y < .235) & (ax < .74) & (np.abs(z) < 1.75), (9., 9, 10), 235, 0, 0)
+    pon((ny < -.3) & (y < .235) & (np.abs(z) < 1.9) & (np.abs(z) > 1) | (y < .172) | (y < .192) & (np.abs(z) < 1) | (y < .235) & (ax < .70) & (np.abs(z) < 1.75), (9., 9, 10), 235, 0, 0)
     return K, M, E
 
 
@@ -238,9 +262,9 @@ def _hay(f):
     except OSError: return False
 
 
-def placa(P, Q, cy, ancho, alto, delante):  # la matrícula, pegada a la malla: sigue la inclinación del hueco
-    s = -1 if delante else 1; x, y, z = P.T; q = (np.abs(x) < ancho * .5) & (np.abs(y - cy) < alto * .47) & (Q[:, 2] * s > .4) & (z * s > 1.8)
-    k, c = np.polyfit(y[q], z[q], 1); xs = np.linspace(-1, 1, 9); borde = np.array([[u * ancho / 2, cy + v * alto / 2, 0] for v in (-1, 1) for u in xs])
+def placa(P, Q, cy, ancho, alto, delante, cx=0):  # la matrícula, pegada a la malla: sigue la inclinación del hueco
+    s = -1 if delante else 1; x, y, z = P.T; q = (np.abs(x - cx) < ancho * .5) & (np.abs(y - cy) < alto * .47) & (Q[:, 2] * s > .4) & (z * s > 1.8)
+    k, c = np.polyfit(y[q], z[q], 1); xs = np.linspace(-1, 1, 9); borde = np.array([[cx + u * ancho / 2, cy + v * alto / 2, 0] for v in (-1, 1) for u in xs])
     borde[:, 2] = k * borde[:, 1] + c + s * ((s * (z[q] - k * y[q] - c)).max() + .002)  # plana, por delante de todo lo que haya
     I = [(i, i + 1, i + 10) if t else (i, i + 10, i + 9) for i in range(8) for t in (1, 0)]; I = np.array(I) if not delante else np.array(I)[:, ::-1]
     n = np.array([0, -k * s, s]) / np.hypot(k, 1); U = np.array([[(u * s + 1) / 2, 1 - v] for v in (0, 1) for u in xs]); return borde, np.tile(n, (18, 1)), U, I
@@ -255,18 +279,24 @@ def goma(r=.310, llanta=.207, ancho=.205):  # neumático torneado; hacia +x, la 
 
 
 def main():
-    P, Q, U, I, color = leer(RAIZ / 'modelos/civic_tripo.glb'); P, Q = sin_cuna(P, Q); honda = hondura(P, Q, I); Q = alisar(P, Q, I)
+    P, Q, U, I0, color = leer(RAIZ / 'modelos/civic_tripo.glb'); P, Q = sin_cuna(P, Q); I = I0; honda = hondura(P, Q, I); zona = zonas(P, Q); x, y, z = P.T; ax = np.abs(x)
+    lisa = (ax < .5) & (z > -1.95) & (z < -1.41) & (Q[:, 1] > .5)  # en el capó, dos bandas de reflejos de las fotos hechas relieve
+    lisa |= (ax > .5) & (np.abs(Q[:, 0]) > .3) & ((z > 1.49) & (z < 1.63) & (y > .66) & (y < .79) | (z > 1.45) & (z < 1.56) & (y > 1.005) & (y < 1.115) | (z > .45) & (z < .95) & (y > .570) & (y < .72))  # y marcas sueltas en la aleta y la puerta de atrás
+    ranura = np.where((ax > .6) & (y < 1.06) & (np.abs(Q[:, 0]) > .3), np.minimum.reduce([a_linea(z, y, l) for l in JUNTAS]), 9.); ranura = np.where((z > 1.6) & (y < 1.12), np.minimum(ranura, a_linea(ax, y, PORTON)), ranura); ranura = np.where((z < -1.1) & (y > .67), np.minimum(ranura, a_linea(ax, z, CAPO)), ranura)
+    ranura = np.where((Q[:, 1] > .2) & (y > .9) & (z < -.2), np.minimum(ranura, a_linea(ax, z, MONTANTE)), ranura)
+    Q = alisar(P, Q, I, lisa | (ranura < .010))  # las ranuras de puertas, capó, portón y parabrisas salían a mordiscos: se alisan y queda la línea pintada
+    for l in (1, -1): cristal(P, Q, (zona['faro'] > -.002) & (x * l > .30 + (y - .56) * .55)); cristal(P, Q, (zona['piloto'] > -.002) & (x * l > .405 + (y - .875) * .50))
+    cristal(P, Q, (zona['piloto'] > -.002) & (ax <= .405 + (y - .875) * .50))
 
     # textura
-    mapa, hay = desplegar(np.hstack([P, Q, honda[:, None]]), U, I); q = mapa[hay].astype(float); q[:, 3:6] /= np.maximum(np.linalg.norm(q[:, 3:6], axis=1, keepdims=True), 1e-9)
-    K, M, E = [np.zeros((N, N, 3)) for _ in range(3)]; partes = [pintar(t[:, :3], t[:, 3:6], t[:, 6], c) for t, c in zip(np.array_split(q, 8), np.array_split(color[hay], 8))]
+    mapa, hay = desplegar(np.hstack([P, Q, honda[:, None]]), U, I); q = mapa[hay]; q[:, 3:6] /= np.maximum(np.linalg.norm(q[:, 3:6], axis=1, keepdims=True), 1e-9)
+    color = cv2.resize(color, (N, N), interpolation=cv2.INTER_CUBIC).clip(0, 255) if len(color) != N else color; K, M, E = [np.zeros((N, N, 3), 'f4') for _ in range(3)]; partes = list(ThreadPoolExecutor(8).map(lambda t: pintar(t[0][:, :3], t[0][:, 3:6], t[0][:, 6], t[1]), zip(np.array_split(q, 32), np.array_split(color[hay].astype('f4'), 32))))
     K[hay], M[hay], E[hay] = [np.concatenate(l) for l in zip(*partes)]
     # la llanta es la delantera izquierda de Tripo, sin los reflejos: metal claro y huecos oscuros
     enllanta = np.zeros((N, N), bool); x, y, z = q[:, :3].T; enllanta[hay] = (np.minimum(np.hypot(z - EJES[0], y - BUJE), np.hypot(z - EJES[1], y - BUJE)) < .222) & (np.abs(x) > .6)
-    g = cv2.GaussianBlur(color.mean(2), (0, 0), 1.2)[enllanta]; t = paso(70, 125, g)[:, None]; K[enllanta] = [14., 14, 15] * (1 - t) + np.array([178., 181, 184]) * t * (.8 + .2 * paso(110, 200, g))[:, None]; M[enllanta] = np.hstack([np.full_like(t, 127), 200 - 120 * t, 200 * t])
+    g = cv2.GaussianBlur(color.mean(2), (0, 0), 2.4)[enllanta]; t = paso(70, 125, g)[:, None]; K[enllanta] = [14., 14, 15] * (1 - t) + np.array([178., 181, 184]) * t * (.8 + .2 * paso(110, 200, g))[:, None]; M[enllanta] = np.hstack([np.full_like(t, 127), 200 - 120 * t, 200 * t])
     _, e = cv2.distanceTransformWithLabels((~hay).astype('u1'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); orden = np.zeros(e.max() + 1, int); orden[e[hay]] = np.flatnonzero(hay); cerca = orden[e]  # los bordes del mosaico se estiran, para que no se cuele el vecino
-    fina = np.zeros((N, N, 3)); fina[hay] = 127.5 + 127.5 * q[:, 3:6]  # las normales de la malla sin aligerar: con ellas la chapa refleja lisa
-    K, M, E, fina = [t.reshape(-1, 3)[cerca] for t in (K, M, E, fina)]
+    K, M, E = [t.reshape(-1, 3)[cerca] for t in (K, M, E)]
     def jpeg(t, n, calidad): s = io.BytesIO(); Image.fromarray(np.clip(t, 0, 255).astype('u1')).resize((n, n), Image.LANCZOS).save(s, 'JPEG', quality=calidad, subsampling=0, optimize=True); return s.getvalue()
 
     # piezas: se cortan, y se aligeran todas juntas para que sigan casando
@@ -278,22 +308,28 @@ def main():
     for k in ('vidrio', 'marco', 'faro', 'piloto'): V, piezas[k], I = cortar(V, I, zonas(V[:, :3], V[:, 3:6])[k])
     piezas['chapa'] = I; W, J, cual, base = [], [], [], 0
     for k, t in piezas.items(): usa, t = np.unique(t, return_inverse=True); W.append(V[usa]); J.append(t.reshape(-1, 3) + base); cual += [k] * len(usa); base += len(usa)
-    W, J, cual = np.concatenate(W), np.concatenate(J), np.array(cual); J = aligerar(W, J, 30000, .002, .05, .2); print({k: int((cual[J[:, 0]] == k).sum()) for k in piezas})
-    chapa = J[cual[J[:, 0]] == 'chapa']; lejos = aligerar(W, chapa, 12000, .02, .1, .3)
+    W, J, cual = np.concatenate(W), np.concatenate(J), np.array(cual); J = aligerar(W, J, 72000, .003, .15, .2); cual = cual[J[:, 0]]; print({k: int((cual == k).sum()) for k in piezas})
+    chapa = J[cual == 'chapa']; lejos = aligerar(W, chapa, 12000, .02, .1, .3)
+
+    # relieve: lo que les falta a las normales de la malla aligerada para ser las de la entera. En la chapa lisa es cero, y así no se notan los 256 niveles del JPEG
+    n = N // 2; entera, si = desplegar(Q, U, I0, n); corta, _ = desplegar(W[:, 3:6], W[:, 6:8], J, n); una = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-6); d = una(entera) - una(corta); d[~(si & _)] = 0
+    t = np.linalg.norm(d, axis=-1); d *= (paso(.025, .07, t) * paso(.15, .35, cv2.GaussianBlur((t > .04).astype('f4'), (0, 0), 2.5)))[..., None]; relieve = np.round(128 + 127 * np.clip(d, -1, 1)); print('relieve en el', round((np.abs(d).max(-1) > .01).mean() * 100, 1), '% de la textura')
+
+    y = W[:, 1]; suya = np.zeros(len(W), bool); suya[chapa] = True; y[suya] = np.maximum(y[suya], np.where(np.abs(W[suya, 2]) < .95, .178, .15))  # los bajos, planos: colgaban trozos del escape y del deflector
 
     # forro: la chapa de alrededor de las lunas, vista por dentro
-    x, y, z = W[:, :3].T; s = (y > .87) & (z > -1.12) & (z < 1.9) & (np.abs(x) < .79); f = aligerar(W, chapa[s[chapa].all(1)], 4000, .008, .02, 0)[:, ::-1]; F = W[:, :3] - W[:, 3:6] * .010
+    x, y, z = W[:, :3].T; s = (y > .80) & (z > -1.12) & (z < 1.9) & (np.abs(x) < .79); f = aligerar(W, chapa[s[chapa].all(1)], 4000, .008, .02, 0)[:, ::-1]; F = W[:, :3] - W[:, 3:6] * .010
 
     # llanta: solo la cara de fuera, centrada en su eje y mirando a +x
     fuera = np.abs(V[llanta.reshape(-1), 0]).max(); w = V.copy(); w[:, 1] -= BUJE; w[:, 2] -= EJES[0]; r = np.hypot(w[:, 1], w[:, 2]); buena = (r < .2165) & (w[:, 0] < -.665); R = aligerar(w, llanta[buena[llanta].all(1)], 5200, .003)
     cara = np.abs(w[R.reshape(-1), 0]).max(); w[:, [0, 2]] *= -1; w[:, [3, 5]] *= -1; w[:, 0] += .092 - cara; print('cara de la rueda', round(fuera, 3), 'llanta', len(R))
 
-    g = Glb(); c, m = g.imagen(jpeg(K, N, 88), 'image/jpeg'), g.imagen(jpeg(M, N, 82), 'image/jpeg'); l, nn = g.imagen(jpeg(E, N // 2, 85), 'image/jpeg'), g.imagen(jpeg(np.round(fina), N, 94), 'image/jpeg'); s = io.BytesIO(); matricula().save(s, 'PNG', optimize=True); r = g.imagen(s.getvalue(), 'image/png')
+    g = Glb(); c, m = g.imagen(jpeg(K, N, 86), 'image/jpeg'), g.imagen(jpeg(M, N // 2, 84), 'image/jpeg'); l, nn = g.imagen(jpeg(E, N // 4, 85), 'image/jpeg'), g.imagen(jpeg(relieve, N // 2, 93), 'image/jpeg'); s = io.BytesIO(); matricula().save(s, 'PNG', optimize=True); r = g.imagen(s.getvalue(), 'image/png')
     g.material('chapa', mapa=c, mr=m, metal=1., normalTexture=nn); g.material('piloto', mapa=c, mr=m, metal=1., luz=l, normalTexture=nn); g.material('faro', mapa=c, mr=m, metal=1., luz=l, normalTexture=nn); g.material('forro', (.045, .047, .05, 1), rug=.95)
-    g.material('vidrio', (.012, .018, .02, .62), metal=0., rug=.04, alphaMode='BLEND', doubleSided=True); g.material('negro', (.012, .013, .014, 1), rug=.8, doubleSided=True); g.material('rotulos', mapa=r, rug=.45); g.material('goma', (.016, .016, .018, 1), rug=.88); g.material('tapacubos', mapa=c, mr=m, metal=1., doubleSided=True)
+    g.material('vidrio', (.012, .018, .02, .62), metal=0., rug=.04, alphaMode='BLEND', doubleSided=True); g.material('negro', (.009, .011, .014, 1), rug=.8, doubleSided=True); g.material('rotulos', mapa=r, rug=.45); g.material('goma', (.016, .016, .018, 1), rug=.88); g.material('tapacubos', mapa=c, mr=m, metal=1., doubleSided=True)
     X, Qn, Uv = encajar(W[:, :3]), W[:, 3:6], W[:, 6:8]; Xf = encajar(F); pieza = lambda nombre, mat, t, con=True: g.nodo(nombre, [g.prim(mat, X, Qn, t, Uv if con else None)])
-    hijos = [pieza('carroceria', 'chapa', chapa), pieza('lejos', 'chapa', lejos), pieza('faros', 'faro', J[cual[J[:, 0]] == 'faro']), pieza('pilotos', 'piloto', J[cual[J[:, 0]] == 'piloto']), g.nodo('marcos', [g.prim('negro', X, Qn, J[cual[J[:, 0]] == 'marco'])]), pieza('cristales', 'vidrio', J[cual[J[:, 0]] == 'vidrio'], False), g.nodo('forro', [g.prim('forro', Xf, -Qn, f)])]
-    pl = [placa(P, Q, .4475, .520, .110, True), placa(P, Q, .775, .520, .105, False)]; hijos.append(g.nodo('rotulos', [g.prim('rotulos', encajar(p), n, i, u) for p, n, u, i in pl]))
+    hijos = [pieza('carroceria', 'chapa', chapa), pieza('lejos', 'chapa', lejos), pieza('faros', 'faro', J[cual == 'faro']), pieza('pilotos', 'piloto', J[cual == 'piloto']), g.nodo('marcos', [g.prim('negro', X, Qn, J[cual == 'marco'])]), pieza('cristales', 'vidrio', J[cual == 'vidrio'], False), g.nodo('forro', [g.prim('forro', Xf, -Qn, f)])]
+    pl = [placa(P, Q, .447, .536, .116, True, .008), placa(P, Q, .775, .520, .105, False)]; hijos.append(g.nodo('rotulos', [g.prim('rotulos', encajar(p), n, i, u) for p, n, u, i in pl]))
     Pg, Qg, Ig = goma(); fondo = np.array([[-.02, 0, 0]] + [[-.02, .2 * np.cos(a), .2 * np.sin(a)] for a in np.linspace(0, 2 * np.pi, 25)]); If = np.array([(0, i, i + 1) for i in range(1, 25)])
     rueda = g.nodo('rueda_dd', [g.prim('goma', Pg, Qg, Ig), g.prim('negro', fondo, np.tile([1., 0, 0], (26, 1)), If), g.prim('tapacubos', w[:, :3], w[:, 3:6], R, w[:, 6:8])])
     destino = RAIZ / 'public/datos/civic.glb'; g.guardar(destino, [g.nodo('caja', hijos=hijos), rueda]); print(destino.name, destino.stat().st_size // 1024, 'KB')

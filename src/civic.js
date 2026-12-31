@@ -18,7 +18,7 @@ function interior(caja) { // salpicadero hondo, asientos, volante a la izquierda
   pon(caj(.22, .06, .03, 0, 1.275, -.36, .012), 'negro'); // espejo
   for (const x of [-1, 1]) for (const [z, r] of [[EJES[0], .345], [EJES[1], .355]]) { // el arco por dentro, y el fondo que tapa el hueco de la rueda
     const g = new THREE.CylinderGeometry(r, r, .30, 28, 1, true, -.12, Math.PI + .24); g.rotateZ(Math.PI / 2); g.translate(x * .67, .31, z); pon(g, 'paso');
-    const f = new THREE.CircleGeometry(r, 28); f.rotateY(x * Math.PI / 2); f.translate(x * .53, .31, z); pon(f, 'paso');
+    const f = new THREE.CircleGeometry(r, 28); f.rotateY(x * Math.PI / 2); f.translate(x * .53, .31, z); const q = f.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, Math.max(q.getY(i), .165)); pon(f, 'paso'); // sin asomar por debajo del coche
   }
   for (const [k, l] of lotes) { const o = new THREE.Mesh(mergeGeometries(l), m[k]); caja.add(o); }
 }

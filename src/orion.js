@@ -13,6 +13,9 @@ export const caj = (w, h, d, x, y, z, r = 0, gx = 0) => { const g = r ? new Roun
 // También sirve para el Civic (src/civic.js), que da su interior y sus medidas
 export function crearDeFotos(escena, { dentro = () => {}, plata = PLATA, relieve = THREE.ObjectSpaceNormalMap, ...medidas } = {}) { // `relieve`: respecto a qué van las normales de su textura
   const raiz = new THREE.Group(), caja = new THREE.Group(), mats = {}; raiz.add(caja); escena.traverse((o) => { if (o.isMesh) mats[o.material.name] = o.material; });
+  if (matchMedia('(pointer: coarse)').matches && mats.chapa.map?.image.width > 2048) { // en el móvil, la textura de 4096 ocupa demasiado
+    const { map } = mats.chapa, c = document.createElement('canvas'); c.width = c.height = 2048; c.getContext('2d').drawImage(map.image, 0, 0, 2048, 2048); map.image.close?.(); map.source = new THREE.Source(c); map.needsUpdate = true;
+  }
   // la chapa lleva barniz encima; las ópticas, cristal
   const barniz = (k, o) => { const { name, map, roughnessMap, metalnessMap, normalMap } = mats[k]; mats[k] = new THREE.MeshPhysicalMaterial({ name, map, roughnessMap, metalnessMap, normalMap, normalMapType: relieve, roughness: 1, metalness: 1, ...o }); };
   const luz = (k, color) => barniz(k, { clearcoat: 1, clearcoatRoughness: .03, emissive: color, emissiveMap: mats[k].emissiveMap, emissiveIntensity: .1 });
@@ -33,6 +36,7 @@ export function crearDeFotos(escena, { dentro = () => {}, plata = PLATA, relieve
     mats[k].onBeforeCompile = (s, r) => { antes(s, r); s.uniforms.tinte = tinte;
       s.fragmentShader = 'uniform vec3 tinte;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         float mascara = texture2D(metalnessMap, vMetalnessMapUv).r, abierto = smoothstep(.08, .42, mascara), pintado = smoothstep(.55, .92, mascara); diffuseColor.rgb *= mix(vec3(1.), tinte, pintado);`)
+        .replace('#include <normal_fragment_maps>', relieve === THREE.ObjectSpaceNormalMap && mats[k].normalMap ? 'normal = normalize(normal + normalMatrix * (texture2D(normalMap, vNormalMapUv).xyz * 255. - 128.) / 127.);\n#undef USE_NORMALMAP_OBJECTSPACE\n#include <normal_fragment_maps>' : '#include <normal_fragment_maps>') // la textura trae lo que hay que sumar a la normal de la malla
         .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>${mats[k].normalMap ? '\nclearcoatNormal = normal;' : ''}`) // el barniz, con las mismas normales que la chapa
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nmaterial.clearcoat *= ${k === 'chapa' ? 'pintado' : 'abierto'};`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(.25, 1., abierto); reflectedLight.indirectSpecular *= mix(.06, 1., abierto);'); };
@@ -57,9 +61,6 @@ function interior(caja) { // bañera, salpicadero, asientos y volante
 }
 
 export function crearOrion(escena) {
-  if (matchMedia('(pointer: coarse)').matches) { // en el móvil, la textura de 4096 ocupa demasiado
-    const { map } = escena.getObjectByName('carroceria').material, c = document.createElement('canvas'); c.width = c.height = 2048; c.getContext('2d').drawImage(map.image, 0, 0, 2048, 2048); map.image.close?.(); map.source = new THREE.Source(c); map.needsUpdate = true;
-  }
   const coche = crearDeFotos(escena, { dentro: interior, relieve: THREE.TangentSpaceNormalMap, via: [.698, .717] });
   coche.ojo = [0, 1.13, -1.02]; return coche; // la cámara de dentro, sobre el capó: más atrás salen los limpiaparabrisas
 }
