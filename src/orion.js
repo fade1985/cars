@@ -1,8 +1,9 @@
 // El Ford Orion Ghia Si: malla y texturas de Tripo a partir de fotos, llevadas a las medidas del coche y aligeradas por tools/orion.py (public/datos/orion.glb).
-// Las piezas van por nombre de material: chapa, piloto, goma y tapacubos; el Civic trae además faro, forro, vidrio, negro y rotulos.
-// Las lunas son opacas, con el interior pintado. La textura es de plata; los demás colores la tiñen.
+// Las piezas van por nombre de material: chapa, piloto, forro, vidrio, goma y tapacubos; el Civic trae además faro, negro y rotulos.
+// La textura es de plata; los demás colores la tiñen. El interior se hace aquí por código.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { montar } from './coche.js';
 
 const LEJOS = 25, PLATA = new THREE.Color(0xa4abb0); // m a los que entra la carrocería sencilla, y color de la textura
@@ -44,10 +45,21 @@ export function crearDeFotos(escena, { dentro = () => {}, plata = PLATA, relieve
   return coche;
 }
 
+function interior(caja) { // bañera, salpicadero, asientos y volante
+  const m = { hueco: M(0x33383c, .95, { side: THREE.BackSide }), duro: M(0x24272a, .7), tela: M(0x454b4f, .95), negro: M(0x121416, .5) }, lotes = new Map();
+  const pon = (g, k) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); if (!lotes.has(k)) lotes.set(k, []); lotes.get(k).push(q); };
+  pon(caj(1.42, .56, 1.95, 0, .60, .35), 'hueco'); pon(caj(1.36, .2, .40, 0, .775, -.55, .05), 'duro'); pon(caj(1.26, .05, .50, 0, .93, 1.30), 'duro'); pon(caj(1.36, .5, .05, 0, .7, 1.1), 'duro');
+  for (const x of [-.34, .34]) { pon(caj(.48, .14, .5, x, .47, .22, .05), 'tela'); pon(caj(.46, .62, .13, x, .77, .49, .055, .2), 'tela'); pon(caj(.27, .17, .09, x, 1.13, .565, .04, .15), 'tela'); pon(caj(.27, .13, .08, x, 1.05, 1.13, .035, .15), 'tela'); }
+  pon(caj(1.25, .5, .13, 0, .75, 1.03, .05, .25), 'tela');
+  const aro = new THREE.TorusGeometry(.18, .014, 8, 28); aro.rotateX(-.4); aro.translate(-.34, .93, -.27); pon(aro, 'negro'); const eje = new THREE.CylinderGeometry(.03, .05, .25, 10); eje.rotateX(1.2); eje.translate(-.34, .89, -.36); pon(eje, 'negro');
+  pon(caj(.2, .055, .03, 0, 1.225, -.13, .012), 'negro'); // espejo
+  for (const [k, l] of lotes) caja.add(new THREE.Mesh(mergeGeometries(l), m[k]));
+}
+
 export function crearOrion(escena) {
   if (matchMedia('(pointer: coarse)').matches) { // en el móvil, la textura de 4096 ocupa demasiado
     const { map } = escena.getObjectByName('carroceria').material, c = document.createElement('canvas'); c.width = c.height = 2048; c.getContext('2d').drawImage(map.image, 0, 0, 2048, 2048); map.image.close?.(); map.source = new THREE.Source(c); map.needsUpdate = true;
   }
-  const coche = crearDeFotos(escena, { relieve: THREE.TangentSpaceNormalMap, via: [.698, .717] });
-  coche.ojo = [0, 1.13, -1.02]; return coche; // la cámara de dentro, sobre el capó: las lunas no son transparentes
+  const coche = crearDeFotos(escena, { dentro: interior, relieve: THREE.TangentSpaceNormalMap, via: [.698, .717] });
+  coche.ojo = [0, 1.13, -1.02]; return coche; // la cámara de dentro, sobre el capó: más atrás salen los limpiaparabrisas
 }

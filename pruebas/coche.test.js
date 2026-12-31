@@ -9,8 +9,8 @@ test('solo quedan los coches de Tripo, y si falla uno sale el otro', async () =>
 
 test('el Orion trae todas sus piezas, no pesa de más y mide lo que el de verdad', () => {
   const b = readFileSync(new URL('../public/datos/orion.glb', import.meta.url)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))), malla = (n) => j.meshes.find((m) => m.name === n).primitives[0];
-  for (const n of ['caja', 'carroceria', 'pilotos', 'lejos', 'goma', 'tapacubos', 'rueda_dd']) assert.ok(j.nodes.some((o) => o.name === n), `falta la pieza ${n}`);
-  for (const n of ['chapa', 'piloto', 'goma', 'tapacubos']) assert.ok(j.materials.some((o) => o.name === n), `falta el material ${n}`);
+  for (const n of ['caja', 'carroceria', 'pilotos', 'lejos', 'forro', 'cristales', 'goma', 'tapacubos', 'rueda_dd']) assert.ok(j.nodes.some((o) => o.name === n), `falta la pieza ${n}`);
+  for (const n of ['chapa', 'piloto', 'forro', 'vidrio', 'goma', 'tapacubos']) assert.ok(j.materials.some((o) => o.name === n), `falta el material ${n}`);
   const { min, max } = j.accessors[malla('carroceria').attributes.POSITION], rueda = j.accessors[malla('goma').attributes.POSITION], triangulos = (n) => j.accessors[malla(n).indices].count / 3;
   assert.ok(Math.abs(max[2] - min[2] - 4.229) < .02, 'largo'); for (const k of [1, 2]) assert.ok(Math.abs(rueda.max[k] - .292) < .002 && Math.abs(rueda.min[k] + .292) < .002, 'la rueda, redonda y centrada: si no, baila al girar');
   assert.ok(triangulos('carroceria') + triangulos('pilotos') < 95000 && triangulos('lejos') < 20000 && b.length < 6e6); assert.deepEqual(malla('lejos').attributes, malla('carroceria').attributes, 'la de lejos usa los vértices de la buena: así no lee mal la textura');
