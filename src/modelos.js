@@ -4,6 +4,7 @@ import { crearCivic } from './civic.js';
 import { crearSuzuki } from './suzuki.js';
 import { conducir } from './fisica.js';
 import { nevable } from './nieve.js';
+import { ligero } from './comprimidos.js';
 
 export const MODELOS = [
   { id: 'fotos', nombre: 'Ford Orion Ghia Si', archivo: 'orion.glb', hacer: crearOrion }, // de Tripo, a partir de fotos
@@ -12,11 +13,12 @@ export const MODELOS = [
   { id: 'antiguo', nombre: 'Orion antiguo', archivo: 'orion-antiguo.glb', hacer: crearOrionAntiguo }, // el Orion que hubo antes del principal: otra malla de Tripo, con la chapa repintada
 ];
 export const reserva = (m) => MODELOS.find(o => o !== m); // el que sale si falla el elegido
-const baja = (n) => fetch('./datos/' + n).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${n}: ${r.status}`)));
+const baja = async (n) => fetch('./datos/' + await ligero(n)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${n}: ${r.status}`)));
 
 const NEVADAS = ['negro', 'chapa', 'tapacubos'];
 async function leer(datos, hacer) { // de los bytes del .glb al coche
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); return hacer((await new GLTFLoader().parseAsync(datos, '')).scene);
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
+  return hacer((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(datos, '')).scene);
 }
 
 // Hace de coche para el resto del juego: se le cambia el modelo sin que nadie más se entere

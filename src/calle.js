@@ -19,12 +19,13 @@ class Obra {
   origen(x, y, z, fi) { this.o = [x, y, z, Math.cos(fi), Math.sin(fi)]; return this; } // z local mira a la calzada, x a lo largo
   punto([x, y, z]) { const [a, b, c, k, s] = this.o; return [a + x * k + z * s, b + y, c - x * s + z * k]; }
   poli(mat, pts, color = 0xffffff, uv) { // polígono convexo, antihorario visto desde fuera
-    const w = pts.map(p => this.punto(p)), a = w[0], zonas = this.m[mat] ||= new Map(), z = Math.floor(a[0] / ZONA) * 1000 + Math.floor(a[2] / ZONA); let B = zonas.get(z), col = Array.isArray(color) ? color : rgb(color); if (!B) zonas.set(z, B = { p: [], n: [], u: [], c: [] });
+    const w = pts.map(p => this.punto(p)), a = w[0], zonas = this.m[mat] ||= new Map(), z = Math.floor(a[0] / ZONA) * 1000 + Math.floor(a[2] / ZONA); let B = zonas.get(z), col = Array.isArray(color) ? color : rgb(color); if (!B) zonas.set(z, B = { p: [], n: [], u: [], c: [], i: [] });
     let n = [0, 0, 0]; for (let i = 0; i < w.length; i++) { const p = w[i], q = w[(i + 1) % w.length]; n[0] += (p[1] - q[1]) * (p[2] + q[2]); n[1] += (p[2] - q[2]) * (p[0] + q[0]); n[2] += (p[0] - q[0]) * (p[1] + q[1]); }
     const l = Math.hypot(...n) || 1; n = n.map(x => x / l);
     if (n[1] < -.7 && mat !== 'teja') col = [col[0] * .72, col[1] * .92, col[2] * 2.3]; // a los techos les llega el rebote dorado del campo: se compensa
     const h = Math.hypot(n[0], n[2]), U = h > .1 ? [n[2] / h, 0, -n[0] / h] : [1, 0, 0], V = [n[1] * U[2] - n[2] * U[1], n[2] * U[0] - n[0] * U[2], n[0] * U[1] - n[1] * U[0]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
-    for (let i = 1; i < w.length - 1; i++) for (const k of [0, i, i + 1]) { B.p.push(...w[k]); B.n.push(...n); const d = w[k].map((x, j) => x - a[j]); B.u.push(...(uv ? uv[k] : [dot(d, U), dot(d, V)])); B.c.push(...col); }
+    const b = B.p.length / 3; for (let i = 2; i < w.length; i++) B.i.push(b, b + i - 1, b + i);
+    for (let k = 0; k < w.length; k++) { B.p.push(...w[k]); B.n.push(...n); const d = w[k].map((x, j) => x - a[j]); B.u.push(...(uv ? uv[k] : [dot(d, U), dot(d, V)])); B.c.push(...col); }
   }
   caja(mat, x, y, z, w, h, d, color, base = false) { // centro en x, z; apoyada en y
     const a = x - w / 2, b = x + w / 2, c = z - d / 2, e = z + d / 2, t = y + h, col = Array.isArray(color) ? color : rgb(color ?? 0xffffff);
@@ -36,11 +37,14 @@ class Obra {
     for (let i = 0; i < perfil.length - 1; i++) for (let k = 0; k < lados; k++) { const [r0, h0] = perfil[i], [r1, h1] = perfil[i + 1], f = k / lados * 6.2832, g = (k + 1) / lados * 6.2832, P = (r, h, q) => [x + Math.sin(q) * r, y + h, z + Math.cos(q) * r];
       const q = [P(r0, h0, f), P(r0, h0, g), P(r1, h1, g), P(r1, h1, f)]; this.poli(mat, r0 < .001 ? [q[0], q[2], q[3]] : r1 < .001 ? q.slice(0, 3) : q, color); }
   }
-  mallas(mats, grupo) {
-    for (const [k, zonas] of Object.entries(this.m)) for (const B of zonas.values()) {
-      const g = new THREE.BufferGeometry(); for (const [n, l, w] of [['position', B.p, 3], ['normal', B.n, 3], ['uv', B.u, 2], ['color', B.c, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(l, w));
-      const m = new THREE.Mesh(g, mats[k]); m.castShadow = !['asfalto', 'acera', 'pista', 'cemento', 'tierra'].includes(k); m.receiveShadow = true; if (HASTA[k]) m.userData.hasta = HASTA[k]; grupo.add(m);
-    }
+  lotes() { return Object.entries(this.m).flatMap(([k, zonas]) => [...zonas.values()].map(({ i, ...B }) => ({ k, ...Object.fromEntries(Object.entries(B).map(([n, l]) => [n, new Float32Array(l)])), i: new Uint32Array(i) }))); }
+}
+// La misma obra sin levantar nada: solo dice dónde cae cada cosa, para colgar carteles y plantar setos cuando las calles vienen ya hechas (hechas.js)
+class Replanteo extends Obra { get hecha() { return true; } poli() {} caja() {} torno() {} }
+function mallas(lotes, mats, grupo) {
+  for (const { k, ...B } of lotes) {
+    const g = new THREE.BufferGeometry(); for (const [n, l, w] of [['position', B.p, 3], ['normal', B.n, 3], ['uv', B.u, 2], ['color', B.c, 3]]) g.setAttribute(n, new THREE.BufferAttribute(l, w)); g.setIndex(new THREE.BufferAttribute(B.i, 1));
+    const m = new THREE.Mesh(g, mats[k]); m.castShadow = !['asfalto', 'acera', 'pista', 'cemento', 'tierra'].includes(k); m.receiveShadow = true; if (HASTA[k]) m.userData.hasta = HASTA[k]; grupo.add(m);
   }
 }
 
@@ -306,7 +310,7 @@ function mobiliario(o, grupo, m, { D, v, sitio }, r) {
     o.torno('luz', 0, 3.47, 0, [[.13, 0], [.21, .44]], 0xfff0cf, 6); o.torno('lisa', 0, 3.9, 0, [[.25, 0], [.25, .04], [.1, .2], [.09, .27], [.03, .32], [.03, .4], [0, .42]], hierro, 6); for (let k = 0; k < 6; k++) { const f = k * 1.0472; for (let q = 0; q < 4; q++) { const R = .14 + q * .022; o.caja('lisa', Math.sin(f) * R, 3.47 + q * .11, Math.cos(f) * R, .02, .115, .02, hierro); } } }
   const cabos = []; for (const [s, lat, luz] of D.postes) { const p = sitio(s, lat); o.origen(p.x, p.y, p.z, p.fi); o.torno('lisa', 0, -.4, 0, [[luz ? .15 : .13, 0], [.085, 8.4], [0, 8.42]], luz ? 0xb5b0a5 : 0x7d6b55, 8); if (luz) { o.caja('lisa', 0, 6.7, .7, .06, .06, 1.4, 0x8d9194); o.caja('luz', 0, 6.62, 1.5, .2, .1, .5, 0xfff0cf, true); } o.caja('lisa', 0, 7.3, 0, 1, .1, .12, 0x6b5a48); cabos.push(o.punto([-.4, 7.5, 0]), o.punto([.4, 7.3, 0])); }
   const hilos = []; for (let i = 0; i + 3 < cabos.length; i++) { const a = cabos[i], b = cabos[i + 2], pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 2.6 * t * (1 - t), a[2] + (b[2] - a[2]) * t)); } hilos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, .022, 3)); }
-  if (hilos.length) { const h = new THREE.Mesh(mergeGeometries(hilos), perforable(new THREE.MeshBasicMaterial({ color: 0x26282a }))); h.userData.hasta = 500; grupo.add(h); }
+  if (grupo && hilos.length) { const h = new THREE.Mesh(mergeGeometries(hilos), perforable(new THREE.MeshBasicMaterial({ color: 0x26282a }))); h.userData.hasta = 500; grupo.add(h); }
   for (const [s, lat, h, tejadillo, mat = 'piedra'] of D.pilares) { const p = sitio(s, lat); o.origen(p.x, p.y, p.z, p.fi); o.caja(mat, 0, -.4, 0, .62, h + .4, .62); if (tejadillo === 'farol') { o.caja('lisa', 0, h, 0, .78, .1, .78, 0xb2aca0); o.torno('lisa', 0, h + .1, 0, [[.05, 0], [.03, .2]], hierro, 6); o.torno('luz', 0, h + .3, 0, [[.08, 0], [.13, .26]], 0xfff0cf, 6); o.torno('lisa', 0, h + .56, 0, [[.16, 0], [0, .16]], hierro, 6); } else if (tejadillo) { for (const l of [-1, 1]) o.poli('teja', l > 0 ? [[-1.6, h, .9], [1.6, h, .9], [1.3, h + .7, 0], [-1.3, h + .7, 0]] : [[1.6, h, -.9], [-1.6, h, -.9], [-1.3, h + .7, 0], [1.3, h + .7, 0]]); } else o.caja('lisa', 0, h, 0, .78, .12, .78, 0xb2aca0); }
   for (const [s, lat, color = 0x2f6b3c] of D.contenedores) { const p = sitio(s, lat); o.origen(p.x, p.y + .08, p.z, p.fi); const tapa = color === 0x2f6b3c ? 0x27592f : color; // cuba que se abre hacia arriba, con nervios y tapa a dos aguas
     for (const l of [-1, 1]) { const q = [[-.62, .16, l * .4], [.62, .16, l * .4], [.74, 1.1, l * .53], [-.74, 1.1, l * .53]]; o.poli('lisa', l > 0 ? q : q.reverse(), color); const w = [[l * .62, .16, .4], [l * .62, .16, -.4], [l * .74, 1.1, -.53], [l * .74, 1.1, .53]]; o.poli('lisa', l > 0 ? w : w.reverse(), color); for (const x of [-.45, -.15, .15, .45]) o.caja('lisa', x, .3, l * .5, .05, .75, .07, tapa); o.caja('lisa', l * .76, .86, 0, .08, .09, .5, 0x1a1a1b); const z = [[-.79, 1.12, l * .58], [.79, 1.12, l * .58], [.79, 1.36, l * .12], [-.79, 1.36, l * .12]]; o.poli('lisa', l > 0 ? z : z.reverse(), tapa); const e = [[l * .79, 1.12, .58], [l * .79, 1.12, -.58], [l * .79, 1.36, -.12], [l * .79, 1.36, .12]]; o.poli('lisa', l > 0 ? e : e.reverse(), tapa); }
@@ -324,36 +328,38 @@ function mobiliario(o, grupo, m, { D, v, sitio }, r) {
   for (const n of ['20', '30', '40']) cara[n] = (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 6.3); g.fill(); g.strokeStyle = '#c8202c'; g.lineWidth = 16; g.beginPath(); g.arc(64, 64, 53, 0, 6.3); g.stroke(); g.fillStyle = '#15171a'; g.font = '800 62px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 64, 69); };
   for (const [s, lat, tipo] of D.senales) {
     const p = sitio(s, lat), fi = Math.atan2(-p.tx, -p.tz) + (lat < 0 ? Math.PI : 0); o.origen(p.x, p.y, p.z, fi); if (tipo !== 'espejo' && tipo !== 'obra') o.caja('lisa', 0, 0, -.05, .07, 2.9, .05, 0x9aa0a4);
-    if (tipo === 'rumbos') { ['BARRIO DE LOMBA', 'SAN MIGUEL DE LOMBA'].forEach((t, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, .3, .04), cartel(512, 90, (g, w, h) => { g.fillStyle = '#fbfbf8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#15171a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#15171a'; g.font = '700 40px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, h / 2 + 4); })); b.position.set(...o.punto([.5, 2.6 - i * .36, 0])); b.rotation.y = fi; b.castShadow = true; grupo.add(b); }); continue; }
+    if (tipo === 'rumbos') { if (grupo) ['BARRIO DE LOMBA', 'SAN MIGUEL DE LOMBA'].forEach((t, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, .3, .04), cartel(512, 90, (g, w, h) => { g.fillStyle = '#fbfbf8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#15171a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#15171a'; g.font = '700 40px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, h / 2 + 4); })); b.position.set(...o.punto([.5, 2.6 - i * .36, 0])); b.rotation.y = fi; b.castShadow = true; grupo.add(b); }); continue; }
     if (tipo === 'curva') { o.caja('lisa', 0, .95, 0, 1.45, .55, .06, 0x1c4f9c); for (const x of [-.6, -.18, .24]) { const g = lat < 0 ? -1 : 1, t = l => { const q = l.map(([a, b]) => [g * a, b, .035]); return g > 0 ? q : q.reverse(); }; o.poli('lisa', t([[x, 1.225], [x + .2, 1.02], [x + .36, 1.02], [x + .16, 1.225]]), 0xf4f5f3); o.poli('lisa', t([[x + .16, 1.225], [x + .36, 1.43], [x + .2, 1.43], [x, 1.225]]), 0xf4f5f3); } continue; } // las flechas miran hacia el interior de la curva
     if (tipo === 'espejo') { o.torno('lisa', 0, 0, -.05, [[.035, 0], [.035, 3]], 0x9aa0a4, 6); o.caja('lisa', 0, 2.35, 0, .78, .58, .05, 0xc8452c); o.caja('vidrio', 0, 2.41, .02, .66, .46, .05, [7, 8.5, 10]); continue; }
-    if (tipo === 'obra') { for (const x of [-1.3, 1.3]) o.caja('lisa', x, 0, -.04, .09, 3.1, .09, 0x9aa0a4); const b = new THREE.Mesh(new THREE.BoxGeometry(3, 1.7, .05), cartel(512, 290, (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b3f94'; g.fillRect(0, 0, w, 62); g.fillRect(22, 200, 100, 66); g.fillStyle = '#f2c81e'; for (let k = 0; k < 12; k++) g.fillRect(70 + Math.cos(k * .5236) * 22, 231 + Math.sin(k * .5236) * 22, 5, 5); g.fillStyle = '#8b8f92'; for (let k = 0; k < 4; k++) g.fillRect(28, 88 + k * 24, 440 - k * 70, 10); })); b.position.set(...o.punto([0, 2.2, 0])); b.rotation.y = fi; b.castShadow = true; grupo.add(b); continue; }
+    if (tipo === 'obra') { for (const x of [-1.3, 1.3]) o.caja('lisa', x, 0, -.04, .09, 3.1, .09, 0x9aa0a4); if (!grupo) continue; const b = new THREE.Mesh(new THREE.BoxGeometry(3, 1.7, .05), cartel(512, 290, (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b3f94'; g.fillRect(0, 0, w, 62); g.fillRect(22, 200, 100, 66); g.fillStyle = '#f2c81e'; for (let k = 0; k < 12; k++) g.fillRect(70 + Math.cos(k * .5236) * 22, 231 + Math.sin(k * .5236) * 22, 5, 5); g.fillStyle = '#8b8f92'; for (let k = 0; k < 4; k++) g.fillRect(28, 88 + k * 24, 440 - k * 70, 10); })); b.position.set(...o.punto([0, 2.2, 0])); b.rotation.y = fi; b.castShadow = true; grupo.add(b); continue; }
     if (tipo === 'anuncio') { for (const x of [-1.2, 1.2]) o.caja('lisa', x, 0, 0, .1, 2.2, .1, 0x8f8a7c); o.caja('lisa', 0, 1.7, 0, 3, 1.7, .08, 0xd9b23a); o.caja('lisa', 0, 2.5, .01, 2.4, .3, .1, 0x5a4a2a); o.caja('lisa', 0, 2, .01, 1.8, .2, .1, 0x5a4a2a); continue; }
-    const disco = tipo !== 'paso' && tipo !== 'peligro', g = tipo === 'peligro' ? triangulo() : disco ? new THREE.CylinderGeometry(.33, .33, .04, 28).rotateY(Math.PI / 2).rotateX(Math.PI / 2) : new THREE.BoxGeometry(.62, .62, .04), b = new THREE.Mesh(g, cartel(128, 128, cara[tipo])); b.position.set(...o.punto([0, 2.5, 0])); b.rotation.y = fi; b.castShadow = true; grupo.add(b);
+    if (!grupo) continue; const disco = tipo !== 'paso' && tipo !== 'peligro', g = tipo === 'peligro' ? triangulo() : disco ? new THREE.CylinderGeometry(.33, .33, .04, 28).rotateY(Math.PI / 2).rotateX(Math.PI / 2) : new THREE.BoxGeometry(.62, .62, .04), b = new THREE.Mesh(g, cartel(128, 128, cara[tipo])); b.position.set(...o.punto([0, 2.5, 0])); b.rotation.y = fi; b.castShadow = true; grupo.add(b);
   }
 }
 
-// Devuelve los árboles, coches y setos, que se recortan aparte (recorte.js)
-export function crearCalles(m, grupo, hojas, ruido) {
+// Toda la obra de las calles, sin nada que necesite un navegador, para dejarla hecha (tools/calles.mjs)
+export function levantar(m) { const o = new Obra(); for (const K of m.calles) crearCalle(m, K, o, null, []); return o.lotes(); }
+// Devuelve los árboles, coches y setos, que se recortan aparte (recorte.js). `hechas`: los lotes de calles.bin, si se han podido traer
+export function crearCalles(m, grupo, hojas, ruido, hechas) {
   if (!m.calles.length) return [];
   const S = (x) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x }), M = (x) => perforable(S(x)), // S, los suelos: nunca tapan el coche
     P = (x, n, sucio) => perforable(deMuro(S(metros(x, n)), ruido, n, sucio)), F = (t, sucio) => perforable(deFoto(deMuro(S(foto(t, LADO[t])), ruido, LADO[t], sucio), t)), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
   const mats = { lisa: M({}), piedra: F('piedra', .8), laja: F('laja', .8), seca: perforable(deFoto(S(foto('seca', LADO.seca)), 'seca')), sillar: F('sillar', .8), ladrillo: P(ladrillo(), 1.6, .8),
     revoco: F('revoco', .6), aplacado: P(aplacado(), 2.4), lama: M({ ...metros(lama(), .4), roughness: .7 }), teja: perforable(deFoto(S({ ...foto('pizarra', ...LADO.pizarra), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), 'pizarra')), vidrio: M({ color: 0x1b2328, roughness: .06, metalness: .1, envMapIntensity: 1.5 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: deFirme(S({}), ruido), acera: S({ ...metros(losas(), 2.4) }), cemento: deFirme(S({}), ruido, 'cemento'), tierra: deFirme(S({ roughness: 1 }), ruido, 'tierra'), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
-  const o = new Obra(), matas = []; for (const K of m.calles) crearCalle(m, K, o, grupo, matas); o.mallas(mats, grupo);
+  const o = hechas ? new Replanteo() : new Obra(), matas = []; for (const K of m.calles) crearCalle(m, K, o, grupo, matas); mallas(hechas || o.lotes(), mats, grupo);
   const autos = m.calles.flatMap(K => K.coches.map((c, i) => ({ ...c, tipo: c.tipo ?? (i * 7 + 1) % 3 }))); return [...coches(grupo, autos), ...arboles(grupo, hojas, m.calles.flatMap(K => K.arboles)), ...(matas.length ? [setos(grupo, hojas, matas)] : [])];
 }
 function crearCalle(m, K, o, grupo, matas) {
   const { D, v } = K, r = azar(5), setos = [];
   for (const e of K.casas) {
-    edificio(o, m, e, r);
+    edificio(o, m, e, r); if (!grupo) continue;
     for (const [t, x, y, w, h, fondo, tinta] of e.letreros || []) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), cartel(512, 512 * h / w | 0, (g, W, H) => { g.fillStyle = fondo; g.fillRect(0, 0, W, H); g.fillStyle = tinta; g.textAlign = 'center'; g.textBaseline = 'middle'; let q = H * .62; do { g.font = `700 ${q}px Overpass, sans-serif`; q *= .94; } while (g.measureText(t).width > W * .9); g.fillText(t, W / 2, H * .54); })); b.position.set(...o.punto([x, y, e.fondo / 2 + .3])); b.rotation.y = e.fi; b.castShadow = true; grupo.add(b); }
     if (e.rotulo) { const w = e.ancho - .8, b = new THREE.Mesh(new THREE.BoxGeometry(w, .42, .04), cartel(1024, 1024 * .42 / w | 0, (g, W, H) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3efe2'; g.font = `700 ${H * .7}px Overpass, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e.rotulo, W / 2, H / 2 + 4); })); b.position.set(...o.punto([0, 2.28, e.fondo / 2 + (e.vuelo ?? 1.7) + .02])); b.rotation.y = e.fi; grupo.add(b); }
   }
-  for (const f of D.firmes) solado(o, m, v, f); for (const c of K.sendas) calleja(o, m, c);
+  if (!o.hecha) { for (const f of D.firmes) solado(o, m, v, f); for (const c of K.sendas) calleja(o, m, c); }
   for (const c of K.cierres) cierre(o, m, v, c, setos);
-  if (D.barandilla) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { const t = tablero(v, Math.round(s / v.paso)) - .08, p = m.punto(v, s, l * t, {}), q = m.punto(v, s + 2, l * t, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
-  mobiliario(o, grupo, m, K, r);
+  if (D.barandilla && !o.hecha) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { const t = tablero(v, Math.round(s / v.paso)) - .08, p = m.punto(v, s, l * t, {}), q = m.punto(v, s + 2, l * t, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
+  mobiliario(o, grupo, m, K, r); if (!grupo) return;
   marcas(grupo, m, v, D.marcas); if (D.lineas.length) lineas(grupo, m, v, D.lineas);
   for (let i = 0; i < setos.length; i += 4) matas.push([...setos.slice(i, i + 4), .33 + r() * .1, .48 + r() * .1, .36]);
 }

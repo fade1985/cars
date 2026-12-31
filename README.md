@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-`npm test` recorre todas las rutas, también las que aún no se pueden elegir, con un piloto automático. `npm run build` deja la versión publicable en `dist/`.
+`npm test` recorre todas las rutas, también las que aún no se pueden elegir, con un piloto automático. `npm run build` deja la versión publicable en `dist/`. La primera vez tarda unos 20 segundos, porque comprime los coches y las fotos; después solo repite lo que haya cambiado.
 
 ## Elegir coche
 
@@ -79,6 +79,8 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
 - `src/ligero.js`: menos hojas en la sombra de los árboles, y todavía menos en el móvil.
 - `src/recorte.js`: lo que no se ve no se dibuja. Los árboles, coches y setos se eligen uno a uno en cada fotograma, por separado para la vista y para la sombra; las piezas pequeñas dejan de dibujarse de lejos (`userData.hasta`, en metros).
+- `src/hechas.js`, `tools/calles.mjs`: las casas, suelos y vallas de los pueblos se levantan una vez, con el mismo código de `src/calle.js`, y el juego las lee ya hechas de `calles.bin`. Ese archivo no está en el repositorio: lo hace `tools/publicar.mjs` al arrancar `npm run dev` o al compilar, y lo rehace solo si cambian los datos o el código. Si falta, las calles se levantan al cargar, como antes: tarda más y sale lo mismo.
+- `tools/publicar.mjs`, `tools/comprimir.mjs`: al compilar, añaden a `dist/` los coches con la malla comprimida (meshopt) y las fotos en AVIF. Los originales de `public/datos/` no se tocan: son los que se usan jugando en local y en los navegadores que no leen AVIF (`src/comprimidos.js`).
 - `src/tactil.js`: banda de giro y pedales en pantalla. `src/movil.js`: pantalla completa y que no se apague al conducir. `public/manifest.webmanifest` y `public/iconos/` (de `tools/iconos.py`) son para instalarlo.
 - `tools/`: generación de `public/datos/` a partir de datos abiertos. Solo hace falta para cambiar las zonas (`lago` y `lomba`) o sus rutas:
 

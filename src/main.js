@@ -13,6 +13,7 @@ import { crearVias, crearPueblos, arco, letrero, chocarVia, despejado } from './
 import { cargarFirmes, hojas } from './firmes.js';
 import { asentar } from './asentar.js';
 import { crearCalles } from './calle.js';
+import { traerCalles } from './hechas.js';
 import { crearFlota, reserva } from './modelos.js';
 import { crearGaraje, crearSelector, elegido } from './garaje.js';
 import { crearRetrato } from './retrato.js';
@@ -65,9 +66,9 @@ async function arrancar() {
   let mundo, agua, terreno, veg, hierba, rodales, lejania; // escenario de la zona activa
   // Cada zona se construye la primera vez que se conduce en ella y luego solo se muestra u oculta
   async function montar(z, avance = () => {}) {
-    const m = z.mundo, g = new THREE.Group(), [, suelo, lejos] = await Promise.all([cargarRelieve(z, avance), tex(z.dir + 'suelo.webp'), tex(z.dir + 'horizonte.webp')]); avance(); await espera();
+    const m = z.mundo, g = new THREE.Group(), [, suelo, lejos, hechas] = await Promise.all([cargarRelieve(z, avance), tex(z.dir + 'suelo.webp'), tex(z.dir + 'horizonte.webp'), z.detalle && traerCalles(z.dir)]); avance(); await espera();
     for (const d of z.detalle || []) asentar(m, d);
-    crearPueblos(m, g); const plantado = crearCalles(m, g, hoja, nz); await espera();
+    crearPueblos(m, g); const plantado = crearCalles(m, g, hoja, nz, hechas); await espera();
     const e = { agua: crearAgua(m, nz), terreno: new Terreno(m, g, suelo, nz), veg: new Vegetacion(m, g, gl, hoja, nz, movil ? .6 : 1), hierba: new Hierba(m, g, movil ? .5 : 1) }; e.rodales = [...e.veg.rodales, ...plantado]; g.add(crearHorizonte(m, lejos), e.agua);
     crearVias(m, g, e.terreno.mat, nz); avance();
     for (const [id, s, t] of z.letreros) { const r = m.rutas.find(r => r.id === id); g.add(letrero(m, r.via, r.ini + s, t)); }
