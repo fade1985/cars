@@ -1,5 +1,5 @@
 // Los modelos de coche y el que se está usando. El primero es el principal. Cada uno se baja la primera vez que se usa.
-import { crearOrion } from './orion.js';
+import { crearOrion, crearOrionAntiguo } from './orion.js';
 import { crearCivic } from './civic.js';
 import { conducir } from './fisica.js';
 import { nevable } from './nieve.js';
@@ -7,6 +7,7 @@ import { nevable } from './nieve.js';
 export const MODELOS = [
   { id: 'fotos', nombre: 'Ford Orion Ghia Si', archivo: 'orion.glb', hacer: crearOrion }, // de Tripo, a partir de fotos
   { id: 'civic', nombre: 'Honda Civic', archivo: 'civic.glb', hacer: crearCivic }, // el de 2008, también de Tripo; con su propia física
+  { id: 'antiguo', nombre: 'Orion antiguo', archivo: 'orion-antiguo.glb', hacer: crearOrionAntiguo }, // el Orion que hubo antes del principal: otra malla de Tripo, con la chapa repintada
 ];
 export const reserva = (m) => MODELOS.find(o => o !== m); // el que sale si falla el elegido
 const baja = (n) => fetch('./datos/' + n).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${n}: ${r.status}`)));

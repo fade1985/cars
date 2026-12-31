@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
-test('solo quedan los coches de Tripo, y si falla uno sale el otro', async () => {
+test('solo quedan los coches de Tripo, y si falla uno sale otro', async () => {
   const { MODELOS, reserva } = await import('../src/modelos.js');
-  assert.deepEqual(MODELOS.map(m => m.id), ['fotos', 'civic']); for (const m of MODELOS) { assert.ok(existsSync(new URL('../public/datos/' + m.archivo, import.meta.url)), m.archivo); assert.ok(reserva(m) && reserva(m) !== m); }
+  assert.deepEqual(MODELOS.map(m => m.id), ['fotos', 'civic', 'antiguo']); for (const m of MODELOS) { assert.ok(existsSync(new URL('../public/datos/' + m.archivo, import.meta.url)), m.archivo); assert.ok(reserva(m) && reserva(m) !== m); }
 });
 
 test('el Orion trae todas sus piezas, no pesa de más y mide lo que el de verdad', () => {
@@ -14,6 +14,12 @@ test('el Orion trae todas sus piezas, no pesa de más y mide lo que el de verdad
   const { min, max } = j.accessors[malla('carroceria').attributes.POSITION], rueda = j.accessors[malla('goma').attributes.POSITION], triangulos = (n) => j.accessors[malla(n).indices].count / 3;
   assert.ok(Math.abs(max[2] - min[2] - 4.229) < .02, 'largo'); for (const k of [1, 2]) assert.ok(Math.abs(rueda.max[k] - .292) < .002 && Math.abs(rueda.min[k] + .292) < .002, 'la rueda, redonda y centrada: si no, baila al girar');
   assert.ok(triangulos('carroceria') + triangulos('pilotos') < 95000 && triangulos('lejos') < 20000 && b.length < 6e6); assert.deepEqual(malla('lejos').attributes, malla('carroceria').attributes, 'la de lejos usa los vértices de la buena: así no lee mal la textura');
+});
+
+test('el Orion antiguo trae todas sus piezas', () => {
+  const b = readFileSync(new URL('../public/datos/orion-antiguo.glb', import.meta.url)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+  for (const n of ['caja', 'carroceria', 'lejos', 'rueda_dd']) assert.ok(j.nodes.some((o) => o.name === n), `falta la pieza ${n}`);
+  for (const n of ['chapa', 'piloto', 'faro', 'forro', 'vidrio', 'negro', 'rotulos', 'goma', 'tapacubos']) assert.ok(j.materials.some((o) => o.name === n), `falta el material ${n}`); assert.ok(b.length < 6e6);
 });
 
 test('three conserva los trozos de sombreador que se cambian en la pintura', async () => {

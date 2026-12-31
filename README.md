@@ -22,7 +22,7 @@ npm run dev
 
 ## Elegir coche
 
-El menú enseña el coche elegido sobre el perfil de la ruta. Debajo están los modelos y los colores, y arrastrar el coche lo gira. Pulsar sobre él, o en «Ver de cerca», abre el garaje: el coche de cerca, con dos modelos (Ford Orion Ghia Si y Honda Civic) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
+El menú enseña el coche elegido sobre el perfil de la ruta. Debajo están los modelos y los colores, y arrastrar el coche lo gira. Pulsar sobre él, o en «Ver de cerca», abre el garaje: el coche de cerca, con tres modelos (Ford Orion Ghia Si, Honda Civic y Orion antiguo) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
 ## Modo dev: ver la ruta volando
 
@@ -61,9 +61,9 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas, campo y muros se generan por código, sin imágenes externas, salvo los sillares.
 - `src/firmes.js`: asfalto, cemento, gravilla y sillares de las casas a partir de fotos escaneadas (`public/datos/firmes/`; en el móvil, las de 512 px). Los firmes se leen en metros del mundo, así que casan entre carreteras, cruces y arcenes; los sillares los coloca `deSillar`, en `src/muros.js`, corriendo cada hilada para que no se repitan.
 - `src/medidos.js`: árboles medidos. En toda la ruta de El Puente a San Miguel, cada árbol está donde lo midió el IGN y con su altura; en las demás rutas se siembran con la máscara de bosque.
-- `src/modelos.js`: lista de coches, los dos generados con Tripo. El principal es el Orion. Si el elegido no se puede bajar, sale el otro.
+- `src/modelos.js`: lista de coches, todos generados con Tripo. El principal es el Orion Ghia Si. Si el elegido no se puede bajar, sale otro.
 - `src/coche.js`: lo común a todos los coches: ruedas, sombra de contacto y manejo.
-- `src/orion.js`: el Ford Orion Ghia Si, el coche principal (`public/datos/orion.glb`): malla y texturas de Tripo, casi sin tocar. Las lunas son transparentes y el interior se hace por código. Aquí está también cómo se pintan los dos coches.
+- `src/orion.js`: el Ford Orion Ghia Si, el coche principal (`public/datos/orion.glb`): malla y texturas de Tripo, casi sin tocar. Las lunas son transparentes y el interior se hace por código. Aquí está también cómo se pintan todos los coches, y el Orion antiguo (`public/datos/orion-antiguo.glb`), el que hubo antes: se conserva para poder elegirlo, pero ya no se trabaja en él. Su original y el script que lo repintaba están en el historial, en el commit `e499b9f`.
 - `src/civic.js`: el Honda Civic 1.8 i-VTEC de 2008 (`public/datos/civic.glb`), también de Tripo. Se monta como el Orion, con sus medidas y su interior. Tiene su propia física: `CIVIC`, en `src/fisica.js`; al elegir coche se cambian los datos de `COCHE`.
 - `tools/civic.py`: `python3 tools/civic.py` rehace `public/datos/civic.glb` desde el original, `modelos/civic_tripo.glb`: quita la forma de cuña, recorta ruedas, lunas, faros y pilotos, lo aligera de 487.000 a unos 61.000 triángulos y lo repinta sin los reflejos ni la matrícula de las fotos (tapada ya en el original). No se retoca a mano.
 - `tools/firmes.py`: prepara esas texturas desde los JPG de 2K de Poly Haven: iguala el tono al que tienen la calzada y el arcén en la ortofoto, quita las manchas grandes para que no se note la repetición y las comprime. A los sillares les da además un tono por piedra y les rehace las juntas de mortero. Con un nombre detrás de la carpeta hace solo ese material.

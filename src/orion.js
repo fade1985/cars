@@ -63,3 +63,6 @@ export function crearOrion(escena) {
   const coche = crearDeFotos(escena, { dentro: interior, relieve: THREE.TangentSpaceNormalMap, via: [.698, .717] });
   coche.ojo = [0, 1.13, -1.02]; return coche; // la cámara de dentro, sobre el capó: más atrás salen los limpiaparabrisas
 }
+
+// El de antes (public/datos/orion-antiguo.glb): mismas medidas e interior, sin mapa de relieve
+export const crearOrionAntiguo = (escena) => crearDeFotos(escena, { dentro: interior });
