@@ -5,7 +5,7 @@ import { conducir } from './fisica.js';
 import { nevable } from './nieve.js';
 
 export const MODELOS = [
-  { id: 'fotos', nombre: 'Orion de las fotos', archivo: 'orion-fotos.glb', hacer: crearDeFotos }, // de Tripo, a partir de fotos; trae las sombras en su propia textura
+  { id: 'fotos', nombre: 'Ford Orion Ghia Si', archivo: 'orion-fotos.glb', hacer: crearDeFotos }, // de Tripo, a partir de fotos; trae las sombras en su propia textura
   { id: 'civic', nombre: 'Honda Civic', archivo: 'civic.glb', hacer: crearCivic }, // el de 2008, también de Tripo; con su propia física
 ];
 export const reserva = (m) => MODELOS.find(o => o !== m); // el que sale si falla el elegido

@@ -22,7 +22,7 @@ npm run dev
 
 ## Elegir coche
 
-El menú enseña el coche elegido sobre el perfil de la ruta. Ahí mismo se cambia el modelo (en la lista) y el color (en el círculo), y arrastrar el coche lo gira. Pulsar sobre él abre el garaje: el coche de cerca, con dos modelos (Orion de las fotos y Honda Civic) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
+El menú enseña el coche elegido sobre el perfil de la ruta. Ahí mismo se cambia el modelo (en la lista) y el color (en el círculo), y arrastrar el coche lo gira. Pulsar sobre él abre el garaje: el coche de cerca, con dos modelos (Ford Orion Ghia Si y Honda Civic) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
 ## Modo dev: ver la ruta volando
 
