@@ -178,7 +178,7 @@ const pedir = async (f, tipo, aviso) => { const r = await fetch('./datos/' + f);
 export function cargarZonas(aviso = () => {}) {
   return Promise.all(ZONAS.map(async (z) => {
     const [j, mapa] = await Promise.all([pedir(z.dir + 'mundo.json', 'json', aviso), pedir(z.dir + 'mapa.json', 'json', aviso)]), zona = { ...z, mundo: new Mundo(j), mapa };
-    for (const r of zona.mundo.rutas) r.zona = zona; return zona;
+    for (const r of zona.mundo.rutas) { r.zona = zona; r.pronto = !!z.pronto; } return zona;
   }));
 }
 export async function cargarRelieve({ mundo, dir, medidos }, aviso = () => {}) {

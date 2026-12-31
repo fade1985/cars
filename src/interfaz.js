@@ -36,8 +36,8 @@ export const marcas = {
 };
 
 // Menú: el mapa a toda pantalla y, abajo, el perfil de la ruta elegida, que hace de suelo para los mandos
-export function crearMenu(zonas, conducir, camara) {
-  const rutas = zonas.flatMap(z => z.mundo.rutas), svg = $('mapa'), perfil = $('perfil'), estrecho = matchMedia('(max-width: 760px) and (min-height: 521px), (max-width: 1100px) and (orientation: portrait)'), quieto = matchMedia('(prefers-reduced-motion: reduce)');
+export function crearMenu(zonas, conducir, camara, alPerfil = () => {}) { // alPerfil: quien va subido al perfil se entera de cada cambio
+  const todas = zonas.flatMap(z => z.mundo.rutas), rutas = todas.filter(r => !r.pronto), svg = $('mapa'), perfil = $('perfil'), estrecho = matchMedia('(max-width: 760px) and (min-height: 521px), (max-width: 1100px) and (orientation: portrait)'), quieto = matchMedia('(prefers-reduced-motion: reduce)');
   let sel = 0, zona = null, forma = null, anima = 0, guia = null;
   svg.innerHTML = '<g class="base"></g><g class="viva"></g>'; const [base, viva] = svg.children;
   // Fondo de la zona: relieve, curvas, agua, carreteras y nombres. Solo cambia al pasar de una zona a otra
@@ -52,9 +52,10 @@ export function crearMenu(zonas, conducir, camara) {
   function encajar() {
     let v = zona.vista[+estrecho.matches], [, , w, h] = v.split(' ').map(Number), W = svg.clientWidth || 1, H = svg.clientHeight || 1;
     const franja = estrecho.matches && W / H > w / h * 1.12; // en un móvil bajo el mapa es una franja: se centra en la ruta para que se vea entera
+    const mudo = franja && H < 112; svg.classList.toggle('mudo', mudo); // tan bajo no caben los nombres: solo la ruta, más grande
     if (franja) {
       const p = Array.from({ length: 41 }, (_, i) => punto(rutas[sel], i / 40)).map(({ x, z }) => [x, z]), [x0, x1, z0, z1] = [0, 0, 1, 1].map((c, i) => Math[i % 2 ? 'max' : 'min'](...p.map(q => q[c])));
-      const u = Math.max((x1 - x0) / (W - 90), (z1 - z0) / (H - 56)); w = W * u; h = H * u; v = `${(x0 + x1 - w) / 2} ${(z0 + z1 - h) / 2} ${w} ${h}`;
+      const u = Math.max((x1 - x0) / (W - 90), (z1 - z0) / (H - (mudo ? 30 : 56))); w = W * u; h = H * u; v = `${(x0 + x1 - w) / 2} ${(z0 + z1 - h) / 2} ${w} ${h}`;
     }
     svg.setAttribute('viewBox', v); svg.setAttribute('preserveAspectRatio', 'xMaxYMid slice'); svg.style.setProperty('--u', Math.min(w / W, h / H));
   }
@@ -67,12 +68,12 @@ export function crearMenu(zonas, conducir, camara) {
   const N = 160, medidas = () => { const W = perfil.clientWidth || 340, H = perfil.clientHeight || 120, m = parseFloat(getComputedStyle($('mandos')).paddingLeft) || 0; return { W, H, x: (f) => m + (W - 2 * m) * f, m }; };
   const alzado = (r) => { const h = alturas(r, N), mi = Math.min(...h), ma = Math.max(...h), e = Math.max(150, ma - mi); return h.map(v => (v - mi) / e); };
   function pintarPerfil(r) {
-    const { W, H, x } = medidas(), y = (v) => H - 14 - v * (H - 14 - Math.min(38, H * .42)), l = forma.map((v, i) => `${x(i / N).toFixed(1)} ${y(v).toFixed(1)}`).join('L'), L = (r.fin - r.ini) / 1000, p0 = punto(r, 0).y, p1 = punto(r, 1).y;
+    const { W, H, x } = medidas(), y = (v) => H - 14 - v * (H - 14 - (estrecho.matches ? H * .62 : Math.min(38, H * .42))), l = forma.map((v, i) => `${x(i / N).toFixed(1)} ${y(v).toFixed(1)}`).join('L'), L = (r.fin - r.ini) / 1000, p0 = punto(r, 0).y, p1 = punto(r, 1).y;
     let h = `<path class="a" d="M0 ${H + 1}V${y(forma[0]).toFixed(1)}L${l}L${W} ${y(forma[N]).toFixed(1)}V${H + 1}Z"/><path class="l" d="M${l}"/>`;
     for (let k = 1; k < L; k++) { const i = k / L * N, v = forma[Math.round(i)]; h += `<path class="k" d="M${x(k / L).toFixed(1)} ${(y(v) + 5).toFixed(1)}v7"/>`; }
     perfil.setAttribute('viewBox', `0 0 ${W} ${H}`);
     perfil.innerHTML = h + `<text x="${x(0)}" y="${(y(forma[0]) - 11).toFixed(1)}">${metros(p0)}</text><text x="${x(1)}" y="${(y(forma[N]) - 11).toFixed(1)}" text-anchor="end">${metros(p1)}</text><g class="cursor" visibility="hidden"><path/><circle r="5"/><text text-anchor="middle"></text></g>`;
-    guia = { x, y, H, W };
+    guia = { x, y, H, W }; alPerfil(guia, forma);
   }
   const metros = (v) => Math.round(v).toLocaleString('es-ES') + ' m';
   // Al pasar por el perfil, el mismo punto se señala en el mapa
@@ -94,6 +95,7 @@ export function crearMenu(zonas, conducir, camara) {
   const pintar = () => { const r = rutas[sel]; if (zona !== r.zona) pintarZona(r.zona); encajar(); pintarRuta(r); textos(); moldear(r); };
   const escoger = (i) => { if (i === sel) return; sel = i; pintar(); };
   rutas.forEach((r, i) => { const b = document.createElement('button'); b.className = 'destino'; b.setAttribute('role', 'radio'); b.innerHTML = `<b>${r.nombre}</b><em>${km(r.fin - r.ini)} km</em>`; b.onclick = () => escoger(i); $('postes').append(b); });
+  for (const r of todas) if (r.pronto) { const b = document.createElement('button'); b.className = 'destino'; b.disabled = true; b.setAttribute('role', 'radio'); b.innerHTML = `<b>${r.nombre}</b><em>Próximamente</em>`; $('postes').append(b); } // detrás de las abiertas
   $('postes').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); escoger((sel + d + rutas.length) % rutas.length); $('postes').children[sel].focus(); });
   const modos = [...$('volante').children], elegir = (v) => { volante.modo = v; $('teclas').textContent = AYUDA[volante.modo]; for (const b of modos) { const on = b.dataset.v === volante.modo; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } textos(); };
   for (const b of modos) b.onclick = () => elegir(b.dataset.v);

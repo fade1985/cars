@@ -1,4 +1,5 @@
 // Zonas del juego: cada una es un cuadrado de 8 km con sus propios datos en public/datos/<dir>.
+// Con `pronto`, sus rutas salen en el menú como «Próximamente» y no se puede entrar en ellas; basta con quitarlo para abrirlas.
 // `vista` es el encuadre del mapa del menú (ancho y estrecho); los letreros van a `s` metros de la salida de su ruta.
 import { EL_PUENTE } from './elpuente.js';
 import { AFUERAS, FINCAS } from './afueras.js';
@@ -8,7 +9,7 @@ import { SUBIDA, ROBLEDAL, MONTE } from './monte.js';
 import { SAN_MIGUEL } from './sanmiguel.js';
 export const ZONAS = [
   {
-    dir: '', vista: ['-6300 -2950 10250 5700', '-2650 -2300 6500 4300'],
+    dir: '', pronto: true, vista: ['-6300 -2950 10250 5700', '-2650 -2300 6500 4300'],
     rotulos: [['Lago de Sanabria', 900, 330, 'middle', 'rotulo'], ['San Martín de Castañeda', 520, -1150, 'start'], ['Ribadelago', -1500, 1740, 'middle'], ['Vigo', 2950, -950, 'start'], ['Alto de los Peces', 860, -2010, 'start']],
     letreros: [['orilla', 4160, 'Ribadelago'], ['sanmartin', 5766, 'San Martín de Castañeda']],
   },

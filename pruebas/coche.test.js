@@ -1,23 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
-test('las sombras guardadas del coche son de su forma actual', async () => {
-  const nada = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'data' ? new Uint8ClampedArray(4) : nada, apply: () => nada, set: () => true });
-  globalThis.document = { createElement: () => ({ getContext: () => nada, width: 0, height: 0 }) }; globalThis.Path2D = class {}; // para la forma no hacen falta los dibujos
-  const { crearCoche } = await import('../src/coche.js'), { MODELOS, leerGhia } = await import('../src/modelos.js'), lee = (n) => Uint8Array.from(readFileSync(new URL('../public/datos/' + n, import.meta.url))).buffer;
-  for (const m of MODELOS.filter(m => m.sombras)) {
-  const coche = m.archivo ? await leerGhia(lee(m.archivo)) : crearCoche(), datos = lee(m.sombras);
-  assert.ok(coche.sombrear(datos), `ha cambiado la forma de ${m.nombre}: ejecuta node tools/sombras.mjs ${m.id}`);
-  const s = coche.caja.children.find(o => o.material === coche.mats.pintura).geometry.attributes.sombra.array;
-  assert.ok(s.some(v => v < 10) && s.some(v => v > 150), 'tiene que haber chapa al aire y rincones oscuros');
-  assert.equal(coche.sombrear(datos.slice(0, -1)), false);
-  }
-});
-
-test('el coche principal es el de las fotos, y solo el Civic se sigue trabajando además de él', async () => {
-  const { MODELOS, RESERVA } = await import('../src/modelos.js');
-  assert.equal(MODELOS[0].id, 'fotos'); assert.deepEqual(MODELOS.filter(m => !m.legacy).map(m => m.id), ['fotos', 'civic']); assert.equal(RESERVA.archivo, undefined, 'el de reserva no se puede bajar');
+test('solo quedan los coches de Tripo, y si falla uno sale el otro', async () => {
+  const { MODELOS, reserva } = await import('../src/modelos.js');
+  assert.deepEqual(MODELOS.map(m => m.id), ['fotos', 'civic']); for (const m of MODELOS) { assert.ok(existsSync(new URL('../public/datos/' + m.archivo, import.meta.url)), m.archivo); assert.ok(reserva(m) && reserva(m) !== m); }
 });
 
 test('el Orion de las fotos trae todas las piezas que se buscan por nombre', () => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rutas de Sanabria</title>
-<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales de Sanabria. Se elige una de cuatro rutas de unos 5 km sobre un mapa topográfico y se recorre a contrarreloj como una maqueta: giras tú o dejas el volante al piloto y mides el gas y el freno. Teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de coches 3D en el navegador por carreteras reales de Sanabria. La ruta de El Puente a San Miguel, de 4,5 km, se ve sobre un mapa topográfico y se recorre a contrarreloj como una maqueta: giras tú o dejas el volante al piloto y mides el gas y el freno. Teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#17432f">
 <meta name="mobile-web-app-capable" content="yes">
@@ -29,9 +29,11 @@
     <details name="ayuda"><summary>Datos y licencias</summary><p>Carreteras, lago y edificios: © colaboradores de OpenStreetMap (ODbL), vía Overture Maps. Suelo: contiene datos modificados de Copernicus Sentinel 2026. Relieve de la ruta de San Miguel: MDT del Instituto Geográfico Nacional (LiDAR-PNOA, CC-BY 4.0 scne.es). Árboles de El Puente a San Miguel: modelo de vegetación MDSnV025 y ortofoto PNOA del mismo instituto (CC-BY 4.0 scne.es). Resto del relieve: Terrain Tiles de Mapzen en AWS, con datos EU-DEM producidos con financiación de la Unión Europea, SRTM y otras fuentes. El coche es un diseño propio.</p></details>
   </nav>
   <section id="ficha" aria-label="Prepara la salida">
+    <canvas id="retrato" aria-hidden="true"></canvas>
     <svg id="perfil" aria-hidden="true"></svg>
+    <button id="escena" aria-label="Ver el coche de cerca" title="Arrastra para girarlo; pulsa para verlo de cerca"></button>
     <div id="mandos">
-      <div class="mando"><span>Coche</span><button id="coche" aria-label="Elegir coche"><i></i><b>Ford Orion</b><span></span></button></div>
+      <div class="mando"><span>Coche</span><div id="coche"><select aria-label="Modelo de coche"></select><button id="tinte" title="Cambiar el color"><i></i><span></span></button></div></div>
       <div class="mando"><span id="quien">Volante</span><div id="volante" role="radiogroup" aria-labelledby="quien"><button role="radio" data-v="yo">Giro yo</button><button role="radio" data-v="piloto">Gira el piloto</button></div></div>
       <label class="mando" id="camara"><span>Cámara</span><select></select></label>
       <label class="mando" id="estacion"><span>Carretera</span><select><option value="seca">Sin nieve</option><option value="nevada">Con nieve</option></select></label>

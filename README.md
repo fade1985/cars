@@ -1,13 +1,15 @@
 # Rutas de Sanabria
 
-Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. Puedes girar tú o dejar el volante al piloto y poner solo la velocidad: si entras pasado en una curva, te sales. Se elige en el menú y cada modo guarda sus tiempos. También se elige la carretera, sin nieve o con nieve: solo cambia lo que se ve, no el agarre. Contrarreloj, un coche y cuatro rutas:
+Juego de coches 3D en el navegador por las carreteras reales del Lago de Sanabria, visto como una maqueta. Puedes girar tú o dejar el volante al piloto y poner solo la velocidad: si entras pasado en una curva, te sales. Se elige en el menú y cada modo guarda sus tiempos. También se elige la carretera, sin nieve o con nieve: solo cambia lo que se ve, no el agarre. Contrarreloj, por ahora en una ruta; las otras tres salen en el menú como «Próximamente», sin acceso:
 
 | Ruta | Carretera | Longitud |
 | --- | --- | --- |
-| La orilla | ZA-104, del cruce de Galende a Ribadelago | 5,2 km |
-| Subida a San Martín | ZA-103, del lago a San Martín de Castañeda | 6,1 km |
-| Horquillas de los Peces | ZA-103, de San Martín hacia la Laguna de los Peces | 5,0 km |
 | El Puente a San Miguel | ZA-P-2667, de El Puente de Sanabria a San Miguel de Lomba | 4,5 km |
+| La orilla | ZA-104, del cruce de Galende a Ribadelago (próximamente) | 5,2 km |
+| Subida a San Martín | ZA-103, del lago a San Martín de Castañeda (próximamente) | 6,1 km |
+| Horquillas de los Peces | ZA-103, de San Martín hacia la Laguna de los Peces (próximamente) | 5,0 km |
+
+Para abrirlas, quita `pronto` de su zona en `src/zonas.js`.
 
 ## Arrancar
 
@@ -16,11 +18,11 @@ npm install
 npm run dev
 ```
 
-`npm test` recorre todas las rutas con un piloto automático. `npm run build` deja la versión publicable en `dist/`.
+`npm test` recorre todas las rutas, también las que aún no se pueden elegir, con un piloto automático. `npm run build` deja la versión publicable en `dist/`.
 
 ## Elegir coche
 
-En el menú, «Ver y elegir» abre el garaje: el coche de cerca, con cuatro modelos (Orion de las fotos, Honda Civic, Ford Orion Ghia y Ford Orion) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
+El menú enseña el coche elegido sobre el perfil de la ruta. Ahí mismo se cambia el modelo (en la lista) y el color (en el círculo), y arrastrar el coche lo gira. Pulsar sobre él abre el garaje: el coche de cerca, con dos modelos (Orion de las fotos y Honda Civic) y seis colores. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
 ## Modo dev: ver la ruta volando
 
@@ -59,20 +61,19 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/terreno.js`, `vegetacion.js`, `texturas.js`, `via.js`, `cielo.js`: escenario. Árboles, hojas, campo y muros se generan por código, sin imágenes externas.
 - `src/firmes.js`: asfalto, cemento y gravilla a partir de fotos escaneadas (`public/datos/firmes/`; en el móvil, las de 512 px). Se leen en metros del mundo, así que casan entre carreteras, cruces y arcenes.
 - `src/medidos.js`: árboles medidos. En toda la ruta de El Puente a San Miguel, cada árbol está donde lo midió el IGN y con su altura; en las demás rutas se siembran con la máscara de bosque.
-- `src/modelos.js`: lista de coches. El principal es el Orion de las fotos; los marcados `legacy` se pueden elegir, pero ya no se trabaja en ellos.
-- `src/coche.js`: el Ford Orion de 1990-93 hecho por código a partir de fotos (legacy). También monta las ruedas y el manejo de todos los coches.
+- `src/modelos.js`: lista de coches, los dos generados con Tripo. El principal es el Orion de las fotos. Si el elegido no se puede bajar, sale el otro.
+- `src/coche.js`: lo común a todos los coches: ruedas, sombra de contacto y manejo.
 - `src/orion.js`: el Orion de las fotos, el coche principal: `public/datos/orion-fotos.glb`, generado con Tripo, corregido de medidas y aligerado.
 - `src/civic.js`: el Honda Civic 1.8 i-VTEC de 2008 (`public/datos/civic.glb`), también de Tripo. Se monta como el Orion de las fotos, con sus medidas y su interior. Tiene su propia física: `CIVIC`, en `src/fisica.js`; al elegir coche se cambian los datos de `COCHE`.
 - `tools/civic.py`: `python3 tools/civic.py` rehace `public/datos/civic.glb` desde el original, `modelos/civic_tripo.glb`: quita la forma de cuña, recorta ruedas, lunas, faros y pilotos, lo aligera de 487.000 a unos 61.000 triángulos y lo repinta sin los reflejos ni la matrícula de las fotos (tapada ya en el original). No se retoca a mano.
 - `tools/firmes.py`: prepara esas texturas desde los JPG de 2K de Poly Haven: iguala el tono al que tienen la calzada y el arcén en la ortofoto, quita las manchas grandes para que no se note la repetición y las comprime.
 - `tools/orion_fotos.py`: repinta las texturas del Orion de las fotos a partir del original, `modelos/orion_tripo.glb`: qué se tiñe con el color del coche, ópticas, juntas, rótulos y huecos; y rehace la carrocería sencilla que se ve de lejos (con `tools/orion_lejos.mjs`). `python3 tools/orion_fotos.py` rehace `public/datos/orion-fotos.glb`; no se retoca a mano.
-- `tools/blender/cero/coche.py`: el Orion Ghia (legacy), modelado en Blender desde cero con seis fotos y las medidas oficiales. `blender -b --factory-startup -P tools/blender/cero/coche.py -- modelos/orion_cero.blend --juego` lo rehace y deja `public/datos/orion-ghia.glb`; después hay que ejecutar `node tools/sombras.mjs ghia`. La chapa está en `piel.py`, las ruedas en `rueda.py` y, en `medir/`, los puntos marcados en las fotos y el cálculo de las cámaras.
+- `src/retrato.js`: el coche del menú. Se dibuja con la escena del garaje, a ras de suelo, y se copia a un lienzo transparente que sigue la línea del perfil.
 - `crearMenu`, en `src/interfaz.js`: menú con el mapa y el perfil de la ruta elegida, que hace de suelo para los mandos. `src/mapa.js` sombrea el relieve del mapa a partir de `relieve.bin`.
 - `crearCuadro`, en `src/interfaz.js`: cuadro de instrumentos del Orion, dibujado en SVG con las medidas de una foto. El cuentakilómetros total se guarda entre partidas; gasolina y temperatura son solo decorativas.
 - `src/interfaz.js`, `controles.js`, `sonido.js`, `main.js`: menú, entrada, audio y bucle.
-- `src/ligero.js`: lo que aligera el juego en el móvil: coche sencillo para las cámaras de lejos, un solo bulto para su sombra y menos hojas en la de los árboles.
+- `src/ligero.js`: lo que aligera el juego en el móvil: menos hojas en la sombra de los árboles.
 - `src/tactil.js`: banda de giro y pedales en pantalla. `src/movil.js`: pantalla completa y que no se apague al conducir. `public/manifest.webmanifest` y `public/iconos/` (de `tools/iconos.py`) son para instalarlo.
-- `tools/sombras.mjs`: calcula las sombras que el coche se da a sí mismo (`public/datos/orion.bin` y `orion-ghia.bin`). Hay que ejecutarlo con `node tools/sombras.mjs` cada vez que cambie la forma en `src/coche.js` o en el modelo de Blender; una prueba avisa si se olvida.
 - `tools/`: generación de `public/datos/` a partir de datos abiertos. Solo hace falta para cambiar las zonas (`lago` y `lomba`) o sus rutas:
 
 ```bash
