@@ -1,6 +1,6 @@
 // Árboles medidos: donde el IGN ha medido la altura de la vegetación (tools/arboles.py), cada árbol va en su sitio y con su altura. Sin dependencia de Three.js.
 import { azar } from './mundo.js';
-import { enCalle } from './asentar.js';
+import { enCalle, enClaro } from './asentar.js';
 import { margenEn } from './margenes.js';
 
 const LADO = 200, ALTO = 8.3, MATA = .85; // tesela, y altura de los modelos a tamaño 1
@@ -26,7 +26,7 @@ export function medidosEn(m, i, j) {
       let x = x0 + l[k] / 10, z = z0 + l[k + 1] / 10; const h = l[k + 2] / 10, giro = r() * 6.283; let matiz = r(); if (h < 2.5 && (matiz * 7.1) % 1 < .42) matiz = (matiz + .07) % 1; // mata alta, no helecho (ver #cerca en vegetacion.js)
       const p = m.cerca(x, z, 20).sort((a, b) => a.d - b.d)[0]; if (p && p.d < p.m + 13.5 && margenEn(m, p.v, p.s, p.lat)) continue; // eso está en margen.bin
       if (p && p.d < p.m + via) { if (p.d < 2) continue; m.punto(p.v, p.s, Math.sign(p.lat) * (p.m + via + .1), q); ({ x, z } = q); } // la copa asoma sobre la calzada: el pie, en la cuneta
-      if (m.cerca(x, z, 12).some(p => p.d < p.m + via) || enCalle(m, x, z) === 2 || m.casasCerca(x, z).some(e => dentro(e, x, z, e.objeto ? .5 : casa)) || plantados.some(a => Math.hypot(a.x - x, a.z - z) < aparte)) continue;
+      if (m.cerca(x, z, 12).some(p => p.d < p.m + via) || enCalle(m, x, z) === 2 || enClaro(m, x, z) || m.casasCerca(x, z).some(e => dentro(e, x, z, e.objeto ? .5 : casa)) || plantados.some(a => Math.hypot(a.x - x, a.z - z) < aparte)) continue;
       const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .3) o.push(x, y, z, tam(h), giro, matiz);
     }
     return o;
@@ -40,7 +40,7 @@ function orilla(m, [arb, mat], o, r, plantados) {
   const q = {}, orl = CLASES.map(() => []), esp = [];
   const planta = (x, z, aire, casa, aparte) => { // dónde cabe: fuera del asfalto, de lo pavimentado, de casas y tapias y de lo ya plantado a mano
     const p = m.cerca(x, z, 20).sort((a, b) => a.d - b.d)[0], t = p && margenEn(m, p.v, p.s, p.lat); if (!t) return null;
-    if (p.d < p.m + aire) { m.punto(p.v, p.s, Math.sign(p.lat) * (p.m + aire), q); ({ x, z } = q); } if (m.cerca(x, z, 12).some(p => p.d < p.m + aire - .05) || enCalle(m, x, z) === 2) return null;
+    if (p.d < p.m + aire) { m.punto(p.v, p.s, Math.sign(p.lat) * (p.m + aire), q); ({ x, z } = q); } if (m.cerca(x, z, 12).some(p => p.d < p.m + aire - .05) || enCalle(m, x, z) === 2 || enClaro(m, x, z)) return null;
     if (m.casasCerca(x, z).some(e => dentro(e, x, z, e.objeto ? .3 : casa)) || plantados.some(a => Math.hypot(a.x - x, a.z - z) < aparte)) return null;
     const y = m.altura(x, z); return y > m.nivelEn(x, z) + .3 ? { x, y, z, t } : null;
   };

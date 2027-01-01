@@ -29,13 +29,14 @@ OpenStreetMap solo da el punto de partida: se deja muchas curvas pequeñas. De G
 
 ## Un pueblo, casa por casa
 
-Como están hechos Riego de Lomba (`src/riego.js`) y El Puente (`src/elpuente.js`), con las casas medidas de `src/casa.js`:
+Como están hechos Riego de Lomba (`src/riego.js`) y El Puente con su salida (`src/elpuente.js`, `src/afueras.js`), con las casas medidas de `src/casa.js`:
 
 1. **Planta y tejado, del láser.** En la nube de puntos se buscan las esquinas del alero, su altitud delante y detrás, y la cumbrera. Van en `techo`, `alero` y `cumbre` (o en `borde` y `punta` si la planta no es un rectángulo; `mansarda` para los faldones casi verticales). El láser ve el tejado, no la pared: lo que sobresale (`vuelo`) se ajusta con la foto.
 2. **Fachadas, mirando.** Se abre Street View delante de cada casa y se anota cara por cara: puertas, ventanas, corredores, galerías, zócalos y canalones, de izquierda a derecha y con su altura.
 3. **Muros, vallas y escaleras.** Su altura y su sitio se leen en cortes del láser a lo ancho de la calle. El tipo, en la foto. Lo que no sigue la calle (un árbol en una plaza, una tapia que se aleja) se sitúa con sus coordenadas del mundo en vez de metro y distancia al eje.
-4. **Comparar desde el mismo punto.** La dirección de Street View lleva la latitud y la longitud exactas de la foto: se pasan a UTM 29N y se vuela hasta ahí con `?volar=zona,x,z,2.5,rumbo,-0.08`. Tres metros de error ya engañan.
-5. **Cruzarlo en los dos sentidos**, que es lo que hace `npm test`: el coche no puede rozar ninguna esquina. Si la caja con la que choca una casa torcida pisa la calzada, se parte en varias con `choque`. Donde la barandilla de un puente acaba antes de lo normal, se anota en `cortes` (`src/margenes.js`).
+4. **Comparar desde el mismo punto.** La dirección de Street View lleva la latitud y la longitud exactas de la foto: se pasan a UTM 29N y se vuela hasta ahí con `?volar=zona,x,z,2.5,rumbo,-0.08`. Tres metros de error ya engañan, y el ángulo de visión también: el vuelo usa 55°, así que en la dirección de Street View va `fov=55`. Con 80 todo parece 1,6 veces más lejos.
+5. **Situar lo que no está en el láser.** Farolas, postes, pilares, portones y señales se sitúan con `node tools/medir/pixel.mjs <zona> "<dirección de Street View>" x,y …`, que dice en qué metro y a qué distancia del eje pisa cada píxel de la foto. Hasta 10 m acierta con menos de un metro de error; más lejos, hay que cruzar dos fotos.
+6. **Cruzarlo en los dos sentidos**, que es lo que hace `npm test`: el coche no puede rozar ninguna esquina. Si la caja con la que choca una casa torcida pisa la calzada, se parte en varias con `choque`. Donde la barandilla de un puente acaba antes de lo normal, se anota en `cortes` (`src/margenes.js`).
 
 ## Un atajo
 
@@ -70,7 +71,7 @@ Todo va en metros desde el principio de la vía (`s`) y metros a la derecha (`la
 - **Las casas estaban colocadas sobre el eje viejo.** Al mover la vía, alguna queda dentro: se recoloca con la fachada que se ve en el láser.
 - **Una franja gris en la ortofoto no es hormigón.** En la subida y en el monte era piedra suelta o tierra: el material se mira en Street View.
 - **El láser da la copa, no el tronco.** Si la copa asoma sobre la calzada, el tronco se pone a 1,3 m del asfalto o más.
-- **Street View engaña con las anchuras**, porque su gran angular estira los lados. Sirve para ver formas, no para medir.
+- **Street View engaña con las anchuras**, porque su gran angular estira los lados. A ojo sirve para ver formas, no para medir; para situar algo está `pixel.mjs`, que deshace la perspectiva.
 - **Cuidado con partir de los datos ya medidos.** Por eso existe `partida_<zona>.json`: todo se calcula siempre desde ahí.
 
 ## Resultado en El Puente a San Miguel

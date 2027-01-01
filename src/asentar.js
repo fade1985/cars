@@ -2,7 +2,7 @@
 import { azar } from './mundo.js';
 import { medida, dentro, tramos } from './casa.js';
 
-const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas', 'quita', 'llanos', 'piezas'].map(k => [k, []]));
+const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas', 'quita', 'llanos', 'piezas', 'claros'].map(k => [k, []]));
 export function asentar(mundo, datos) {
   const D = { ...VACIO, ...datos }, ruta = mundo.rutas.find(r => r.id === D.ruta), v = ruta.via, r = azar(77), o = { D, v, casas: [], cierres: [], arboles: [], coches: [], sendas: [] };
   mundo.calles.push(o); if (D.atajo) o.atajo = Object.assign(mundo.atajar(v, D.atajo), { suelo: D.atajo.suelo, tinte: D.atajo.tinte, asfalto: D.atajo.asfalto });
@@ -75,6 +75,8 @@ export const enPueblo = (mundo, v, s) => mundo.calles.some(c => c.v === v && !c.
 const enSenda = ({ ancho, puntos }, x, z) => puntos.some(([ax, az], i) => { if (!i) return false; const [bx, bz] = puntos[i - 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - ex * t, z - az - ez * t) < ancho / 2; });
 // El lado de un firme: metros fijos o [al principio, al final]
 export const ladoEn = (l, t) => Array.isArray(l) ? l[0] + (l[1] - l[0]) * t : l;
+// Donde la foto enseña que no hay nada, no se siembra
+export const enClaro = (mundo, x, z) => mundo.cerca(x, z, 50).some(p => mundo.calles.some(c => c.v === p.v && c.D.claros.some(([a, b, l0, l1]) => p.s > a && p.s < b && p.lat > l0 && p.lat < l1)));
 // 0 fuera del pueblo, 1 dentro (sin matorral ni robles sueltos), 2 suelo pavimentado
 export function enCalle(mundo, x, z) {
   if (!mundo.calles.length) return 0; let r = 0; if (mundo.enAtajo(x, z)) return 2;

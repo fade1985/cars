@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar } from './mundo.js';
 import { perforable } from './maqueta.js';
-import { enCalle } from './asentar.js';
+import { enCalle, enClaro } from './asentar.js';
 import { medidosEn } from './medidos.js';
 import { margenEn } from './margenes.js';
 import { deCorteza } from './firmes.js';
@@ -214,7 +214,7 @@ export class Vegetacion {
   }
   #tesela(i, j) {
     const m = this.m, x0 = i * LADO, z0 = j * LADO, r = azar(i * 7919 + j * 104729), medidos = medidosEn(m, i, j), arb = medidos?.arb || [], mat = medidos?.mat || [], roc = []; // en lo medido solo se siembran al azar los bolos y las matas bajas
-    const libre = (x, z, d) => { if (enCalle(m, x, z)) return false; for (const p of m.cerca(x, z, 30)) if (p.d < d) return false; for (const c of m.casasCerca(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.a / 2 + 3) return false; return true; };
+    const libre = (x, z, d) => { if (enCalle(m, x, z) || enClaro(m, x, z)) return false; for (const p of m.cerca(x, z, 30)) if (p.d < d) return false; for (const c of m.casasCerca(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.a / 2 + 3) return false; return true; };
     const caben = 1150 * (this.calidad < 1 ? .6 : 1);
     for (let k = 0; k < caben; k++) {
       const x = x0 + r() * LADO, z = z0 + r() * LADO, q = r(), e = r(), gi = r(), to = r(); if (Math.abs(x) > m.medio - 30 || Math.abs(z) > m.medio - 30) continue;
