@@ -54,10 +54,16 @@ export function asentar(mundo, datos) {
     if (mundo.casasCerca(p.x, p.z).some(e => Math.hypot(e.x - p.x, e.z - p.z) < Math.max(e.a, e.b) / 2 + 2) || mundo.cerca(p.x, p.z, 12).some(c => c.d < 8)) continue;
     o.arboles.push({ tipo: 'chopo', x: p.x, y: p.y, z: p.z, tam: .7 + t * .45, giro: r() * 6.28, t });
   }
-  for (const { ancho, puntos, por, suelo, tinte, raso } of D.calles) {
-    const l = puntos || por.map(([s, lat]) => { const p = sitio(s, lat); return [p.x, p.z]; }), X = l.map(p => p[0]), Z = l.map(p => p[1]);
-    o.sendas.push({ ancho, suelo, tinte, raso, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
-  } // en coordenadas del mundo o, con `por`, en metros de la vía
+  for (const { ancho, puntos, por, suelo, tinte, raso, boca, cola } of D.calles) {
+    const l = puntos || por.map(([s, lat]) => { const p = sitio(s, lat); return [p.x, p.z]; });
+    o.sendas.push({ ancho: Math.max(...[ancho].flat()), anchos: l.map((_, i) => Array.isArray(ancho) ? ancho[i] : ancho), suelo, tinte, raso, boca, cola, puntos: l });
+  } // en coordenadas del mundo o, con `por`, en metros de la vía; `ancho`, el mismo en toda la calle o uno por punto
+  o.abre = D.firmes.map(f => { // las entradas sueltas se abren hacia la carretera, menos por el lado en que sigue otro firme
+    const [s0, s1, l0, l1, mat] = f; if (Array.isArray(l0) || Array.isArray(l1) || ['cruce', 'acera', 'hormigon'].includes(mat) || s1 - s0 > 32) return null;
+    const hondo = Math.abs(l1 - l0), a = Math.min(Math.abs(l0), Math.abs(l1)); if (a > 3.7 || hondo < 1.5) return null; const R = Math.min(hondo * .75, 2.2), lado = Math.sign(l0 + l1);
+    return [s0, s1].map(s => D.firmes.some(g => g !== f && Math.sign([g[2], g[3]].flat().reduce((p, q) => p + q)) === lado && g[0] <= s + .6 && g[1] >= s - .6) ? 0 : R);
+  });
+  for (const k of o.sendas) trazar(mundo, o, k);
   const palos = o.palos = []; for (const a of o.arboles) if (!BLANDO.includes(a.tipo)) palos.push([a.x, a.z, a.tipo === 'platano' ? .24 : .2]);
   for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) if (s !== undefined) { const q = sitio(s, lat); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
 }
@@ -71,8 +77,43 @@ export function escalones(m, e) {
 }
 const BLANDO = ['zarza', 'parra']; // plantas sin tronco con el que chocar
 
+// Lo que se abre una boca a `b` metros del asfalto: una esquina en curva de radio R
+export const esquina = (R, b) => b >= R ? 0 : R - Math.sqrt(R * R - (R - Math.max(0, b)) ** 2);
+const alAsfalto = (m, x, z) => { let b = 99; for (const p of m.cerca(x, z, 14)) b = Math.min(b, p.d - p.m); return b; }; // metros hasta el asfalto más cercano, negativos dentro
+// La planta de una calle de al lado, en filas de [izquierda, derecha]. Si llega cerca de la carretera se alarga hasta meterse debajo de ella y se abre en curva (`boca`: el radio; 0, sin boca),
+// y si es de asfalto o tierra y acaba en medio del campo, se estrecha hasta perderse (`cola: 0`, corte recto; `cola: 1`, también de cemento)
+function trazar(m, o, k) {
+  const P = k.puntos, W = k.anchos, eje = [], n = P.length, Q = (i) => i < 0 ? [2 * P[0][0] - P[1][0], 2 * P[0][1] - P[1][1]] : i >= n ? [2 * P[n - 1][0] - P[n - 2][0], 2 * P[n - 1][1] - P[n - 2][1]] : P[i];
+  for (let i = 0; i < n - 1; i++) { // curva centrípeta, que no se sale en las esquinas
+    const [a, b, c, d] = [Q(i - 1), Q(i), Q(i + 1), Q(i + 2)], t1 = Math.sqrt(largo(a, b)), t2 = t1 + Math.sqrt(largo(b, c)), t3 = t2 + Math.sqrt(largo(c, d)), N = Math.max(1, Math.round(largo(b, c)));
+    for (let j = 0; j < N; j++) { const t = t1 + (t2 - t1) * j / N, L = (p, q, u, v) => [0, 1].map(e => p[e] + (q[e] - p[e]) * (t - u) / (v - u)), A = L(a, b, 0, t1), B = L(b, c, t1, t2), C = L(c, d, t2, t3); eje.push([...L(L(A, B, 0, t2), L(B, C, t1, t3), t1, t2), W[i] + (W[i + 1] - W[i]) * j / N]); }
+  }
+  eje.push([...P[n - 1], W[n - 1]]); const radios = [W[0], W[n - 1]].map(a => k.boca ?? (a > 9 ? 0 : Math.min(4, Math.max(2, a * .8)))), pisado = (x, z) => o.D.firmes.length && enFirme(m, o, x, z), fin = [0, 0];
+  for (const e of [0, 1]) { // los dos extremos, el último dando la vuelta a la lista
+    if (e) eje.reverse(); const R = radios[e], [p, q] = eje, ancho = p[2], L = largo(p, q), d = [(p[0] - q[0]) / L, (p[1] - q[1]) / L], b0 = alAsfalto(m, p[0], p[1]), nuevo = []; let llega = b0 < -.3;
+    if (R) for (let s = .5; s < 14 && b0 < 10 && !llega; s += .5) { const x = p[0] + d[0] * s, z = p[1] + d[1] * s; if (b0 > 1 && pisado(x, z)) break; nuevo.push([x, z, ancho]); const lados = [-1, 1].map(l => alAsfalto(m, x - d[1] * l * ancho / 2, z + d[0] * l * ancho / 2)); llega = Math.max(...lados) < -.4 || alAsfalto(m, x, z) < -2.4; }
+    if (llega) { eje.unshift(...nuevo.reverse()); fin[e] = 1; }
+    else if ((k.cola ?? k.suelo !== 'cemento') && ancho < 7 && b0 > 9 && !pisado(p[0], p[1]) && !o.sendas.some(j => j !== k && enSenda(j, p[0], p[1])) && !m.casasCerca(p[0], p[1]).some(c => Math.hypot(c.x - p[0] - d[0] * 4, c.z - p[1] - d[1] * 4) < Math.min(c.a, c.b) / 2 + 2.5)) { const l = ancho * 2.2; for (let s = .5; s <= l; s += .5) eje.unshift([p[0] + d[0] * s, p[1] + d[1] * s, ancho]); fin[e] = -l; }
+  }
+  eje.reverse(); const M = eje.length; k.filas = []; k.abre = [];
+  eje.forEach((p, i) => {
+    const a = eje[Math.max(0, i - 1)], b = eje[Math.min(M - 1, i + 1)], L = largo(a, b), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, j = Math.min(i, M - 1 - i), e = i < M / 2 ? 0 : 1, R = radios[e]; let w = p[2] / 2;
+    if (fin[e] < 0 && j < -fin[e] * 2) { const t = j / (-fin[e] * 2); w *= Math.sqrt(t) * (.86 + .14 * Math.sin(i * 1.7)) + .02; }
+    k.filas.push([-1, 1].map(l => { const r = w + (R && fin[e] === 1 && j < 60 ? esquina(R, alAsfalto(m, p[0] + nx * w * l, p[1] + nz * w * l)) : 0); return [p[0] + nx * r * l, p[1] + nz * r * l]; }));
+  });
+  const X = k.filas.flat().map(p => p[0]), Z = k.filas.flat().map(p => p[1]); k.caja = [Math.min(...X) - .1, Math.max(...X) + .1, Math.min(...Z) - .1, Math.max(...Z) + .1];
+}
+const largo = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const enPueblo = (mundo, v, s) => mundo.calles.some(c => c.v === v && !c.D.campo && s >= c.D.tramo[0] && s <= c.D.tramo[1]);
-const enSenda = ({ ancho, puntos }, x, z) => puntos.some(([ax, az], i) => { if (!i) return false; const [bx, bz] = puntos[i - 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - ex * t, z - az - ez * t) < ancho / 2; });
+const enSenda = ({ ancho, puntos, filas, caja: c }, x, z) => filas ? x > c[0] && x < c[1] && z > c[2] && z < c[3] && filas.some(([a, b], i) => { if (!i) return false; const [d, c] = filas[i - 1], q = [a, b, c, d]; let s = 0; for (let j = 0; j < 4; j++) { const u = q[j], w = q[(j + 1) % 4], k = Math.sign((w[0] - u[0]) * (z - u[1]) - (w[1] - u[1]) * (x - u[0])); if (k && s && k !== s) return false; s = k || s; } return true; }) : puntos.some(([ax, az], i) => { if (!i) return false; const [bx, bz] = puntos[i - 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - ex * t, z - az - ez * t) < ancho / 2; });
+// Dentro de un suelo anotado por metros de la vía, con la boca que se le haya abierto
+function enFirme(mundo, c, x, z) {
+  for (const p of mundo.cerca(x, z, 40)) if (p.v === c.v && p.s >= c.D.tramo[0] && p.s <= c.D.tramo[1]) for (const [i, [a, b, l0, l1]] of c.D.firmes.entries()) {
+    const [e0, e1] = c.abre[i] || [0, 0]; if (p.s < a - e0 || p.s > b + e1) continue; const t = Math.min(1, Math.max(0, (p.s - a) / (b - a))), u = mundo.lateral(p.v, p.s, ladoEn(l0, t)), w = mundo.lateral(p.v, p.s, ladoEn(l1, t));
+    if (p.lat > u && p.lat < w) { const h = Math.abs(u) < Math.abs(w) ? p.lat - u : w - p.lat; if (p.s > a - esquina(e0, h) && p.s < b + esquina(e1, h)) return true; }
+  }
+  return false;
+}
 // El lado de un firme: metros fijos o [al principio, al final]
 export const ladoEn = (l, t) => Array.isArray(l) ? l[0] + (l[1] - l[0]) * t : l;
 // Donde la foto enseña que no hay nada, no se siembra
@@ -80,10 +121,10 @@ export const enClaro = (mundo, x, z) => mundo.cerca(x, z, 50).some(p => mundo.ca
 // 0 fuera del pueblo, 1 dentro (sin matorral ni robles sueltos), 2 suelo pavimentado
 export function enCalle(mundo, x, z) {
   if (!mundo.calles.length) return 0; let r = 0; if (mundo.enAtajo(x, z)) return 2;
-  for (const c of mundo.calles) for (const k of c.sendas) { const [a, b, d, e] = k.caja; if (x > a && x < b && z > d && z < e && enSenda(k, x, z)) return 2; }
+  for (const c of mundo.calles) for (const k of c.sendas) if (enSenda(k, x, z)) return 2;
   for (const p of mundo.cerca(x, z, 40)) for (const c of mundo.calles) {
     if (p.v !== c.v || p.s < c.D.tramo[0] || p.s > c.D.tramo[1]) continue; if (p.d < c.D.despeje) r = Math.max(r, 1);
-    for (const [a, b, l0, l1] of c.D.firmes) if (p.s > a && p.s < b && p.lat > mundo.lateral(p.v, p.s, ladoEn(l0, (p.s - a) / (b - a))) && p.lat < mundo.lateral(p.v, p.s, ladoEn(l1, (p.s - a) / (b - a)))) return 2;
+    if (c.D.firmes.length && enFirme(mundo, c, x, z)) return 2;
   }
   return r;
 }

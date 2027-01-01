@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar, tablero } from './mundo.js';
-import { escalones, ladoEn } from './asentar.js';
+import { escalones, esquina, ladoEn } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { copa, tronco, NORMAL, traslucida, materialTronco, corteza, CELDA_HOJA } from './vegetacion.js';
 import { crecer, fundir, detalle } from './ramas.js';
@@ -173,12 +173,13 @@ function cruce(o, m, v, [s0, s1, l0, l1]) {
   const P = (i, j) => { m.anotado(v, s0 + (s1 - s0) * i / ns, L(i, j), q); const [b, y] = llanura(m, q.x, q.z); return [q.x, y + (b < .15 ? -.04 : .03), q.z]; }, U = (i, j) => [s0 + (s1 - s0) * i / ns, L(i, j)];
   o.origen(0, 0, 0, 0); for (let i = 0; i < ns; i++) for (let j = 0; j < nl; j++) o.poli('asfalto', [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)].reverse());
 }
-function solado(o, m, v, [s0, s1, l0, l1, mat, tinte = 0xffffff]) {
-  if (mat === 'cruce') return cruce(o, m, v, [s0, s1, l0, l1]);
-  const ns = Math.ceil((s1 - s0) / 2), nl = Math.max(1, Math.ceil((l1 - l0) / (v.medido ? .75 : 1.5))), q = {}, alta = mat === 'acera' || mat === 'hormigon', alza = alta ? .13 : .03, asienta = v.medido && alta ? -.1 : 0, izq = Math.abs(l0) > Math.abs(l1);
+function solado(o, m, v, [s0, s1, L0, L1, mat, tinte = 0xffffff], abre) { // `abre`: radio de la esquina de cada punta, donde la entrada se ensancha hacia la carretera
+  if (mat === 'cruce') return cruce(o, m, v, [s0, s1, L0, L1]);
+  const [l0, l1] = [L0, L1].map(l => ladoEn(l, .5)), lat = (i, j) => { const a = ladoEn(L0, i / ns), b = ladoEn(L1, i / ns); return a + (b - a) * j / nl; };
+  const ns = Math.ceil((s1 - s0) / 2), nl = Math.max(1, Math.ceil((l1 - l0) / (abre ? .4 : v.medido ? .75 : 1.5))), q = {}, S = (i, l) => { const t = i / ns, h = Math.abs(l) - Math.min(Math.abs(l0), Math.abs(l1)), [e0, e1] = abre || [0, 0]; return s0 - esquina(e0, h) * (1 - t) + (s1 - s0) * t + esquina(e1, h) * t; }, alta = mat === 'acera' || mat === 'hormigon', alza = alta ? .13 : .03, asienta = v.medido && alta ? -.1 : 0, izq = Math.abs(l0) > Math.abs(l1);
   if (mat === 'hormigon') mat = 'cemento'; // acera de cemento alisado, con el mismo bordillo
-  const P = (i, j, baja = 0) => { const s = s0 + (s1 - s0) * i / ns, l = l0 + (l1 - l0) * j / nl; m.anotado(v, s, l, q); const t = Math.min(1, Math.max(0, (Math.abs(l) - 3.6))); return [q.x, Math.max(m.altura(q.x, q.z) + (v.medido ? asienta : .1 * t), Math.abs(l) < (v.medido ? 4.6 : 6) ? q.y - .02 : -1e9) + alza - baja, q.z]; };
-  o.origen(0, 0, 0, 0); const U = (i, j) => [(s0 + (s1 - s0) * i / ns), (l0 + (l1 - l0) * j / nl)], c = tinte;
+  const P = (i, j, baja = 0) => { const l = lat(i, j), s = S(i, l); m.anotado(v, s, l, q); const t = Math.min(1, Math.max(0, (Math.abs(l) - 3.6))); return [q.x, Math.max(m.altura(q.x, q.z) + (v.medido ? asienta : .1 * t), Math.abs(l) < (v.medido ? 4.6 : 6) ? q.y - .02 : -1e9) + alza - baja, q.z]; };
+  o.origen(0, 0, 0, 0); const U = (i, j) => { const l = lat(i, j); return [S(i, l), l]; }, c = tinte;
   for (let i = 0; i < ns; i++) { for (let j = 0; j < nl; j++) o.poli(mat, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)].reverse());
     o.poli(mat, [P(i, 0), P(i + 1, 0), P(i + 1, 0, .4), P(i, 0, .4)], c); o.poli(mat, [P(i, nl), P(i, nl, .4), P(i + 1, nl, .4), P(i + 1, nl)], c); }
   if (alta) { const j = izq ? nl : 0; for (let i = 0; i < ns; i++) { const a = P(i, j), b = P(i + 1, j); a[1] += .015; b[1] += .015; const h = izq ? -.22 : .22, f = (p, s) => { m.anotado(v, s, (izq ? l1 : l0) + h, q); return [q.x, p[1], q.z]; }, d = f(a, s0 + (s1 - s0) * i / ns), e = f(b, s0 + (s1 - s0) * (i + 1) / ns); o.poli('lisa', izq ? [a, b, e, d] : [a, d, e, b], [0xb9b7b0, 0xaeaca4, 0xc0bdb4][(i * 7 + (s0 | 0)) % 3]); } } // bordillo
@@ -213,10 +214,9 @@ function atajo(o, m, a) {
     for (let j = 0; j < nj; j++) if (f[i][j][3] > -.6 || f[i + 1][j + 1][3] > -.6) o.poli(mat, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [uv(i, j), uv(i + 1, j), uv(i + 1, j + 1), uv(i, j + 1)].reverse());
     if (f[i][0][3] > .2) o.poli(mat, [P(i, 0), P(i + 1, 0), P(i + 1, 0, .3), P(i, 0, .3)], c); if (f[i][nj][3] > .2) o.poli(mat, [P(i, nj), P(i, nj, .3), P(i + 1, nj, .3), P(i + 1, nj)], c); }
 }
-function calleja(o, m, { ancho, puntos, suelo = 'asfalto', tinte = 0xffffff, raso }) {
-  const c = new THREE.CatmullRomCurve3(puntos.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.max(26, Math.ceil(c.getLength() / 2)), p = c.getSpacedPoints(n), nj = 4, f = []; o.origen(0, 0, 0, 0);
-  for (let i = 0; i <= n; i++) { const t = c.getTangentAt(i / n), l = []; for (let j = 0; j <= nj; j++) { const k = (j / nj - .5) * ancho, x = p[i].x - t.z * k, z = p[i].z + t.x * k; l.push([x, m.altura(x, z) + (raso ? .02 : .11), z]); } f.push(l); }
-  for (let i = 0; i < n; i++) for (let j = 0; j < nj; j++) o.poli(suelo, [f[i][j], f[i + 1][j], f[i + 1][j + 1], f[i][j + 1]].reverse(), tinte, [[i * 2, j], [i * 2 + 2, j], [i * 2 + 2, j + 1], [i * 2, j + 1]].reverse());
+function calleja(o, m, { filas, suelo = 'asfalto', tinte = 0xffffff, raso }) { // la planta viene de asentar.js; junto a la carretera baja hasta meterse debajo
+  const nj = 4, f = filas.map(([a, b]) => Array.from({ length: nj + 1 }, (_, j) => { const x = a[0] + (b[0] - a[0]) * j / nj, z = a[1] + (b[1] - a[1]) * j / nj; let c = 9; for (const p of m.cerca(x, z, 12)) c = Math.min(c, p.d - p.m); return [x, m.altura(x, z) + (c < .15 ? -.04 : .03 + (raso ? 0 : .08) * Math.min(1, Math.max(0, c - .2) / 2)), z, c]; })), P = (i, j) => f[i][j].slice(0, 3); o.origen(0, 0, 0, 0);
+  for (let i = 1; i < f.length; i++) for (let j = 0; j < nj; j++) { if ([f[i - 1][j], f[i][j], f[i][j + 1], f[i - 1][j + 1]].every(p => p[3] < -.6)) continue; o.poli(suelo, [P(i - 1, j), P(i, j), P(i, j + 1), P(i - 1, j + 1)].reverse(), tinte, [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].reverse()); }
 }
 
 function cierre(o, m, v, { s0, s1, lat, alto, tipo, remate, n, puntos }, setos) {
@@ -382,7 +382,7 @@ function crearCalle(m, K, o, grupo, matas) {
     for (const [t, x, y, w, h, fondo, tinta, fuera = .06, giro = 0] of e.letreros || []) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), cartel(512, 512 * h / w | 0, (g, W, H) => { g.fillStyle = fondo; g.fillRect(0, 0, W, H); g.fillStyle = tinta; g.textAlign = 'center'; g.textBaseline = 'middle'; let q = H * .62; do { g.font = `700 ${q}px Overpass, sans-serif`; q *= .94; } while (g.measureText(t).width > W * .9); g.fillText(t, W / 2, H * .54); })); b.position.set(...o.punto([x, y, M ? fuera : e.fondo / 2 + .3])); b.rotation.y = (M ? Math.atan2(M.f[0], M.f[1]) : e.fi) + giro; b.castShadow = true; grupo.add(b); }
     if (e.rotulo) { const w = e.ancho - .8, b = new THREE.Mesh(new THREE.BoxGeometry(w, .42, .04), cartel(1024, 1024 * .42 / w | 0, (g, W, H) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3efe2'; g.font = `700 ${H * .7}px Overpass, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e.rotulo, W / 2, H / 2 + 4); })); b.position.set(...o.punto([0, 2.28, e.fondo / 2 + (e.vuelo ?? 1.7) + .02])); b.rotation.y = e.fi; grupo.add(b); }
   }
-  if (!o.hecha) { for (const f of D.firmes) solado(o, m, v, f); for (const c of K.sendas) calleja(o, m, c); if (K.atajo) atajo(o, m, K.atajo); for (const [t, ...x] of D.piezas) PIEZAS[t](o, m, ...x); }
+  if (!o.hecha) { D.firmes.forEach((f, i) => solado(o, m, v, f, K.abre[i])); for (const c of K.sendas) calleja(o, m, c); if (K.atajo) atajo(o, m, K.atajo); for (const [t, ...x] of D.piezas) PIEZAS[t](o, m, ...x); }
   for (const c of K.cierres) cierre(o, m, v, c, setos);
   if (D.barandilla && !o.hecha) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { if (m.margen?.cortes?.some(([p, q, k]) => k === l && s >= p && s <= q)) continue; const t = tablero(v, Math.round(s / v.paso)) - .08, p = m.punto(v, s, l * t, {}), q = m.punto(v, s + 2, l * t, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
   mobiliario(o, grupo, m, K, r); if (!grupo) return;

@@ -13,7 +13,7 @@ Los edificios son los que hay ahora en el juego; con el láser y las fotos puede
 | [x] | 0. Herramientas | — | — | `tools/medir/` |
 | [x] | 1. Fincas, primera mitad | 1470–1850 | 29 | `src/afueras.js` |
 | [x] | 2. Fincas, segunda mitad | 1850–2215 | 29 | `src/afueras.js` |
-| [ ] | 3. Barrio de Lomba, entrada | 2215–2450 | 15 | `src/barrio.js` |
+| [x] | 3. Barrio de Lomba, entrada | 2215–2450 | 30 | `src/barrio.js` |
 | [ ] | 4. Barrio de Lomba, centro y cruce | 2450–2700 | 23 | `src/barrio.js` |
 | [ ] | 5. Barrio viejo, entrada | 2700–2850 | 15 | `src/barrio.js` |
 | [ ] | 6. Barrio viejo, salida | 2850–3030 | 18 | `src/barrio.js` |

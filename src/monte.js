@@ -11,14 +11,16 @@ export const SUBIDA = {
   ],
   // arcenes claros a los dos lados y las entradas que los cruzan
   firmes: [
-    [662, 926, 3.4, 4.5, 'cemento'], [926, 946, 3.4, 9, 'cemento'], [946, 977, 3.4, 4.5, 'cemento'], [1194, 1207, 3.4, 9, 'cemento'], // a la derecha, la cuneta estrecha de hormigón y las entradas
-    [662, 792, -4.8, -3.4, 'hormigon'], [1186, 1196, -8, -3.4, 'tierra'], [1344, 1354, -8, -3.4, 'tierra'], // a la izquierda, la acera acaba pasadas las bandas
+    [662, 926, 3.4, 4.5, 'cemento'], [926, 946, 3.4, 9, 'cemento'], [946, 977, 3.4, 4.5, 'cemento'], // a la derecha, la cuneta estrecha de hormigón y las entradas
+    [662, 792, -4.8, -3.4, 'hormigon'], [1344, 1354, -8, -3.4, 'tierra'], // a la izquierda, la acera acaba pasadas las bandas
   ],
   calles: [
     { ancho: 11, puntos: [[928.5, -836], [925, -844], [921.5, -851.5]] }, // el patio de la nave
-    { ancho: 4, suelo: 'tierra', puntos: [[914, -845], [907, -853], [901.5, -868], [897, -884], [893, -896]] },
-    { ancho: 3.6, suelo: 'tierra', puntos: [[673, -776.5], [668.5, -784], [663, -795], [656, -806]] },
-    { ancho: 2.8, suelo: 'tierra', puntos: [[684, -768], [686.6, -756], [688.6, -738], [686.6, -724], [682, -706], [679, -688], [677, -664]] }, // el camino de los prados
+    { ancho: 4, suelo: 'tierra', puntos: [[916, -848], [911.7, -851.9], [907.9, -858.1], [904.2, -863.7], [899, -880], [895, -894]] },
+    { ancho: [5, 5, 4.4], boca: 4, puntos: [[673.9, -775.6], [669.9, -781], [665.7, -785.7]] }, // al cementerio: asfalto hasta donde se parten los caminos
+    { ancho: 3, suelo: 'tierra', puntos: [[666.5, -784.7], [660.3, -789.5], [652.5, -791.1], [637, -793.4], [621.5, -796.8], [605.9, -800.1]] }, { ancho: 3.2, suelo: 'tierra', puntos: [[666.5, -784.7], [664.2, -793.4], [661.5, -802.7], [661.8, -815.2], [664.2, -827.6], [665.7, -840]] },
+    { ancho: 15, suelo: 'tierra', puntos: [[654.1, -802], [644.8, -801.2], [633.9, -802]] },
+    { ancho: 2.8, suelo: 'tierra', puntos: [[681.7, -767.8], [683.3, -762.4], [685.1, -753], [687.2, -738], [686.6, -724], [682, -706], [679, -688], [677, -664]] }, // el camino de los prados
   ],
   cierres: [
     [1336, 1343, -9.4, .8, 'bloque', 'malla'], [1343.5, 1349, -9.4, 1.6, 'cancela'], [860, 905, 7.4, 1.1, 'alambre'], [672, 742, 7.4, 1.1, 'alambre'], [788, 826, 7.4, 1.1, 'alambre'], [985, 1120, 8, 1.1, 'alambre'], [1225, 1330, 8.2, 1.1, 'alambre'], [929, 936, 9.6, .85, 'jersey'], [941, 945.5, 9.6, .85, 'jersey'], [830, 852, -6.8, .7, 'seca'], [1448, 1468, 8.8, 1.1, 'alambre'],
@@ -45,7 +47,7 @@ export const ROBLEDAL = {
   edificios: [
     { huella: [-978, 20.1, 10, 10.2, .02], muro: 'sillar', plantas: ['G.p', 'v.vv'], tejado: 'cuatro', marco: 0x7a5236 },
   ],
-  firmes: [[3103, 3111, 3.4, 12, 'cemento']],
+  firmes: [[3109, 3117, 3.4, [6, 13], 'cemento']],
   calles: [{ ancho: 2.6, suelo: 'tierra', puntos: [[-963, 32], [-962.6, 42], [-961.8, 56], [-962.4, 72], [-964, 90]] }],
   cierres: [[3032, 3052, -5.6, .8, 'seca'], [3066, 3096, 5.4, .7, 'seca'], [3140, 3182, 5.6, .8, 'seca'], [3138, 3178, -5.6, .7, 'seca']],
   arboles: [
@@ -61,11 +63,11 @@ export const MONTE = {
   edificios: [],
   firmes: [
     [3808, 3822, 3.4, 7, 'tierra'], [3808, 3820, -6.4, -3.4, 'tierra'], // apartaderos y bocas de los caminos
-    [3844, 3852, 3.4, 8, 'tierra'], [3844, 3852, -8, -3.4, 'tierra'], [4042, 4054, 3.4, 10, 'tierra'], [4062, 4076, -8.6, -3.4, 'tierra'], [4110, 4122, -6.4, -3.4, 'tierra'],
+    [4110, 4122, -6.4, -3.4, 'tierra'],
   ],
   calles: [
-    { ancho: 2.8, suelo: 'tierra', por: [[3848, 7], [3847, 14], [3843, 22], [3838, 32]] }, { ancho: 2.8, suelo: 'tierra', por: [[3848, -7], [3849, -14], [3853, -23], [3858, -34]] },
-    { ancho: 3, suelo: 'tierra', por: [[4048, 9], [4046, 15], [4042, 23], [4038, 32]] }, { ancho: 3, suelo: 'tierra', por: [[4069, -7.6], [4066, -13], [4058, -20], [4048, -28]] },
+    { ancho: 2.8, suelo: 'tierra', boca: 4, por: [[3848, 4.5], [3847, 14], [3843, 22], [3838, 32]] }, { ancho: 2.8, suelo: 'tierra', boca: 4, por: [[3848, -4.5], [3849, -14], [3853, -23], [3858, -34]] },
+    { ancho: [6, 4, 3, 3, 3], suelo: 'tierra', puntos: [[-1402.5, 680.5], [-1408.2, 674.9], [-1413.2, 669.3], [-1420, 664.9], [-1429.4, 659.3]] }, { ancho: [5, 3.5, 3, 3, 3], suelo: 'tierra', puntos: [[-1417.8, 702.7], [-1414.1, 708.4], [-1409.1, 714.6], [-1404.7, 719.6], [-1398.5, 727.1]] },
   ],
   cierres: [
     [3738, 3762, 5.6, .7, 'seca'], [3764, 3806, 6, .6, 'seca'], [3858, 3892, -5.2, 1, 'seca'], [3856, 3904, 5.6, .8, 'seca'], [3920, 3966, -5.6, .7, 'seca'], [3984, 4030, 5.6, .8, 'seca'],

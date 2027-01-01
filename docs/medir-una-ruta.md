@@ -50,7 +50,7 @@ Son de `tools/medir/laser.py` y necesitan las bibliotecas de `tools/requirements
 
 Una calle que sale de la ruta y vuelve a ella más adelante puede conducirse. Va en el campo `atajo` del pueblo (ejemplo: `src/riego.js`): cada 2 m, el eje, la altitud, la media anchura del firme y la caída, medidos igual que la carretera. `Mundo.atajar` la convierte en una vía, y con eso el suelo que se pisa es el que se ve, el coche no cuenta como salido y el avance se reparte entre el metro en que deja la ruta y el metro en que la retoma.
 
-Las demás calles van en `calles` y son solo decorado: a más de 13 m de la carretera el juego da al coche por salido.
+Las demás calles van en `calles` y son solo decorado: a más de 13 m de la carretera el juego da al coche por salido. Su recorrido se saca de la ortofoto del IGN, no a ojo. La boca se abre sola en curva hasta el borde del asfalto: `boca` es el radio (0, sin abrir), `ancho` puede ser una lista con un valor por punto y `cola: 0` quita el final que se pierde en el campo. Una entrada no debe acabar nunca cuadrada contra la carretera.
 
 La prueba del atajo lo recorre entero en los dos sentidos y falla si el coche choca, pisa fuera del firme o se da por salido.
 
