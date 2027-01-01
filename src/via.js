@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar, enPuente, riel, tablero } from './mundo.js';
-import { enCalle, enPueblo } from './asentar.js';
+import { enCalle, enPueblo, metido } from './asentar.js';
 import { margenEn } from './margenes.js';
 import { perforable } from './maqueta.js';
 import { calzada } from './nieve.js';
@@ -57,7 +57,7 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
   normal.customProgramCacheKey = () => 'calzada sin medir'; if (medida) medida.customProgramCacheKey = () => 'calzada medida';
   for (const v of mundo.vias) {
     const mat = v.medido ? medida : normal, perf = v.medido ? CUNETA : ARCEN, C = perf.length, trazo = [], tinta = [];
-    const TR = 60 * v.cada, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012; // cada ramal, un pelo por debajo de la carretera de la que sale
+    const TR = 60 * v.cada, ini = v.ramal ? 1 : 0, hunde = v.ramal * .012, capas = v.ramal ? mundo.calles.flatMap(K => K.D.pintura.filter(([t]) => t === 'asfalto').map(([, pts]) => pts)) : []; // cada ramal, un pelo por debajo de la carretera de la que sale, y algo más bajo la capa de un cruce repintado (calle.js, pintura)
     for (let a = ini; a < v.n - 1; a += TR) {
       const b = Math.min(v.n - 1, a + TR), p = [], u = [], n = [], idx = [], q = {}; let desde = a; trazo.length = tinta.length = 0;
       for (let i = a; i <= b; i++) {
@@ -65,8 +65,8 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
         const c = v.caida, g = c ? (v.y[Math.min(v.n - 1, i + 1)] - v.y[Math.max(0, i - 1)]) / (2 * v.paso) : 0;
         for (const [lat, baja, uu] of [[-A - .12, -.12, -.01], [-A, .02, .0], [0, c ? .02 : .05, .5], [A, .02, 1], [A + .12, -.12, 1.01]]) {
           if (ry) { trazo.push(lat, s, A, s < v.rayas.claro ? 0 : 1); tinta.push(...ry); }
-          mundo.punto(v, s, lat, q); if (ini && i === ini) { q.x -= q.tx * 7; q.z -= q.tz * 7; } // el ramal arranca metido bajo la principal
-          p.push(q.x, q.y + baja - hunde, q.z); u.push(uu, s / 12); if (!c) n.push(0, 1, 0); else { const w = lat < 0 ? c[0][i] : lat > 0 ? c[1][i] : (c[0][i] + c[1][i]) / 2, a = q.tz * w - q.tx * g, e = -q.tx * w - q.tz * g, l = Math.hypot(a, 1, e); n.push(a / l, 1 / l, e / l); } // la luz nota la cuesta y el peralte
+          mundo.punto(v, s, lat, q); if (ini && i === ini) { q.x -= q.tx * 7; q.z -= q.tz * 7; q.y = Math.min(q.y, mundo.altura(q.x, q.z)); } // el ramal arranca metido bajo la principal
+          p.push(q.x, q.y + baja - hunde - capas.reduce((a, pts) => Math.max(a, Math.min(.09, (metido(pts, q.x, q.z) - 1) * .05)), 0), q.z); u.push(uu, s / 12); if (!c) n.push(0, 1, 0); else { const w = lat < 0 ? c[0][i] : lat > 0 ? c[1][i] : (c[0][i] + c[1][i]) / 2, a = q.tz * w - q.tx * g, e = -q.tx * w - q.tz * g, l = Math.hypot(a, 1, e); n.push(a / l, 1 / l, e / l); } // la luz nota la cuesta y el peralte
         }
         if (i < b) { const k = (i - a) * 5; for (let c = 0; c < 4; c++) idx.push(k + c, k + c + 1, k + c + 5, k + c + 1, k + c + 6, k + c + 5); }
       }
