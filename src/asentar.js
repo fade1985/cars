@@ -59,7 +59,7 @@ export function asentar(mundo, datos) {
     o.sendas.push({ ancho, suelo, tinte, raso, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
   } // en coordenadas del mundo o, con `por`, en metros de la vía
   const palos = o.palos = []; for (const a of o.arboles) if (!BLANDO.includes(a.tipo)) palos.push([a.x, a.z, a.tipo === 'platano' ? .24 : .2]);
-  for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { const q = sitio(s, lat); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
+  for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) if (s !== undefined) { const q = sitio(s, lat); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
 }
 // Escalera de una casa, en su sistema local (x a lo largo de la fachada, z hacia fuera): `escalinata` = [x, 1 si sube a la primera planta, lado].
 // Sin lado sale de frente; con lado (1 derecha, -1 izquierda) baja pegada a la fachada desde ese extremo del corredor o del rellano.

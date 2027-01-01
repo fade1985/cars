@@ -11,7 +11,7 @@ Los edificios son los que hay ahora en el juego; con el láser y las fotos puede
 | Hecho | Tramo | Metros | Edificios | Archivo |
 |---|---|---|---|---|
 | [x] | 0. Herramientas | — | — | `tools/medir/` |
-| [ ] | 1. Fincas, primera mitad | 1470–1850 | 7 | `src/afueras.js` |
+| [x] | 1. Fincas, primera mitad | 1470–1850 | 29 | `src/afueras.js` |
 | [ ] | 2. Fincas, segunda mitad | 1850–2215 | 9 | `src/afueras.js` |
 | [ ] | 3. Barrio de Lomba, entrada | 2215–2450 | 15 | `src/barrio.js` |
 | [ ] | 4. Barrio de Lomba, centro y cruce | 2450–2700 | 23 | `src/barrio.js` |
