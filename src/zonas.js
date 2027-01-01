@@ -17,6 +17,6 @@ export const ZONAS = [
   {
     dir: 'lomba/', medidos: true, margen: LOMBA, fondo: [['fondo.webp', -4000, -2850, 3100, 2600], ['fondo-estrecho.webp', -7500, -3000, 8500, 2600]], detalle: [EL_PUENTE, AFUERAS, FINCAS, BARRIO, BARRIO_VIEJO, RIEGO, SAN_MIGUEL, SUBIDA, ROBLEDAL, MONTE], vista: ['-5600 -2400 8200 4560', '-2600 -2150 5200 3440'],
     rotulos: [['El Puente de Sanabria', 1500, -1420, 'middle'], ['Barrio de Lomba', -760, -420, 'end'], ['Riego de Lomba', -1260, 60, 'end'], ['San Miguel de Lomba', -1450, 1130, 'start'], ['Castro de Sanabria', 1130, 700, 'start', 'lugar'], ['Ilanes', 190, -1700, 'start', 'lugar']],
-    letreros: [['lomba', 2205, 'Barrio de Lomba'], ['lomba', 3180, 'Riego de Lomba'], ['lomba', 4195, 'San Miguel de Lomba']],
+    letreros: [['lomba', 2205, 'Barrio de Lomba'], ['lomba', 3180, 'Riego de Lomba']],
   },
 ];
