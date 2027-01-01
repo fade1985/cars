@@ -123,3 +123,4 @@ La altura de la calzada en las rutas del lago, los ríos y puentes, los quitamie
 
 - [Análisis técnico de Cañonball](docs/canonball.md)
 - [Plan de las carreras con amigos](docs/carreras-con-amigos.md)
+- [Lo que falta del Honda Civic y cómo está hecho](docs/plan-civic.md)
