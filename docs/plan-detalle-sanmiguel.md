@@ -17,7 +17,7 @@ Los edificios son los que hay ahora en el juego; con el láser y las fotos puede
 | [x] | 4. Barrio de Lomba, centro y cruce | 2450–2700 | 30 | `src/barrio.js` |
 | [x] | 5. Barrio viejo, entrada | 2700–2850 | 35 | `src/barrio.js` |
 | [x] | 6. Barrio viejo, salida | 2850–3030 | 25 | `src/barrio.js` |
-| [ ] | 7. San Miguel, entrada | 4230–4400 | 20 | `src/sanmiguel.js` |
+| [x] | 7. San Miguel, entrada | 4230–4400 | 32 | `src/sanmiguel.js` |
 | [ ] | 8. San Miguel, centro y plaza | 4400–4547 y el fondo de la plaza | 28 | `src/sanmiguel.js` |
 | [ ] | 9. Subida | 660–1470 | 3 | `src/monte.js` |
 | [ ] | 10. Robledal y Monte | 3030–3185 y 3735–4230 | 1 | `src/monte.js` |
