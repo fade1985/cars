@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { cargarZonas, cargarRelieve } from './mundo.js';
 import { Fisica, COCHE } from './fisica.js';
 import { Terreno, crearHorizonte } from './terreno.js';
-import { Vegetacion, Hierba } from './vegetacion.js';
+import { Vegetacion, Hierba, aire } from './vegetacion.js';
 import { moverNubes, sinNubes } from './nubes.js';
 import { Lejanas, bultos, sinLejanas } from './lejanas.js';
 import { Reflejo, sinReflejo } from './reflejo.js';
@@ -216,7 +216,7 @@ async function arrancar() {
     const vuela = J.estado === 'volar'; if (vuela) dev.mover(dt); else { coche.actualizar(f, 1 - Math.exp(-dt * 22)); encuadrar(dt, f); hud.actualizar(f, J.s, J.t, nombreVista()); if (carrera.corre) carrera.cuadro(f); }
     if (J.freno && !vuela) { cam.updateMatrixWorld(); pt.set(f.x, f.y + 1.6, f.z).project(cam); hud.senal(J.freno, (pt.x * .5 + .5) * innerWidth, (.5 - pt.y * .5) * innerHeight); } else hud.senal(null);
     const foco = vuela ? dev.foco : J.camara < VISTAS.length ? maq.foco : cam.position;
-    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
+    terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco); aire.t.value += dt; aire.coche.value.set(f.x, f.z, vuela ? 0 : fis.velocidad); aire.rumbo.value.set(-Math.sin(f.rumbo), -Math.cos(f.rumbo)); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
     cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt, luz.nubes); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
     const dentro = !vuela && J.camara >= VISTAS.length, S = vuela ? dev.sombra : dentro ? SOMBRA_CERCA : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = dentro ? Math.min(28, S * .6) : 0; // de más lejos se encarga la sombra lejana
     if (suaves) sol.shadow.radius = SOMBRA / S * (nieve.value ? 1 : -1); if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más

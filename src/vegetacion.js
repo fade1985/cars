@@ -6,22 +6,53 @@ import { perforable } from './maqueta.js';
 import { enCalle, enClaro } from './asentar.js';
 import { medidosEn } from './medidos.js';
 import { margenEn } from './margenes.js';
-import { deCorteza } from './firmes.js';
+import { deCorteza, matas } from './firmes.js';
 import { nevable } from './nieve.js';
 import { barajar } from './ligero.js';
 import { Rodal } from './recorte.js';
 import { crecer, fundir, ojo, detalle, alcance, repartir, acercar } from './ramas.js';
+
+// Hierba de láminas: tres cruzadas por mata, con cuatro dibujos. El viento pasa a rachas y el coche aparta y peina la que tiene cerca
+export const aire = { t: { value: 0 }, coche: { value: new THREE.Vector3(1e6, 0, 0) }, rumbo: { value: new THREE.Vector2(0, 1) } }; // coche: x, z y velocidad
+function mata(hasta) { // hasta: metros a los que se acaba la hierba sembrada; antes se va quedando en nada
+  const p = [], n = [], u = [], idx = [], r = azar(21), ANCHO = .5, ALTO = .6, PISOS = [0, .45, 1];
+  for (let k = 0; k < 3; k++) { const a = k * 1.047 + (r() - .5) * .3, c = Math.cos(a), s = Math.sin(a), ox = (r() - .5) * .22, oz = (r() - .5) * .22, b = p.length / 3, al = ALTO * (.85 + r() * .25);
+    for (const t of PISOS) for (const q of [-1, 1]) { p.push(ox + c * q * ANCHO, t * al - .05, oz + s * q * ANCHO); n.push(c * q * .3, 1, s * q * .3); u.push((q * (k & 1 ? -1 : 1) + 1) / 2, t); }
+    for (let i = 0; i < 2; i++) { const q = b + i * 2; idx.push(q, q + 1, q + 3, q, q + 3, q + 2); } }
+  const g = new THREE.BufferGeometry(); for (const [k, l, w] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, w)); g.setIndex(idx);
+  const mat = new THREE.MeshLambertMaterial({ map: matas.value, alphaTest: .36, side: THREE.DoubleSide, color: new THREE.Color().setRGB(1.42, 1.48, 1.55) });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.aireT = aire.t; s.uniforms.aireCoche = aire.coche; s.uniforms.aireRumbo = aire.rumbo; s.uniforms.aireOjo = ojo;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      uniform float aireT; uniform vec3 aireCoche, aireOjo; uniform vec2 aireRumbo;`).replace('#include <uv_vertex>', `#include <uv_vertex>
+      vec3 pie = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; float sy = length(instanceMatrix[1].xyz), sx = length(instanceMatrix[0].xyz);
+      { float h = fract(sin(dot(floor(instanceMatrix[3].xz * 64.), vec2(12.9898, 78.233))) * 43758.5453), cual = sy < sx * .7 ? floor(h * 2.) : h < .34 ? 0. : h < .62 ? 1. : h < .84 ? 2. : 3.; vMapUv = vec2((clamp(uv.x, .004, .996) + cual) * .25, uv.y * .985 + .01); }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float lejos = distance(pie.xz, aireOjo.xz), k = uv.y * uv.y, alto = max(position.y, 0.) * sy; transformed.y *= 1. - smoothstep(${(hasta * .8).toFixed(1)}, ${hasta.toFixed(1)}, lejos);
+        vec2 va = vec2(.82, .57); float racha = .5 + .5 * sin(dot(pie.xz, va) * .30 - aireT * 1.5 + sin(pie.z * .11 + aireT * .2) * 1.6); racha *= racha;
+        vec2 w = va * (.045 + .22 * racha) + vec2(sin(aireT * 4.3 + pie.x * 2.9 + uv.x * 2.), cos(aireT * 3.7 + pie.z * 3.1)) * (.02 + .033 * racha);
+        vec2 d = pie.xz - aireCoche.xy; float largo = dot(d, aireRumbo), cola = -largo; vec2 lado = d - aireRumbo * largo; float ancho = length(lado), vel = clamp(abs(aireCoche.z) / 25., 0., 1.);
+        float junto = smoothstep(2.1, .8, ancho) * smoothstep(3., 2., abs(largo)), tras = smoothstep(4.5, 1., ancho) * smoothstep(-2., 2., cola) * exp(-max(cola, 0.) * .11) * vel;
+        w += lado / max(ancho, .1) * (junto * 1.1 + tras * .45) + aireRumbo * tras * (.35 + .35 * sin(aireT * 17. + pie.x * 2.3 + pie.z * 1.7));
+        float m = length(w); w *= 1. / (1. + m * .5); vec3 q = vec3(w.x, -.45 * dot(w, w) - .35 * junto, w.y) * k * alto;
+        transformed += vec3(dot(instanceMatrix[0].xyz, q) / (sx * sx), dot(instanceMatrix[1].xyz, q) / (sy * sy), dot(instanceMatrix[2].xyz, q) / (sx * sx)); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 tx = vMapUv * vec2(2048., 512.); vec2 a = dFdx(tx), b = dFdy(tx); diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(a, a), dot(b, b)))) * .42; }`) // de lejos las briznas no se deshacen
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.), 5.) * .22; // a contraluz se enciende
+      #endif`);
+  };
+  mat.customProgramCacheKey = () => 'mata' + hasta; return [g, mat];
+}
 
 // Matas de hierba alrededor de la cámara, en teselas que se reciclan
 export class Hierba {
   constructor(mundo, grupo, calidad = 1) {
     this.m = mundo; this.L = 14; this.R = calidad < 1 ? 2 : 3; this.matas = Math.round(620 * calidad); this.extra = mundo.margen ? Math.round(900 * calidad) : 0; // las de más, solo para la hierba alta del borde de la carretera
     this.libres = []; this.act = new Map(); this.obra = null; // obra: la tesela a medio sembrar
-    const p = [], n = [], c = [], r = azar(8);
-    for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = r() * .42, x = Math.cos(a) * d, z = Math.sin(a) * d, g = r() * 3.14, w = .018 + r() * .014, h = .16 + r() * .3, ix = (r() - .5) * .22, iz = (r() - .5) * .22; p.push(x - Math.cos(g) * w, -.05, z - Math.sin(g) * w, x + Math.cos(g) * w, -.05, z + Math.sin(g) * w, x + ix, h, z + iz); for (let k = 0; k < 3; k++) { n.push(ix, 1, iz); c.push(...(k < 2 ? [.42, .42, .4] : [1.2, 1.15, 1])); } }
-    const g = new THREE.BufferGeometry(); for (const [k, l] of [['position', p], ['normal', n], ['color', c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, 3));
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+    const [g, mat] = mata(this.R * this.L);
     for (let i = 0; i < (2 * this.R + 1) ** 2; i++) { const o = new THREE.InstancedMesh(g, mat, this.matas + this.extra); o.count = 0; o.receiveShadow = true; o.setColorAt(0, new THREE.Color()); o.boundingSphere = new THREE.Sphere(); grupo.add(o); this.libres.push(o); }
   }
   // Siembra durante `ms` como mucho y sigue en el fotograma siguiente. Devuelve las teselas que faltan

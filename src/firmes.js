@@ -9,7 +9,7 @@ let follaje = null;
 
 export async function cargarFirmes(movil) {
   const c = new THREE.TextureLoader(), lee = async (n, color) => { const t = await c.loadAsync(await ligero(`./datos/firmes/${n}${movil || CORTEZAS.includes(n.replace('-relieve', '')) ? '-512' : ''}.jpg`)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = movil ? 4 : 12; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  await Promise.all([leeHojas(), ...[...NOMBRES, ...SUELOS, ...CORTEZAS].flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), !SUELOS.includes(n) && lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })])]);
+  await Promise.all([leeHojas(), leeMatas(movil), ...[...NOMBRES, ...SUELOS, ...CORTEZAS].flatMap((n) => [lee(n, true).then((t) => { mapas[n].value = t; }), !SUELOS.includes(n) && lee(n + '-relieve').then((t) => { mapas[n + 'R'].value = t; })])]);
 }
 // Follaje (tools/hojas.py), 2 x 2 celdas: roble, pino, matorral y helecho. El JPG trae arriba el color y abajo el recorte; se juntan aquí punto a punto, porque un lienzo perdería el color de lo transparente y saldrían bordes oscuros
 async function leeHojas() {
@@ -18,6 +18,9 @@ async function leeHojas() {
   follaje = new THREE.DataTexture(q, n, n); follaje.colorSpace = THREE.SRGBColorSpace; follaje.magFilter = THREE.LinearFilter; follaje.minFilter = THREE.LinearMipmapLinearFilter; follaje.generateMipmaps = true; follaje.anisotropy = 4; follaje.needsUpdate = true;
 }
 export const hojas = () => follaje;
+// Cuatro matas de hierba, una al lado de otra (tools/matas.py)
+export const matas = { value: null };
+async function leeMatas(movil) { const t = await new THREE.TextureLoader().loadAsync('./datos/firmes/matas.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = movil ? 2 : 4; matas.value = t; }
 // Una pared o un tejado, con los metros a lo ancho y a lo alto de cada repetición. Copias, que comparten la imagen: cada material lleva su medida. Para deFoto, en muros.js
 export const foto = (n, ancho, alto = ancho) => { const [map, normalMap] = [mapas[n], mapas[n + 'R']].map(({ value }) => { const t = value.clone(); t.repeat.set(1 / ancho, 1 / alto); return t; }); return { map, normalMap }; };
 // Corteza de un tronco. La normal viene sin su tercera componente, que se saca de las otras dos
