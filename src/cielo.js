@@ -7,7 +7,7 @@ export const ocaso = { value: 0 }; // 1 al atardecer; uniforme compartido, como 
 // Luz de cada estación. `rayos`: cuánto se ven los del sol; `nubes`: cuánto lo tapan, si no es lo normal. Con nieve, sol más bajo, horizonte dorado y nubes rosas; ahí los valores del cielo pasan de 1 a propósito (HDR)
 export const LUZ = {
   seca: { sol: SOL.clone(), bruma: 0xb4c8d6, densidad: .00013, directa: [0xffdca6, 3.9], arriba: 0xd9dcd2, abajo: 0x9a8455, relleno: 2.3, suelo: 0x39422a },
-  ocaso: { sol: new THREE.Vector3(-.88, .32, .35).normalize(), bruma: 0xb9b0a6, densidad: .0008, directa: [0xffb476, 4.6], arriba: 0xa3b6d2, abajo: 0x6b5f48, relleno: 2.3, suelo: 0x3a3a2c, rayos: 1.9, nubes: .3 }, // de frente en casi todas las rutas, que van hacia el oeste
+  ocaso: { sol: new THREE.Vector3(-.88, .32, .35).normalize(), bruma: 0xb9b0a6, densidad: .0008, directa: [0xffb476, 4.6], arriba: 0xa3b6d2, abajo: 0x6b5f48, relleno: 2.3, suelo: 0x3a3a2c, rayos: 1.9, nubes: .34 }, // de frente en casi todas las rutas, que van hacia el oeste
   nevada: { sol: new THREE.Vector3(-.70, .30, .60).normalize(), bruma: 0xb3aebf, densidad: .00026, directa: [0xffcf9e, 4.6], arriba: 0xb4bed4, abajo: 0x9b9ca6, relleno: 1.25, suelo: 0x8f98a8 },
 };
 export const GLSL_CIELO = /* glsl */`
@@ -31,18 +31,18 @@ vec3 cielo(vec3 d, vec3 sol){
   c += vec3(1.,.82,.55) * (pow(s, 6.)*.10 + pow(s, 90.)*.25);
   return c;
 }`;
-export function crearCielo() {
+export function crearCielo(nubes = NUBES) {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { nieve, ocaso, sol: { value: SOL }, t: { value: 0 }, disco: { value: 1 } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { nieve, ocaso, nubes, sol: { value: SOL }, disco: { value: 1 } },
     vertexShader: `varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix)*position, 1.); gl_Position = p.xyww; }`,
-    fragmentShader: `varying vec3 d; uniform vec3 sol; uniform float t, disco; ${GLSL_CIELO}
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-      float f(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
-      void main(){ vec3 r = normalize(d); vec3 c = cielo(r, sol);
-        if(r.y>.02){ vec2 p = r.xz/(r.y+.12)*1.5 + t*.004; float q = f(p+f(p*.7)); float m = smoothstep(.52,.80,q)*smoothstep(.02,.22,r.y);
-          float lz = smoothstep(.0,.16, q - f(p+sol.xz*.14+f(p*.7)) + .07); c = mix(c, mix(mix(vec3(.66,.72,.79), vec3(.50,.49,.60), max(nieve, ocaso)), mix(vec3(1.05,1.,.94), vec3(1.22,.92,.80), max(nieve, ocaso)), lz), m*.88); }
-        c += vec3(6.,5.,3.6)*smoothstep(.99955,.9998,dot(r,sol))*disco;
+    fragmentShader: `varying vec3 d; uniform vec3 sol; uniform float disco; ${GLSL_CIELO} ${GLSL_NUBES}
+      float f(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*nubeR(p); p=p*2.03+7.1; a*=.5; } return s; }
+      void main(){ vec3 r = normalize(d); vec3 c = cielo(r, sol); float libre = 1.;
+        if(r.y>.02){ vec2 p = nubeHacia(r, sol), p2 = p + normalize(sol.xz)*.13; float w = f(p*1.7)*1.3, de = f(p*3.1 + w) - .48, q = nubeEn(p) + de*.20, q2 = nubeEn(p2) + (f(p2*3.1 + w) - .48)*.20; // q2: un poco hacia el sol, para saber qué lado le da
+          float m = smoothstep(.50,.68,q)*smoothstep(.02,.22,r.y), lz = smoothstep(-.05,.13, q - q2 + .02), gr = smoothstep(.56,.80,q), fr = max(nieve, ocaso);
+          vec3 som = mix(vec3(.47,.54,.63), vec3(.44,.43,.54), fr), luz = mix(vec3(.93,.92,.90), vec3(1.12,.84,.72), fr);
+          c = mix(c, mix(som, luz, lz*(1. - .6*gr))*(.94 + .5*de) + luz*pow(max(dot(r, sol), 0.), 24.)*.8*(1. - gr), m*.92); libre = 1. - smoothstep(.15,.75,m); } // cerca del sol se encienden los bordes
+        c += vec3(6.,5.,3.6)*smoothstep(.99955,.9998,dot(r,sol))*disco*libre;
         gl_FragColor = vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

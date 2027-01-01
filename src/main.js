@@ -57,7 +57,7 @@ async function arrancar() {
   function ponerEstacion(id) {
     const L = luz = ponerLuz(id), nv = id === 'nevada'; if (nv) crearNieve(); nieve.value = +nv; maq?.suave.olvidar(); esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv; if (maq?.rayos) maq.rayos.fuerza = L.rayos || 0;
     if (!entornos[id]) { // reflejos del cielo para la pintura y las lunas
-      const e = new THREE.Scene(), c = crearCielo(); c.material.uniforms.disco.value = 0; e.add(c, new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: L.suelo, side: THREE.BackSide })));
+      const e = new THREE.Scene(), c = crearCielo({ value: { x: 0, y: 0, z: 0, w: 0 } }); c.material.uniforms.disco.value = 0; e.add(c, new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: L.suelo, side: THREE.BackSide })));
       const p = new THREE.PMREMGenerator(gl); entornos[id] = p.fromScene(e, .01).texture; p.dispose();
     }
     esc.environment = entornos[id];
@@ -217,7 +217,7 @@ async function arrancar() {
     if (J.freno && !vuela) { cam.updateMatrixWorld(); pt.set(f.x, f.y + 1.6, f.z).project(cam); hud.senal(J.freno, (pt.x * .5 + .5) * innerWidth, (.5 - pt.y * .5) * innerHeight); } else hud.senal(null);
     const foco = vuela ? dev.foco : J.camara < VISTAS.length ? maq.foco : cam.position;
     terreno.actualizar(foco, vuela ? 3 : 1); veg.actualizar(foco, dt, vuela ? 2 : 1); hierba.actualizar(foco); aire.t.value += dt; aire.coche.value.set(f.x, f.z, vuela ? 0 : fis.velocidad); aire.rumbo.value.set(-Math.sin(f.rumbo), -Math.cos(f.rumbo)); ventisca.actualizar(f, vuela ? 0 : dt, [-COCHE.a, COCHE.b]); rastro.actualizar(f, dt, fis.toque); fis.toque = null;
-    cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt, luz.nubes); agua.material.uniforms.t.value = tAgua; cielo.material.uniforms.t.value = tAgua;
+    cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt, luz.nubes); agua.material.uniforms.t.value = tAgua;
     const dentro = !vuela && J.camara >= VISTAS.length, S = vuela ? dev.sombra : dentro ? SOMBRA_CERCA : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = dentro ? Math.min(28, S * .6) : 0; // de más lejos se encarga la sombra lejana
     if (suaves) sol.shadow.radius = SOMBRA / S * (nieve.value ? 1 : -1); if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
     sol.target.position.set(Math.round((foco.x - Math.sin(rumboVe) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboVe) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
