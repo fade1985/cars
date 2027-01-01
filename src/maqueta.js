@@ -10,6 +10,7 @@ import { PaseResplandor } from './resplandor.js';
 import { PaseHaz } from './efectos.js';
 import { PaseRayos } from './rayos.js';
 import { PaseSuave, fase } from './suave.js';
+import { PaseExposicion } from './exposicion.js';
 import { nieve } from './nieve.js';
 import { ocaso } from './cielo.js';
 
@@ -64,11 +65,15 @@ const FRIO = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)); c *= mix(
 // Al atardecer, sombras frías y luces cálidas; las hojas a contraluz van al oliva en vez de al amarillo limón
 const CALIDO = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)), hoja = smoothstep(.10, .60, (c.g - c.b) / max(c.g, 1e-3)) * smoothstep(-.22, .02, (c.g - c.r) / max(c.g, 1e-3));
   c = mix(c, vec3(1.14, .98, .60) * l, hoja * .50); c *= mix(vec3(.93, .99, 1.09), vec3(1.05, 1., .93), smoothstep(.02, .50, l)); c = .26 * pow(max(c, 0.) / .26, vec3(1.07)); c *= 1.16 * (1. - .34 * borde); }`;
+// Color de cine, encima de lo anterior: sombras algo frías, luces cálidas, más contraste y la paja menos amarilla. Con nieve y al atardecer, que ya traen lo suyo, va a menos de la mitad
+const CINE = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)), cuanto = nieve > .5 || ocaso > .5 ? .45 : 1.; c *= mix(vec3(1.), mix(vec3(.90, .99, 1.12), vec3(1.05, 1., .93), smoothstep(.03, .55, l)), cuanto);
+  c = .24 * pow(max(c, 0.) / .24, vec3(1. + .20 * cuanto)); l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, mix(.90, 1., smoothstep(.0, .18, l)));
+  c = mix(c, vec3(l), .22 * cuanto * smoothstep(.15, .55, (min(c.r, c.g) - c.b) / max(max(c.r, c.g), 1e-3))); }`;
 const desenfoque = (dx, dy, extra = '', final = false) => // final: sale ya a la pantalla, con su curva de tonos, y se ahorra la última pasada
   ({
-  uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, centro: { value: .5 }, fuerza: { value: 0 }, brillo: { value: null }, derrame: { value: 0 }, nieve: { value: 0 }, ocaso: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, centro: { value: .5 }, fuerza: { value: 0 }, brillo: { value: null }, derrame: { value: 0 }, nieve: { value: 0 }, ocaso: { value: 0 }, exposicion: { value: null } },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse, brillo; uniform vec2 px; uniform float centro, fuerza, derrame, nieve, ocaso;
+  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse, brillo, exposicion; uniform vec2 px; uniform float centro, fuerza, derrame, nieve, ocaso;
     void main(){ float k = fuerza * smoothstep(.22, .7, abs(u.y - centro)); vec3 c = vec3(0.); float s = 0.;
       if (k <= 0.) { c = min(texture2D(tDiffuse, u).rgb, vec3(8.)); s = 1.; } // zona nítida: basta una lectura
       else for (int i = -4; i <= 4; i++) { float x = float(i), w = exp(-x * x * .14); c += min(texture2D(tDiffuse, u + vec2(${dx}., ${dy}.) * px * x * k).rgb, vec3(8.)) * w; s += w; }
@@ -86,10 +91,11 @@ export class Maqueta {
     if (!simple) this.comp.addPass(this.haz = new PaseHaz(cam, this.contacto.rt.texture)); // solo con nieve
     if (!simple) this.comp.addPass(this.rayos = new PaseRayos(cam, this.contacto.rt.texture)); // solo al atardecer
     this.comp.addPass(this.suave = new PaseSuave(cam, simple)); // después de lo que depende de la distancia y antes de emborronar por el movimiento
+    this.comp.addPass(this.exposicion = new PaseExposicion()); // con la imagen ya sin temblor
     if (!simple) this.comp.addPass(this.estela = new PaseEstela(cam, this.contacto.rt.texture));
     if (!simple) this.comp.addPass(this.resplandor = new PaseResplandor());
     this.h = new ShaderPass(desenfoque(1, 0));
-    this.v = new ShaderPass(desenfoque(0, 1, `c += texture2D(brillo, u).rgb * derrame; float borde = pow(length((u - .5) * vec2(1., .85)), 2.6); if (nieve > .5) ${FRIO} else if (ocaso > .5) ${CALIDO} else { ${COLOR} c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * borde); }`, simple)); this.v.uniforms.nieve = nieve; this.v.uniforms.ocaso = ocaso;
+    this.v = new ShaderPass(desenfoque(0, 1, `c += texture2D(brillo, u).rgb * derrame; c *= texelFetch(exposicion, ivec2(0), 0).r; float borde = pow(length((u - .5) * vec2(1., .85)), 2.6); if (nieve > .5) ${FRIO} else if (ocaso > .5) ${CALIDO} else { ${COLOR} c *= vec3(1.29, 1.23, 1.10) * (1. - .22 * borde); } ${CINE}`, simple)); this.v.uniforms.nieve = nieve; this.v.uniforms.ocaso = ocaso; this.v.uniforms.exposicion = this.exposicion.valor;
     if (!simple) { this.v.uniforms.brillo.value = this.resplandor.textura; this.v.uniforms.derrame.value = .4; }
     this.comp.addPass(this.h); this.comp.addPass(this.v); if (!simple) this.comp.addPass(new OutputPass());
     this.#raton(gl.domElement);
@@ -133,5 +139,5 @@ export class Maqueta {
   precompilar() { const { gl, esc, cam, comp } = this; gl.setRenderTarget(comp.readBuffer); try { return gl.compileAsync(esc, cam); } finally { gl.setRenderTarget(null); } }
   // coche: su matriz en las vistas desde dentro o desde atrás, donde el paisaje deja estela; en la maqueta, nada
   // faros: la matriz del coche en cualquier vista, para los haces de luz y para seguirlo de un fotograma a otro
-  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche, this.rivales); this.haz?.preparar(faros); if (this.rayos?.fuerza) { const p = this.cam.position; this.rayos.preparar(agujero.value.z > 0 ? this.foco.y : this.m.altura(p.x, p.z)); } else if (this.rayos) this.rayos.enabled = false; this.h.enabled = this.h.uniforms.fuerza.value > 0; this.suave.enabled = !!faros; if (!faros) { this.comp.render(); return; } this.suave.preparar(faros, this.rivales); try { this.comp.render(); } finally { this.suave.soltar(); } } // la pasada vertical queda siempre: también da el color
+  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche, this.rivales); this.haz?.preparar(faros); if (this.rayos?.fuerza) { const p = this.cam.position; this.rayos.preparar(agujero.value.z > 0 ? this.foco.y : this.m.altura(p.x, p.z)); } else if (this.rayos) this.rayos.enabled = false; this.h.enabled = this.h.uniforms.fuerza.value > 0; this.suave.enabled = !!faros; if (!faros) { this.exposicion.preparar(dt, true); this.comp.render(); return; } this.suave.preparar(faros, this.rivales); this.exposicion.preparar(dt, this.suave.corte); try { this.comp.render(); } finally { this.suave.soltar(); } } // la pasada vertical queda siempre: también da el color
 }

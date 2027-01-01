@@ -27,7 +27,7 @@ export const fugaz = (mat) => Object.assign(mat, { blending: THREE.CustomBlendin
 export class PaseSuave extends Pass {
   // conFondo: la imagen llega recién dibujada, con su profundidad (móvil). Si no, trae en el alfa la distancia a la cámara, negativa en lo fugaz
   constructor(cam, conFondo) {
-    super(); this.cam = cam; this.n = 0; this.hay = false; this.antes = new THREE.Matrix4(); this.antesCoche = new THREE.Matrix4(); this.sitio = new THREE.Vector3(); this.mira = new THREE.Vector3(); this.v = new THREE.Vector3(); this.m = new THREE.Matrix4();
+    super(); this.cam = cam; this.n = 0; this.hay = false; this.corte = true; this.antes = new THREE.Matrix4(); this.antesCoche = new THREE.Matrix4(); this.sitio = new THREE.Vector3(); this.mira = new THREE.Vector3(); this.v = new THREE.Vector3(); this.m = new THREE.Matrix4();
     this.rts = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
     const u = this.u = { imagen: { value: null }, fondo: { value: null }, previa: { value: null }, planos: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, foco: { value: new THREE.Vector2() }, tiembla: { value: new THREE.Vector2() }, ahora: { value: new THREE.Vector2() }, antes: { value: new THREE.Matrix4() }, antesCoche: { value: new THREE.Matrix4() }, coche: { value: new THREE.Matrix4() }, hay: { value: 0 }, ...(this.rivales = new Rivales()).u };
     this.junta = pase(u, /* glsl */`uniform sampler2D imagen, previa; uniform highp sampler2D fondo; uniform vec2 px, foco, tiembla, planos; uniform mat4 antes, antesCoche, coche, rival[${MAX_RIVALES}], antesRival[${MAX_RIVALES}]; uniform int rivales; uniform float hay;
@@ -61,7 +61,7 @@ export class PaseSuave extends Pass {
   // Antes de dibujar. Deja la cámara temblada; `soltar` la devuelve a su sitio. `coche`: su matriz en el mundo
   preparar(coche, rivales = []) {
     const { cam, u, v, m } = this; cam.updateMatrixWorld(); const e = cam.projectionMatrix.elements; cam.getWorldDirection(v);
-    const corte = !this.hay || this.sitio.distanceToSquared(cam.position) > SALTO * SALTO || v.dot(this.mira) < .8; this.sitio.copy(cam.position); this.mira.copy(v);
+    const corte = this.corte = !this.hay || this.sitio.distanceToSquared(cam.position) > SALTO * SALTO || v.dot(this.mira) < .8; this.sitio.copy(cam.position); this.mira.copy(v);
     u.hay.value = +!corte; u.foco.value.set(e[0], e[5]); u.antes.value.multiplyMatrices(this.antes, cam.matrixWorld);
     u.coche.value.copy(coche).invert().multiply(cam.matrixWorld); u.antesCoche.value.multiplyMatrices(this.antes, this.antesCoche).multiply(u.coche.value); this.rivales.preparar(rivales, cam, this.antes);
     this.antes.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.antesCoche.copy(coche); this.hay = true;
