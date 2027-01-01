@@ -4,6 +4,7 @@ const TECLAS = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', 
 export function crearControles(accion) {
   const p = {}, antes = {};
   addEventListener('keydown', (e) => {
+    if (e.target.closest?.('input')) return; // escribiendo en la sala
     if (e.target.closest?.('button, summary') && ['Space', 'Enter'].includes(e.code)) return;
     if (TECLAS[e.code]) { if (accion('jugando')) e.preventDefault(); p[TECLAS[e.code]] = 1; }
     else if (!e.repeat) ({ KeyR: () => accion('volver'), KeyC: () => accion('camara'), KeyM: () => accion('sonido'), Escape: () => accion('pausa'), KeyP: () => accion('pausa') })[e.code]?.();

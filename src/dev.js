@@ -130,7 +130,7 @@ export function crearDev(juego) {
   barra.addEventListener('input', () => { pasear(false); mover = true; ira(+barra.value); }); barra.addEventListener('change', () => { mover = false; barra.blur(); });
   lista.addEventListener('change', () => { lista.blur(); juego.ir(rutas[lista.value]); });
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('#sala input')) return;
     if (e.code === 'KeyF' && !e.repeat) { if (vuela()) juego.salir(); else if (['menu', 'marcha', 'cuenta', 'pausa'].includes(J.estado)) juego.ir(J.estado === 'menu' ? juego.elegida() : J.ruta); return; }
     if (!vuela() || e.target.closest?.('#dev')) return;
     const k = TECLAS[e.code]; if (k) { e.preventDefault(); pulsa[k] = 1; if (k !== 'le') { quieta(); if (paseo && (cenital || !MIRAN.includes(k))) pasear(false); } }

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { enchufar } from '../servidor/enchufar.js';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..'), CACHE = join(RAIZ, 'node_modules/.cache/sanabria'), DATOS = join(RAIZ, 'public/datos'), ZONAS = ['lomba/']; // las que tienen calles modeladas
 const huella = (...l) => { const h = createHash('sha1'); for (const x of l) h.update(x); return h.digest('hex').slice(0, 16); };
@@ -26,13 +27,16 @@ async function hecho(origen, nombre, como, hacer) { // el archivo comprimido, de
   const b = readFileSync(origen), f = guardado(nombre, huella(b, como)); if (!existsSync(f)) { const t = f + '.' + process.pid; writeFileSync(t, await hacer(b)); renameSync(t, f); limpia(nombre, f); } return readFileSync(f);
 }
 
+// Las salas para correr con amigos van en el mismo servidor que la página. Las direcciones, primero las de casa: las demás suelen ser de máquinas virtuales
+const conSalas = (s) => { if (s.httpServer) enchufar(s.httpServer, () => [...s.resolvedUrls?.network || []].sort((a, b) => b.includes('//192.168.') - a.includes('//192.168.'))); };
+
 export function publicar() {
   let salida, avisa;
   return {
     name: 'sanabria:publicar',
     configResolved(c) { salida = resolve(c.root, c.build.outDir); avisa = c.logger; },
     configureServer(s) { // jugando en local: si las calles cambian, se rehacen por detrás y mientras tanto las levanta el navegador
-      const pide = (dir) => { const { f, hecho } = calles(dir); hecho?.catch(e => avisa.warn(e.message)); return hecho ? null : f; };
+      conSalas(s); const pide = (dir) => { const { f, hecho } = calles(dir); hecho?.catch(e => avisa.warn(e.message)); return hecho ? null : f; };
       for (const z of ZONAS) try { pide(z); } catch (e) { avisa.warn(e.message); }
       s.middlewares.use((q, r, sigue) => {
         const dir = ZONAS.find(z => q.url.split('?')[0].endsWith(`/datos/${z}calles.bin`)); if (dir === undefined) return sigue();
@@ -40,6 +44,7 @@ export function publicar() {
         r.setHeader('Content-Type', 'application/octet-stream'); r.end(readFileSync(f));
       });
     },
+    configurePreviewServer: conSalas,
     async writeBundle() {
       const { coche, foto } = await import('./comprimir.mjs'), como = readFileSync(join(RAIZ, 'tools/comprimir.mjs')), t0 = Date.now(); let antes = 0, luego = 0;
       const pon = (f, b, de) => { writeFileSync(join(salida, 'datos', f), b); if (de) { antes += statSync(de).size; luego += b.length; } };

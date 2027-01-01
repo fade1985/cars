@@ -24,6 +24,12 @@ npm run dev
 
 El menú enseña el coche elegido sobre el perfil de la ruta. Debajo están los modelos y los colores, y arrastrar el coche lo gira. Pulsar sobre él, o en «Ver de cerca», abre el garaje: el coche de cerca, con cuatro modelos (Ford Orion Ghia Si, Honda Civic, Suzuki Samurai y Orion antiguo) y seis colores. El color vale para todos menos para el Suzuki, que sale en su rojo y guarda el suyo aparte. Arrastrar lo rodea y la rueda del ratón (o pellizcar) acerca. La elección se guarda. Los modelos están en `MODELOS`, en `src/modelos.js`, y los colores en `COCHES`, en `src/garaje.js`.
 
+## Correr con amigos
+
+En el menú, «Correr con amigos» crea una sala con un código de cuatro letras o entra en una. Caben cuatro. La carrera empieza cuando todos pulsan «Listo», con la misma cuenta atrás para todos; la ruta y el tiempo son los de la sala y cualquiera puede cambiar el tiempo. Los rivales se ven pero no chocan: se atraviesan. Cuando llega el primero, los demás tienen dos minutos para terminar. La carrera no se para con Esc ni al cambiar de ventana.
+
+Para jugar en casa, `npm run movil` en un ordenador y los demás abren el enlace que sale en la sala, en la misma wifi. Con `npm run dev` solo se puede entrar desde el propio ordenador. Las salas van en el mismo servidor que la página (Vite), también con `npm run preview`. Si se publica solo la carpeta `dist/` en un alojamiento estático, el resto del juego funciona pero las salas no: hace falta un servidor en marcha que atienda `/salas`.
+
 ## Modo dev: ver la ruta volando
 
 Con `npm run dev`, el botón «Ver la ruta volando» del menú (o F en cualquier momento, también conduciendo) suelta la cámara: WASD para moverse, Q y E para bajar y subir, flechas para girar, Mayús para ir rápido y C para ir despacio. Con el ratón, arrastrar mira, con el botón derecho rodea lo que se señala, con el central mueve el mapa, la rueda acerca a lo que hay bajo el cursor y doble clic vuela hasta ese punto. El panel salta a cada zona o a cualquier punto de la ruta, T la pone desde arriba con el norte arriba y espacio la recorre sola. Un clic mide un punto y da su `s` y su `lat`, los mismos números que usan los archivos de detalle. «Conducir desde aquí» deja el coche en ese punto, sin contar para los tiempos.
@@ -53,6 +59,9 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/zonas.js`: zonas del mapa. Cada una es un cuadrado de 8 km con sus datos, y se carga al conducir en ella.
 - `src/fisica.js`: modelo de conducción. Los ajustes del coche están en `COCHE`.
 - `src/piloto.js`: el cálculo de la próxima frenada, para la señal, y el giro con el que el coche se para solo al salirse y tras la meta. Las pruebas lo usan para recorrer las rutas.
+- `servidor/salas.js`: las salas: quién está listo, la salida, el orden de llegada y el reparto de posiciones. `servidor/enchufar.js` las cuelga de un servidor web por WebSocket, y `tools/publicar.mjs` las pone en Vite.
+- `src/red.js`: la conexión con las salas. Cada jugador calcula su coche y envía su posición 20 veces por segundo (`CAMPOS`); los rivales se dibujan una décima de segundo en el pasado, entre dos posiciones recibidas, con un reloj común.
+- `src/carrera.js`: la carrera con amigos: parrilla, rivales en pantalla, puesto y clasificación. `src/sala.js`: la sala en el menú.
 - `src/maqueta.js`: cámara de teleobjetivo, desenfoque suave de miniatura y ajuste final de color.
 - `src/suave.js`: suavizado de bordes, también en el móvil. La cámara tiembla menos de un píxel en cada fotograma y el resultado se promedia con los anteriores, buscando dónde estaba cada punto. En los cortes de cámara empieza de cero (`olvidar`), y lo que solo está un fotograma en cada sitio, como la nieve que levantan las ruedas, se marca con `fugaz` para que no se borre.
 - `src/ramas.js`: árboles con ramas de verdad para lo que pasa cerca (hasta 52 m; en el móvil, 22). Crecen hacia los mismos racimos de hojas que el árbol sencillo, así que la silueta no cambia, y cada nivel se funde con el siguiente. En un bosque cerrado la distancia se acorta sola para no pasar de 120 árboles.

@@ -1,6 +1,6 @@
 // Lo común a todos los coches: ruedas, sombra de contacto y manejo. El morro mira a -z; origen en el suelo, en el centro de gravedad.
 import * as THREE from 'three';
-import { COCHE, ORION } from './fisica.js';
+import { ORION } from './fisica.js';
 import { lienzo, textura } from './texturas.js';
 
 const EJE_D = -1.2225, EJE_T = 1.3025, R = .292, VIA = .722; // ejes, rueda y media vía
@@ -18,7 +18,7 @@ export function montar(raiz, caja, mats, { modelo, via = [VIA, VIA], radio = R, 
       raiz.position.set(f.x, f.y + .03, f.z); raiz.rotation.set(0, 0, 0); raiz.rotation.order = 'YXZ';
       raiz.rotation.y = f.rumbo; raiz.rotation.x = this.px = mezcla(this.px ?? f.pend, f.pend, alfa); raiz.rotation.z = this.pz = mezcla(this.pz ?? -f.peralte, -f.peralte, alfa);
       caja.rotation.x = f.cabeceo; caja.rotation.z = f.balanceo; caja.position.y = -.02 - abs(f.balanceo) * .1;
-      for (const w of ruedas) { w.p.rotation.y = w.del ? f.volante : 0; w.r.rotation.x = -f.rodado * COCHE.rueda / radio; }
+      for (const w of ruedas) { w.p.rotation.y = w.del ? f.volante : 0; w.r.rotation.x = -f.rodado * ficha.rueda / radio; }
       mats.piloto.emissiveIntensity = f.freno > .05 ? 8 : .10;
     } };
 }

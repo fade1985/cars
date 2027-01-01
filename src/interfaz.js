@@ -24,7 +24,7 @@ export const marcas = {
 };
 
 // Menú: el mapa a toda pantalla y, abajo, el perfil de la ruta elegida, que hace de suelo para los mandos
-export function crearMenu(zonas, conducir, alPerfil = () => {}) { // alPerfil: quien va subido al perfil se entera de cada cambio
+export function crearMenu(zonas, conducir, alPerfil = () => {}, alCielo = () => {}) { // alPerfil: quien va subido al perfil se entera de cada cambio; alCielo: al elegir otro tiempo
   const todas = zonas.flatMap(z => z.mundo.rutas), rutas = todas.filter(r => !r.pronto), svg = $('mapa'), perfil = $('perfil'), estrecho = matchMedia('(max-width: 760px) and (min-height: 521px), (max-width: 1100px) and (orientation: portrait)'), quieto = matchMedia('(prefers-reduced-motion: reduce)');
   let sel = 0, zona = null, forma = null, anima = 0, guia = null;
   svg.innerHTML = '<g class="base"></g><g class="viva"></g>'; const [base, viva] = svg.children;
@@ -87,13 +87,15 @@ export function crearMenu(zonas, conducir, alPerfil = () => {}) { // alPerfil: q
   rutas.forEach((r, i) => { const b = document.createElement('button'); b.className = 'destino'; b.setAttribute('role', 'radio'); b.innerHTML = `<b>${r.nombre}</b><em>${km(r.fin - r.ini)} km</em>`; b.onclick = () => escoger(i); $('postes').append(b); });
   for (const r of todas) if (r.pronto) { const b = document.createElement('button'); b.className = 'destino'; b.disabled = true; b.setAttribute('role', 'radio'); b.innerHTML = `<b>${r.nombre}</b><em>Próximamente</em>`; $('postes').append(b); } // detrás de las abiertas
   $('postes').addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); escoger((sel + d + rutas.length) % rutas.length); $('postes').children[sel].focus(); });
-  const cielos = [...$('estacion').querySelectorAll('button')], hacer = (v) => { estacion.modo = v; for (const b of cielos) { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } };
-  for (const b of cielos) { b.onclick = () => hacer(b.dataset.v); b.addEventListener('keydown', (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); const o = cielos[(cielos.indexOf(b) + (/Right|Down/.test(e.key) ? 1 : cielos.length - 1)) % cielos.length]; o.focus(); o.click(); }); } hacer(estacion.modo); $('teclas').textContent = AYUDA;
+  const cielos = [...$('estacion').querySelectorAll('button')], marcar = (v) => { for (const b of cielos) { const on = b.dataset.v === v; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } }, hacer = (v) => { estacion.modo = v; marcar(v); };
+  for (const b of cielos) { b.onclick = () => { hacer(b.dataset.v); alCielo(b.dataset.v); }; b.addEventListener('keydown', (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); const o = cielos[(cielos.indexOf(b) + (/Right|Down/.test(e.key) ? 1 : cielos.length - 1)) % cielos.length]; o.focus(); o.click(); }); } hacer(estacion.modo); $('teclas').textContent = AYUDA;
   $('salir').onclick = () => conducir(rutas[sel]);
   const plegar = (menos) => { for (const d of $('ayuda').children) if (d !== menos) d.open = false; };
   $('menu').addEventListener('click', (e) => plegar(e.target.closest('#ayuda details'))); $('ayuda').addEventListener('keydown', (e) => { if (e.key === 'Escape') { const d = e.target.closest('details'); plegar(); d?.firstElementChild.focus(); } });
   addEventListener('resize', () => { if ($('menu').hidden) return; encajar(); if (!anima) pintarPerfil(rutas[sel]); });
-  return { get ruta() { return rutas[sel]; }, mostrar(v) { const antes = !$('menu').hidden && zona; $('menu').hidden = !v; if (v && !antes) pintar(); } };
+  return { get ruta() { return rutas[sel]; }, get cielo() { return estacion.modo; },
+    enSala(s) { marcar(s ? s.cielo : estacion.modo); const i = s ? rutas.findIndex(r => r.id === s.ruta) : -1; if (i >= 0) escoger(i); }, // en una sala la ruta y el tiempo son los mismos para todos
+    mostrar(v) { const antes = !$('menu').hidden && zona; $('menu').hidden = !v; if (v && !antes) pintar(); } };
 }
 
 // Cuadro del Ford Orion, con las posiciones y los ángulos medidos sobre una foto del original (0° arriba).
@@ -149,7 +151,7 @@ export function crearHud() {
       a.innerHTML = `<defs><clipPath id="rec"><rect x="0" y="0" width="0" height="46"/></clipPath></defs><path class="f" d="${d}"/><path class="h" d="${d}" clip-path="url(#rec)"/>`;
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = r.ini; s < r.fin; s += 20) { const p = r.zona.mundo.punto(r.via, s); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
       const L = Math.max(x1 - x0, z1 - z0), t = traza(r, 3); $('mini').setAttribute('viewBox', `${(x0 + x1 - L) / 2} ${(z0 + z1 - L) / 2} ${L} ${L}`);
-      $('mini').innerHTML = `<path class="f" d="${t}"/><path class="l" d="${t}"/><circle r="${L * .035}" stroke-width="${L * .012}"/>`;
+      $('mini').innerHTML = `<path class="f" d="${t}"/><path class="l" d="${t}"/><g></g><circle r="${L * .035}" stroke-width="${L * .012}"/>`;
       const m = marcas.leer(r.id); $('record').textContent = m ? `Mejor ${crono(m)}` : ''; ultT = '';
     },
     actualizar(f, s, t, vista) {
@@ -161,6 +163,12 @@ export function crearHud() {
       const D = `${ruta.ref}, km ${km(Math.max(0, s - ruta.ini))}. ${vista}`; if (D !== ultD) $('donde').textContent = ultD = D;
       cambia($('rec').firstElementChild, 'width', Math.max(0, Math.min(100, (s - ruta.ini) / (ruta.fin - ruta.ini) * 100)).toFixed(1));
       const c = $('mini').lastElementChild; cambia(c, 'cx', f.x.toFixed(0)); cambia(c, 'cy', f.z.toFixed(0));
+    },
+    // Con amigos: el puesto, en el sitio del mejor tiempo, y los demás en el mapa pequeño. l: [{ x, z, color }]
+    puesto(t) { $('crono').classList.toggle('puesto', !!t); if (t && $('record').textContent !== t) $('record').textContent = t; },
+    rivales(l) {
+      const g = $('mini').querySelector('g'); if (!g) return; const propio = $('mini').lastElementChild; while (g.children.length > l.length) g.lastElementChild.remove();
+      l.forEach((r, i) => { const c = g.children[i] || g.appendChild(propio.cloneNode()); cambia(c, 'cx', r.x.toFixed(0)); cambia(c, 'cy', r.z.toFixed(0)); if (c.style.fill !== r.color) c.style.fill = r.color; });
     },
     // señal de velocidad junto al coche cuando toca frenar
     senal(a, x, y) {

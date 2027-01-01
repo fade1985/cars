@@ -40,6 +40,21 @@ export function perforable(mat) {
   return mat;
 }
 
+// Deja que un objeto se vuelva transparente, con el mismo tramado. Devuelve cuánto se ve, de 0 a 1
+export function desvanecible(raiz) {
+  const presencia = { value: 1 }, vistos = new Set();
+  raiz.traverse((o) => {
+    const mat = o.material; if (!mat || vistos.has(mat)) return; vistos.add(mat); const antes = mat.onBeforeCompile, k = mat.customProgramCacheKey() + '|desvanecible';
+    mat.onBeforeCompile = (s, r) => {
+      antes.call(mat, s, r); s.uniforms.presencia = presencia; s.uniforms.fase = fase;
+      s.fragmentShader = 'uniform float presencia, fase;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+        if (presencia < 1. && presencia <= fract(fase + 52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;`);
+    };
+    mat.customProgramCacheKey = () => k; mat.needsUpdate = true;
+  });
+  return presencia;
+}
+
 // Color: los verdes chillones se acercan al oliva, para que el coche y las señales manden; el amarillo de la hierba seca y el de la vía no cambian
 const COLOR = /* glsl */`{ float l = dot(c, vec3(.2126, .7152, .0722)), verde = smoothstep(.04, .42, (c.g - max(c.r, c.b)) / max(c.g, 1e-3));
   c = mix(c, vec3(1.08, 1., .62) * l, verde * .42); c *= mix(.90, 1.03, smoothstep(.0, .30, l)); }`;
@@ -63,6 +78,7 @@ const desenfoque = (dx, dy, extra = '', final = false) => // final: sale ya a la
 export class Maqueta {
   constructor(gl, esc, cam, mundo, simple) {
     Object.assign(this, { gl, esc, cam, m: mundo, simple });
+    this.rivales = []; // las matrices de los demás coches que se ven
     this.foco = new THREE.Vector3(); this.reinicia = true; this.arrastre = { giro: 0, alza: 0, activo: false };
     this.comp = new EffectComposer(gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }));
     this.comp.addPass(new RenderPass(esc, cam));
@@ -117,5 +133,5 @@ export class Maqueta {
   precompilar() { const { gl, esc, cam, comp } = this; gl.setRenderTarget(comp.readBuffer); try { return gl.compileAsync(esc, cam); } finally { gl.setRenderTarget(null); } }
   // coche: su matriz en las vistas desde dentro o desde atrás, donde el paisaje deja estela; en la maqueta, nada
   // faros: la matriz del coche en cualquier vista, para los haces de luz y para seguirlo de un fotograma a otro
-  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche); this.haz?.preparar(faros); if (this.rayos?.fuerza) { const p = this.cam.position; this.rayos.preparar(agujero.value.z > 0 ? this.foco.y : this.m.altura(p.x, p.z)); } else if (this.rayos) this.rayos.enabled = false; this.h.enabled = this.h.uniforms.fuerza.value > 0; this.suave.enabled = !!faros; if (!faros) { this.comp.render(); return; } this.suave.preparar(faros); try { this.comp.render(); } finally { this.suave.soltar(); } } // la pasada vertical queda siempre: también da el color
+  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche, this.rivales); this.haz?.preparar(faros); if (this.rayos?.fuerza) { const p = this.cam.position; this.rayos.preparar(agujero.value.z > 0 ? this.foco.y : this.m.altura(p.x, p.z)); } else if (this.rayos) this.rayos.enabled = false; this.h.enabled = this.h.uniforms.fuerza.value > 0; this.suave.enabled = !!faros; if (!faros) { this.comp.render(); return; } this.suave.preparar(faros, this.rivales); try { this.comp.render(); } finally { this.suave.soltar(); } } // la pasada vertical queda siempre: también da el color
 }

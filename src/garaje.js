@@ -77,7 +77,7 @@ export function crearGaraje(gl, coche, suaves) { // suaves: si las sombras lleva
 }
 
 // Panel del garaje y mandos del coche en el menú
-export function crearSelector(coche, garaje, retrato, abrir, cerrar, falla) {
+export function crearSelector(coche, garaje, retrato, abrir, cerrar, falla, alCambiar = () => {}) { // alCambiar: al elegir otro coche u otro color
   const $ = (i) => document.getElementById(i), css = (c) => '#' + c.color.toString(16).padStart(6, '0');
   const flechas = (caja, l) => caja.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const b = l[(l.indexOf(document.activeElement) + d + l.length) % l.length]; b.focus(); b.click(); });
   // Un botón por opción en cada caja (la del menú y la del garaje); devuelve cómo marcar la elegida
@@ -91,11 +91,11 @@ export function crearSelector(coche, garaje, retrato, abrir, cerrar, falla) {
   let pedido = null;
   async function cambiar(m) {
     const antes = coche.modelo; pedido = m; marcaModelo(m); $('nombre').textContent = antes === m ? m.nombre : 'Cargando…'; retrato.esperar(true);
-    try { if (await coche.usar(m)) { elegido.modelo = m; puesto(); } } catch (e) { console.warn(e); if (pedido === m) { puesto(); $('nombre').textContent = 'No se ha podido cargar'; if ($('garaje').hidden) falla(m); } }
+    try { if (await coche.usar(m)) { elegido.modelo = m; puesto(); alCambiar(); } } catch (e) { console.warn(e); if (pedido === m) { puesto(); $('nombre').textContent = 'No se ha podido cargar'; if ($('garaje').hidden) falla(m); } }
     if (pedido !== m) return; retrato.esperar(false); if (coche.modelo !== antes) retrato.entrar(); // si mientras baja se elige otro, avisa el último
   }
   function pinta(c) { coche.pintar(c.color); marcaColor(c); $('pintura').textContent = c.nombre; }
-  function elegir(c) { elegido.pintar(coche.modelo, c); pinta(c); retrato.pintar(); }
+  function elegir(c) { elegido.pintar(coche.modelo, c); pinta(c); retrato.pintar(); alCambiar(); }
   for (const b of $('vistas').children) b.onclick = () => b.dataset.v ? garaje.vista(b.dataset.v) : garaje.acercar(+b.dataset.z);
   $('cerca').onclick = abrir;
   $('listo').onclick = cerrar; puesto(); retrato.pintar();
