@@ -2,9 +2,10 @@
 import { MODELOS } from './modelos.js';
 import { COCHES } from './garaje.js';
 
-const $ = (i) => document.getElementById(i), CLAVE = 'sanabria.apodo', ESTADOS = { cargando: 'En carrera', cargado: 'En carrera', corre: 'En carrera', meta: 'En la meta', listo: 'Listo', sala: '' };
+const $ = (i) => document.getElementById(i), CLAVE = 'sanabria.apodo', PUESTA = 'sanabria.sala', // la sala en la que está esta pestaña, para volver a ella si se recarga
+  recordar = (c) => { try { if (c) sessionStorage.setItem(PUESTA, c); else sessionStorage.removeItem(PUESTA); } catch {} }, ESTADOS = { cargando: 'En carrera', cargado: 'En carrera', corre: 'En carrera', meta: 'En la meta', listo: 'Listo', sala: '' };
 export const modeloDe = (id) => MODELOS.find(m => m.id === id) || MODELOS[0], colorDe = (id) => COCHES.find(c => c.id === id) || COCHES[0], css = (c) => '#' + c.color.toString(16).padStart(6, '0');
-const ERRORES = { 'no-existe': 'No hay ninguna sala con ese código.', llena: 'Esa sala está llena: caben cuatro.', red: 'No se ha podido conectar. Comprueba la conexión y vuelve a intentarlo.', corte: 'Se ha perdido la conexión con la sala.' };
+const ERRORES = { 'no-existe': 'No hay ninguna sala con ese código. Comprueba que todos habéis abierto el juego en la misma dirección.', llena: 'Esa sala está llena: caben cuatro.', red: 'No se ha podido conectar. Comprueba la conexión y vuelve a intentarlo.', corte: 'Se ha perdido la conexión con la sala.' };
 
 // alEntrar(codigo o null para crear una), alSalir(), alListo(si)
 export function crearPanel({ alEntrar, alSalir, alListo }) {
@@ -19,7 +20,7 @@ export function crearPanel({ alEntrar, alSalir, alListo }) {
   codigo.addEventListener('input', () => { codigo.value = codigo.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
   $('crear').onclick = () => entrar(null); $('entrada').addEventListener('submit', (e) => { e.preventDefault(); entrar(codigo.value); });
   $('juntos').onclick = () => { ver(true); recado(''); (nombre.value ? $('crear') : nombre).focus(); };
-  $('dejar').onclick = () => { if (!$('dentro').hidden) alSalir(); ver(false); ocupado(false); $('juntos').focus(); };
+  $('dejar').onclick = () => { if (!$('dentro').hidden) alSalir(); recordar(''); ver(false); ocupado(false); $('juntos').focus(); };
   $('apunto').onclick = () => alListo(!listo);
   $('copiar').onclick = async () => { try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Rutas de Sanabria', url: enlace }); else { await navigator.clipboard.writeText(enlace); $('copiar').textContent = 'Copiado'; setTimeout(() => { $('copiar').textContent = 'Copiar enlace'; }, 2000); } } catch {} };
 
@@ -31,9 +32,10 @@ export function crearPanel({ alEntrar, alSalir, alListo }) {
   return {
     get nombre() { return nombre.value.trim(); },
     abrir(c) { ver(true); codigo.value = c; codigo.dispatchEvent(new Event('input')); recado(nombre.value ? '' : 'Escribe tu nombre y entra en la sala.'); }, // desde un enlace de invitación
-    error(que) { ver(true); ocupado(false); recado(ERRORES[que]); },
+    volver() { let c = ''; try { c = sessionStorage.getItem(PUESTA); } catch {} if (!c) return false; ver(true); codigo.value = c; entrar(c); return true; }, // tras recargar la página
+    error(que) { if (que !== 'red' && que !== 'corte') recordar(''); ver(true); ocupado(false); recado(ERRORES[que]); },
     pintar(s, redes) {
-      ver(true, true); ocupado(false); const yo = s.gente.find(j => j.id === s.yo); listo = yo.estado === 'listo'; if (clave !== s.codigo) { clave = s.codigo; $('clave').textContent = clave; invitar(redes); }
+      ver(true, true); ocupado(false); const yo = s.gente.find(j => j.id === s.yo); listo = yo.estado === 'listo'; if (clave !== s.codigo) { clave = s.codigo; recordar(clave); $('clave').textContent = clave; invitar(redes); }
       $('gente').replaceChildren(...s.gente.map((j) => { const li = document.createElement('li'), i = document.createElement('i'), b = document.createElement('b'), c = document.createElement('span'), e = document.createElement('em'); i.style.background = css(colorDe(j.color)); b.textContent = j.nombre + (j === yo ? ' (tú)' : ''); c.textContent = modeloDe(j.modelo).nombre; e.textContent = ESTADOS[j.estado] ?? ''; li.classList.toggle('listo', j.estado === 'listo'); li.append(i, b, c, e); return li; }));
       const faltan = s.gente.filter(j => j.estado !== 'listo'), corren = s.gente.some(j => ['cargando', 'cargado', 'corre'].includes(j.estado));
       $('apunto').textContent = listo ? 'Esperar' : 'Listo'; $('apunto').setAttribute('aria-pressed', listo);

@@ -18,7 +18,12 @@ test('los campos que se envían son los que espera el servidor', () => assert.eq
 test('una sala admite a cuatro y avisa a quien no puede entrar', () => {
   const s = new Salas(), l = juntar(s, 4), q = jugador(s, 'Otro'); assert.deepEqual(l[0].ult('sala').gente.map(j => j.nombre), ['J1', 'J2', 'J3', 'J4']); assert.equal(l[3].ult('sala').cielo, 'ocaso');
   q.di('unirse', { codigo: l[0].ult('sala').codigo, yo: q.yo }); assert.equal(q.ult('error').que, 'llena'); q.di('unirse', { codigo: 'ZZ', yo: q.yo }); assert.equal(q.ult('error').que, 'no-existe');
-  for (const j of l) j.irse(); assert.equal(s.salas.size, 0, 'la sala vacía se borra');
+  for (const j of l) j.irse();
+});
+
+test('una sala vacía aguanta una recarga de la página y luego se borra', async () => {
+  const s = new Salas({ olvido: 40 }), [a] = juntar(s, 1), { codigo } = a.ult('sala'); a.irse(); const b = jugador(s, 'B'); b.di('unirse', { codigo, yo: b.yo }); assert.equal(b.ult('sala').codigo, codigo);
+  await espera(80); assert.equal(s.salas.size, 1, 'con alguien dentro no se borra'); b.irse(); await espera(80); assert.equal(s.salas.size, 0);
 });
 
 test('la carrera empieza cuando todos están listos y cargados, a la misma hora para todos', () => {

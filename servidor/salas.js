@@ -11,8 +11,8 @@ const ficha = (o = {}) => { // lo que dice un jugador de sí mismo, limpio
 };
 
 export class Salas {
-  // En milisegundos. espera: lo que se aguarda a quien tarda en cargar; cuenta: de estar todos a la salida; cierre: lo que queda de carrera desde que llega el primero
-  constructor({ ahora = () => performance.now(), espera = 60000, cuenta = 4200, cierre = 120000 } = {}) { Object.assign(this, { ahora, espera, cuenta, cierre }); this.salas = new Map(); }
+  // En milisegundos. espera: lo que se aguarda a quien tarda en cargar; cuenta: de estar todos a la salida; cierre: lo que queda de carrera desde que llega el primero; olvido: lo que aguanta una sala vacía, por si alguien solo ha recargado la página
+  constructor({ ahora = () => performance.now(), espera = 60000, cuenta = 4200, cierre = 120000, olvido = 120000 } = {}) { Object.assign(this, { ahora, espera, cuenta, cierre, olvido }); this.salas = new Map(); }
 
   // `enviar` recibe un objeto o, si es una posición, un Float32Array
   conectar(enviar) {
@@ -50,7 +50,7 @@ export class Salas {
   #irse(j) {
     const s = j.sala; if (!s) return; j.sala = null; s.gente = s.gente.filter(o => o !== j);
     if (EN_CARRERA.includes(j.estado)) s.llegadas.push({ id: j.id, nombre: j.nombre, tiempo: null });
-    if (!s.gente.length) { clearTimeout(s.reloj); this.salas.delete(s.codigo); } else this.#revisar(s);
+    if (!s.gente.length) { clearTimeout(s.reloj); s.reloj = setTimeout(() => this.salas.delete(s.codigo), this.olvido); s.reloj.unref?.(); } else this.#revisar(s);
   }
 
   // Tras cada cambio: avanza la carrera si toca y cuenta a todos cómo queda la sala

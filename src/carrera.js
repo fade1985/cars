@@ -80,7 +80,7 @@ export function crearCarrera({ J, flota, esc, cam, maq, menu, hud, rutas, yo, em
     if (abrir) cartel(titulo, filas, [['Volver a la sala', retirarse], ['Salir de la sala', () => { retirarse(); $('dejar').click(); }]]); else if (!$('cartel').hidden) { $('cartel').querySelector('h2').textContent = titulo; $('cartel').querySelector('p').textContent = filas; }
   }
 
-  const invitado = new URLSearchParams(location.search).get('sala'); if (invitado) panel.abrir(invitado);
+  const invitado = new URLSearchParams(location.search).get('sala'); if (!panel.volver() && invitado) panel.abrir(invitado);
   return {
     get corre() { return corre; }, get dentro() { return !!sala; }, get cielo() { return sala?.cielo; }, get raices() { return [...rivales.values()].map(r => r.n.coche.raiz); }, falta, alinear, cuadro, llegar, retirarse, red, rivales,
     cambiar() { if (sala) red.manda({ t: 'yo', yo: quien() }); }, ponerCielo(v) { if (sala) red.manda({ t: 'cielo', v }); },
