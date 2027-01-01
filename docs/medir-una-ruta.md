@@ -29,13 +29,13 @@ OpenStreetMap solo da el punto de partida: se deja muchas curvas pequeñas. De G
 
 ## Un pueblo, casa por casa
 
-Como está hecho Riego de Lomba (`src/riego.js`), con las casas medidas de `src/casa.js`:
+Como están hechos Riego de Lomba (`src/riego.js`) y El Puente (`src/elpuente.js`), con las casas medidas de `src/casa.js`:
 
-1. **Planta y tejado, del láser.** En la nube de puntos se buscan las esquinas del alero, su altitud delante y detrás, y la cumbrera. Van en `techo`, `alero` y `cumbre` (o en `borde` y `punta` si la planta no es un rectángulo). El láser ve el tejado, no la pared: lo que sobresale (`vuelo`) se ajusta con la foto.
+1. **Planta y tejado, del láser.** En la nube de puntos se buscan las esquinas del alero, su altitud delante y detrás, y la cumbrera. Van en `techo`, `alero` y `cumbre` (o en `borde` y `punta` si la planta no es un rectángulo; `mansarda` para los faldones casi verticales). El láser ve el tejado, no la pared: lo que sobresale (`vuelo`) se ajusta con la foto.
 2. **Fachadas, mirando.** Se abre Street View delante de cada casa y se anota cara por cara: puertas, ventanas, corredores, galerías, zócalos y canalones, de izquierda a derecha y con su altura.
-3. **Muros, vallas y escaleras.** Su altura y su sitio se leen en cortes del láser a lo ancho de la calle. El tipo, en la foto.
+3. **Muros, vallas y escaleras.** Su altura y su sitio se leen en cortes del láser a lo ancho de la calle. El tipo, en la foto. Lo que no sigue la calle (un árbol en una plaza, una tapia que se aleja) se sitúa con sus coordenadas del mundo en vez de metro y distancia al eje.
 4. **Comparar desde el mismo punto.** La dirección de Street View lleva la latitud y la longitud exactas de la foto: se pasan a UTM 29N y se vuela hasta ahí con `?volar=zona,x,z,2.5,rumbo,-0.08`. Tres metros de error ya engañan.
-5. **Cruzarlo en los dos sentidos**, que es lo que hace `npm test`: el coche no puede rozar ninguna esquina.
+5. **Cruzarlo en los dos sentidos**, que es lo que hace `npm test`: el coche no puede rozar ninguna esquina. Si la caja con la que choca una casa torcida pisa la calzada, se parte en varias con `choque`. Donde la barandilla de un puente acaba antes de lo normal, se anota en `cortes` (`src/margenes.js`).
 
 ## Un atajo
 

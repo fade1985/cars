@@ -109,6 +109,7 @@ function quitamiedos(mundo, grupo) {
         mundo.punto(v, s, l * 9, q); for (const p of mundo.cerca(q.x, q.z, 9)) if (p.v !== v || Math.abs(p.s - s) > 30) r[i] = 2; // cruce u horquilla: sin barrera
       }
       for (const [a, b] of v.puentes) r.fill(1, Math.max(0, Math.floor((a - 12) / v.paso)), Math.ceil((b + 12) / v.paso));
+      if (mundo.margen && v.ref === mundo.margen.ref) for (const [a, b, k] of mundo.margen.cortes) if (k === l) r.fill(2, Math.round(a / v.paso), Math.round(b / v.paso)); // donde la del puente acaba antes
       const lista = Array.from(r); // rellena huecos y quita tramos sueltos
       for (let i = 0; i < v.n; i++) { let c = 0; for (let k = -6 * K; k <= 6 * K; k++) c += lista[i + k] === 1; r[i] = lista[i] !== 2 && c >= 6 * K ? 1 : 0; }
       let i = 0; while (i < v.n) {

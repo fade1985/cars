@@ -6,8 +6,8 @@ const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'p
 export function asentar(mundo, datos) {
   const D = { ...VACIO, ...datos }, ruta = mundo.rutas.find(r => r.id === D.ruta), v = ruta.via, r = azar(77), o = { D, v, casas: [], cierres: [], arboles: [], coches: [], sendas: [] };
   mundo.calles.push(o); if (D.atajo) o.atajo = Object.assign(mundo.atajar(v, D.atajo), { suelo: D.atajo.suelo, tinte: D.atajo.tinte, asfalto: D.atajo.asfalto });
-  const sitio = (s, lat) => { if (s < 0) return enMundo(s, lat); const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
-  const enMundo = (x, z) => { // con la primera cifra negativa es un punto del mundo, [este, sur], y mira a la calle más cercana de las que no son carretera
+  const sitio = (s, lat) => { if (s < 0 || Math.abs(lat) > 150) return enMundo(s, lat); const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
+  const enMundo = (x, z) => { // con la primera cifra negativa, o la segunda de más de 150 metros, es un punto del mundo, [este, sur], y mira a la calle más cercana de las que no son carretera
     let d = 1e9, a = x, b = z; for (const puntos of [...D.calles.map(c => c.puntos), D.atajo?.filas]) for (const [[ax, az], [bx, bz]] of puntos ? tramos(puntos, 1) : []) { const k = Math.hypot(ax - x, az - z); if (k < d) { d = k; a = (ax + bx) / 2; b = (az + bz) / 2; } }
     const c = mundo.cerca(x, z, 30).sort((p, q) => p.d - q.d)[0]; if (c && c.d < d) { const p = mundo.punto(c.v, c.s); a = p.x; b = p.z; } const fi = Math.atan2(a - x, b - z); return { x, z, y: mundo.altura(x, z), fi, tx: Math.cos(fi), tz: -Math.sin(fi) };
   };
@@ -19,7 +19,7 @@ export function asentar(mundo, datos) {
   const encara = (fi0, dx, dz) => { let k = 0, mejor = -1e9; for (let i = 0; i < 4; i++) { const f = fi0 + i * Math.PI / 2, d = Math.sin(f) * dx + Math.cos(f) * dz; if (d > mejor + 1e-6) { mejor = d; k = i; } } return k; }; // cuartos de vuelta para mirar hacia (dx, dz)
   for (const e of D.edificios) {
     let c;
-    if (e.techo || e.borde) { const { caja, pies } = medida(e); c = caja; for (const d of mundo.casasCerca(c.x, c.z).filter(d => !d.hecha && dentro(pies, d.x, d.z))) mundo.quitar(d); mundo.anadir(c); } // medida con el láser (casa.js): sustituye a la huella de los datos
+    if (e.techo || e.borde) { const { caja, pies, mas } = medida(e); c = caja; for (const d of mundo.casasCerca(c.x, c.z).filter(d => !d.hecha && dentro(pies, d.x, d.z))) mundo.quitar(d); mundo.anadir(c); for (const k of mas) mundo.anadir({ ...k, alto: 6, hecha: true, bloque: e.bloque }); } // medida con el láser (casa.js): sustituye a la huella de los datos
     else if (e.en || e.huella) {
       if (e.huella) { const [x, z, a, b, ang] = e.huella; c = { x, z, a, b, ang, alto: 6 }; mundo.anadir(c); }
       else c = mundo.edificios.reduce((a, b) => Math.hypot(b.x - e.en[0], b.z - e.en[1]) < Math.hypot(a.x - e.en[0], a.z - e.en[1]) ? b : a);

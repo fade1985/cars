@@ -13,7 +13,7 @@ export const TIPOS = {
   bosque: { suelo: HOJAS, alta: 0, seca: .5, plantas: [0, .25, .35, .4] },
   pueblo: { suelo: TIERRA, alta: .2, seca: .6, plantas: [0, .6, .4, 0] },
 };
-// `tramos`: desde qué metro, lado izquierdo y lado derecho. `railes`: los quitamiedos que existen, además de los de los puentes: desde, hasta y lado. Aquí no hay hitos, y los paneles de curva van con las señales de cada calle
+// `tramos`: desde qué metro, lado izquierdo y lado derecho. `railes`: los quitamiedos que existen, además de los de los puentes: desde, hasta y lado. `cortes`: donde no llegan ni esos. Aquí no hay hitos, y los paneles de curva van con las señales de cada calle
 export const LOMBA = {
   ref: 'ZA-P-2667', ini: 22, fin: 4547,
   tramos: [
@@ -21,7 +21,7 @@ export const LOMBA = {
     [1925, 'finca', 'pinar'], [1972, 'talud', 'pueblo'], [2590, 'prado', 'prado'], [2735, 'pueblo', 'pueblo'], [2925, 'prado', 'seto'], [3010, 'bosque', 'bosque'], [3270, 'bosque', 'pueblo'], [3330, 'pueblo', 'pueblo'], [3568, 'seto', 'seto'],
     [3650, 'bosque', 'bosque'], [3740, 'prado', 'prado'], [3800, 'bosque', 'bosque'], [4025, 'bosque', 'talud'], [4056, 'bosque', 'bosque'], [4140, 'prado', 'bosque'], [4185, 'seto', 'bosque'], [4230, 'pueblo', 'pueblo'],
   ],
-  railes: [],
+  railes: [], cortes: [[126, 160, 1], [139.5, 160, -1]],
 };
 // El tipo de margen de un lado de la vía, o nulo si esa carretera no está revisada
 export function margenEn(m, v, s, lado) {

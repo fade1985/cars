@@ -6,7 +6,7 @@ import { escalones, ladoEn } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { copa, tronco, NORMAL, traslucida, materialTronco, corteza, CELDA_HOJA } from './vegetacion.js';
 import { crecer, fundir, detalle } from './ramas.js';
-import { casa, PIEZAS } from './casa.js';
+import { casa, medida, PIEZAS } from './casa.js';
 import { cartel } from './via.js';
 import { Rodal } from './recorte.js';
 import { deFirme, foto } from './firmes.js';
@@ -373,12 +373,13 @@ function crearCalle(m, K, o, grupo, matas) {
   const { D, v } = K, r = azar(5), setos = [];
   for (const e of K.casas) {
     edificio(o, m, e, r); if (!grupo) continue;
-    for (const [t, x, y, w, h, fondo, tinta] of e.letreros || []) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), cartel(512, 512 * h / w | 0, (g, W, H) => { g.fillStyle = fondo; g.fillRect(0, 0, W, H); g.fillStyle = tinta; g.textAlign = 'center'; g.textBaseline = 'middle'; let q = H * .62; do { g.font = `700 ${q}px Overpass, sans-serif`; q *= .94; } while (g.measureText(t).width > W * .9); g.fillText(t, W / 2, H * .54); })); b.position.set(...o.punto([x, y, e.fondo / 2 + .3])); b.rotation.y = e.fi; b.castShadow = true; grupo.add(b); }
+    const M = e.letreros && (e.techo || e.borde) && medida(e).muros[0]; if (M) { const x = (M.a[0] + M.b[0]) / 2, z = (M.a[1] + M.b[1]) / 2; o.origen(x, m.altura(x + M.f[0] * .5, z + M.f[1] * .5), z, Math.atan2(M.f[0], M.f[1])); } // letreros: texto, sitio, medidas, colores, lo que sale de la pared y, si va de canto, el giro; en una casa medida, desde el centro de su fachada
+    for (const [t, x, y, w, h, fondo, tinta, fuera = .06, giro = 0] of e.letreros || []) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), cartel(512, 512 * h / w | 0, (g, W, H) => { g.fillStyle = fondo; g.fillRect(0, 0, W, H); g.fillStyle = tinta; g.textAlign = 'center'; g.textBaseline = 'middle'; let q = H * .62; do { g.font = `700 ${q}px Overpass, sans-serif`; q *= .94; } while (g.measureText(t).width > W * .9); g.fillText(t, W / 2, H * .54); })); b.position.set(...o.punto([x, y, M ? fuera : e.fondo / 2 + .3])); b.rotation.y = (M ? Math.atan2(M.f[0], M.f[1]) : e.fi) + giro; b.castShadow = true; grupo.add(b); }
     if (e.rotulo) { const w = e.ancho - .8, b = new THREE.Mesh(new THREE.BoxGeometry(w, .42, .04), cartel(1024, 1024 * .42 / w | 0, (g, W, H) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3efe2'; g.font = `700 ${H * .7}px Overpass, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e.rotulo, W / 2, H / 2 + 4); })); b.position.set(...o.punto([0, 2.28, e.fondo / 2 + (e.vuelo ?? 1.7) + .02])); b.rotation.y = e.fi; grupo.add(b); }
   }
   if (!o.hecha) { for (const f of D.firmes) solado(o, m, v, f); for (const c of K.sendas) calleja(o, m, c); if (K.atajo) atajo(o, m, K.atajo); for (const [t, ...x] of D.piezas) PIEZAS[t](o, m, ...x); }
   for (const c of K.cierres) cierre(o, m, v, c, setos);
-  if (D.barandilla && !o.hecha) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { const t = tablero(v, Math.round(s / v.paso)) - .08, p = m.punto(v, s, l * t, {}), q = m.punto(v, s + 2, l * t, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
+  if (D.barandilla && !o.hecha) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { if (m.margen?.cortes?.some(([p, q, k]) => k === l && s >= p && s <= q)) continue; const t = tablero(v, Math.round(s / v.paso)) - .08, p = m.punto(v, s, l * t, {}), q = m.punto(v, s + 2, l * t, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
   mobiliario(o, grupo, m, K, r); if (!grupo) return;
   marcas(grupo, m, v, D.marcas); if (D.lineas.length) lineas(grupo, m, v, D.lineas);
   for (let i = 0; i < setos.length; i += 4) matas.push([...setos.slice(i, i + 4), .33 + r() * .1, .48 + r() * .1, .36]);
