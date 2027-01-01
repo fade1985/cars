@@ -6,6 +6,7 @@ import { escalones, ladoEn } from './asentar.js';
 import { perforable } from './maqueta.js';
 import { copa, tronco, NORMAL, traslucida, materialTronco, corteza, CELDA_HOJA } from './vegetacion.js';
 import { crecer, fundir, detalle } from './ramas.js';
+import { casa, PIEZAS } from './casa.js';
 import { cartel } from './via.js';
 import { Rodal } from './recorte.js';
 import { deFirme, foto } from './firmes.js';
@@ -52,7 +53,7 @@ function mallas(lotes, mats, grupo) {
 const BAJO = 3.2, PLANTA = 2.85, GERANIO = [0xd4245a, 0xe0457a, 0xc21f3a, 0x3f6a2a, 0x4d7a33];
 const MUROS = { piedra: 'piedra', laja: 'laja', ladrillo: 'ladrillo', sillar: 'sillar', aplacado: 'aplacado' }, BAJOS = { piedra: ['piedra', 0xffffff], laja: ['laja', 0xffffff], gris: ['revoco', 0xb4b4b0], hormigon: ['revoco', 0x9c968a], ladrillo: ['ladrillo', 0xc97c55] };
 function edificio(o, m, e, r) {
-  if (e.iglesia) return iglesia(o, m, e);
+  if (e.iglesia) return iglesia(o, m, e); if (e.techo || e.borde) return o.hecha ? null : casa(o, m, e);
   const W = e.ancho, D = e.fondo, n = e.plantas.length, k = Math.cos(e.fi), s = Math.sin(e.fi), pie = (x, z) => m.altura(e.x + x * k + z * s, e.z - x * s + z * k), r2 = azar(e.x * 13 + e.z * 7 | 0);
   const esq = [pie(-W / 2, D / 2), pie(W / 2, D / 2), pie(-W / 2, -D / 2), pie(W / 2, -D / 2)], y0 = Math.max(pie(0, D / 2 + .5), Math.min(...esq)) + (e.zocalo || 0), hondo = Math.min(...esq) - y0 - .8;
   const alto = n < 2 && e.altura ? e.altura + .25 : BAJO + (n - 1) * PLANTA + .25, muro = MUROS[e.muro] || 'revoco', rustico = muro === 'piedra' || muro === 'laja', color = e.color ?? 0xffffff, bajo = BAJOS[e.bajo] || [muro, color];
@@ -172,12 +173,12 @@ function cruce(o, m, v, [s0, s1, l0, l1]) {
   const P = (i, j) => { m.anotado(v, s0 + (s1 - s0) * i / ns, L(i, j), q); const [b, y] = llanura(m, q.x, q.z); return [q.x, y + (b < .15 ? -.04 : .03), q.z]; }, U = (i, j) => [s0 + (s1 - s0) * i / ns, L(i, j)];
   o.origen(0, 0, 0, 0); for (let i = 0; i < ns; i++) for (let j = 0; j < nl; j++) o.poli('asfalto', [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)].reverse());
 }
-function solado(o, m, v, [s0, s1, l0, l1, mat]) {
+function solado(o, m, v, [s0, s1, l0, l1, mat, tinte = 0xffffff]) {
   if (mat === 'cruce') return cruce(o, m, v, [s0, s1, l0, l1]);
   const ns = Math.ceil((s1 - s0) / 2), nl = Math.max(1, Math.ceil((l1 - l0) / (v.medido ? .75 : 1.5))), q = {}, alta = mat === 'acera' || mat === 'hormigon', alza = alta ? .13 : .03, asienta = v.medido && alta ? -.1 : 0, izq = Math.abs(l0) > Math.abs(l1);
   if (mat === 'hormigon') mat = 'cemento'; // acera de cemento alisado, con el mismo bordillo
   const P = (i, j, baja = 0) => { const s = s0 + (s1 - s0) * i / ns, l = l0 + (l1 - l0) * j / nl; m.anotado(v, s, l, q); const t = Math.min(1, Math.max(0, (Math.abs(l) - 3.6))); return [q.x, Math.max(m.altura(q.x, q.z) + (v.medido ? asienta : .1 * t), Math.abs(l) < (v.medido ? 4.6 : 6) ? q.y - .02 : -1e9) + alza - baja, q.z]; };
-  o.origen(0, 0, 0, 0); const U = (i, j) => [(s0 + (s1 - s0) * i / ns), (l0 + (l1 - l0) * j / nl)], c = [1, 1, 1];
+  o.origen(0, 0, 0, 0); const U = (i, j) => [(s0 + (s1 - s0) * i / ns), (l0 + (l1 - l0) * j / nl)], c = tinte;
   for (let i = 0; i < ns; i++) { for (let j = 0; j < nl; j++) o.poli(mat, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)].reverse(), c, [U(i, j), U(i + 1, j), U(i + 1, j + 1), U(i, j + 1)].reverse());
     o.poli(mat, [P(i, 0), P(i + 1, 0), P(i + 1, 0, .4), P(i, 0, .4)], c); o.poli(mat, [P(i, nl), P(i, nl, .4), P(i + 1, nl, .4), P(i + 1, nl)], c); }
   if (alta) { const j = izq ? nl : 0; for (let i = 0; i < ns; i++) { const a = P(i, j), b = P(i + 1, j); a[1] += .015; b[1] += .015; const h = izq ? -.22 : .22, f = (p, s) => { m.anotado(v, s, (izq ? l1 : l0) + h, q); return [q.x, p[1], q.z]; }, d = f(a, s0 + (s1 - s0) * i / ns), e = f(b, s0 + (s1 - s0) * (i + 1) / ns); o.poli('lisa', izq ? [a, b, e, d] : [a, d, e, b], [0xb9b7b0, 0xaeaca4, 0xc0bdb4][(i * 7 + (s0 | 0)) % 3]); } } // bordillo
@@ -185,32 +186,35 @@ function solado(o, m, v, [s0, s1, l0, l1, mat]) {
 // Iglesia de una nave: hastial con espadaña mirando a la plaza y escalera exterior a las campanas
 function iglesia(o, m, e) {
   const W = e.ancho, D = e.fondo, k = Math.cos(e.fi), s = Math.sin(e.fi), pie = (x, z) => m.altura(e.x + x * k + z * s, e.z - x * s + z * k), y0 = pie(0, D / 2 + .5), hondo = Math.min(pie(-W / 2, -D / 2), pie(W / 2, -D / 2), pie(-W / 2, D / 2), pie(W / 2, D / 2)) - y0 - .8;
-  const w = W / 2, F = D / 2, alto = 4.1, cum = alto + w * .62, P = (pts, c = 0xffffff) => o.poli('sillar', pts, c), claro = 0xc6bfae; o.origen(e.x, y0, e.z, e.fi);
+  const w = W / 2, F = D / 2, caida = e.caida ?? .62, alto = e.paredes ?? 4.1, cum = alto + w * caida, P = (pts, c = 0xffffff) => o.poli('sillar', pts, c), claro = 0xc6bfae; o.origen(e.x, y0, e.z, e.fi);
   for (const l of [-1, 1]) { const q = [[l * w, hondo, F], [l * w, hondo, -F], [l * w, alto, -F], [l * w, alto, F]]; P(l > 0 ? q : q.reverse()); for (const z of [-.28, .05]) { o.caja('lisa', l * w, 2, z * D, .12, 1.3, .8, claro); o.caja('vidrio', l * w, 2.12, z * D, .16, 1.06, .55); } }
   P([[w, hondo, -F], [-w, hondo, -F], [-w, alto, -F], [0, cum, -F], [w, alto, -F]]);
-  const a = w + .4, ya = alto - .4 * .62, g = .16; for (const l of [-1, 1]) { const t = [[l * a, ya + g, F - .5], [l * a, ya + g, -F - .3], [0, cum + g, -F - .3], [0, cum + g, F - .5]]; o.poli('teja', l > 0 ? t : t.reverse()); o.caja('lisa', l * a, ya, -.4, .08, g, D - .4, 0x4a3d33); }
+  const a = w + .4, ya = alto - .4 * caida, g = .16; for (const l of [-1, 1]) { const t = [[l * a, ya + g, F - .5], [l * a, ya + g, -F - .3], [0, cum + g, -F - .3], [0, cum + g, F - .5]]; o.poli('teja', l > 0 ? t : t.reverse()); o.caja('lisa', l * a, ya, -.4, .08, g, D - .4, 0x4a3d33); }
   // hastial: más alto que el tejado, rematado en plano donde apoya la espadaña
   const b = 1.75, hb = cum + 1, H = [[-w - .05, hondo], [w + .05, hondo], [w + .05, alto + .35], [b, hb], [-b, hb], [-w - .05, alto + .35]], z1 = F + .06, z0 = F - .62;
   P(H.map(([x, y]) => [x, y, z1])); P(H.map(([x, y]) => [x, y, z0]).reverse()); H.forEach(([x, y], i) => { const [u, t] = H[(i + 1) % H.length]; P([[x, y, z1], [x, y, z0], [u, t, z0], [u, t, z1]], i > 1 ? claro : 0xffffff); });
-  o.caja('lisa', 0, 2.6, z1, .5, 1, .08, claro); o.caja('lisa', 0, 2.7, z1 + .01, .22, .8, .1, 0x1c1d1f);
+  if (e.portada) { // puerta negra en arco, con su rosca de dovelas
+    const R = .68, yr = 1.55, A = (r, i, z) => [Math.cos(i * Math.PI / 12) * r, yr + Math.sin(i * Math.PI / 12) * r, z1 + z]; o.caja('lisa', 0, -.3, z1, R * 2, yr + .3, .05, 0x1b1c1e); for (const l of [-1, 1]) { o.caja('sillar', l * (R + .2), -.3, z1, .4, yr + .3, .14, claro); o.caja('lisa', l * .26, 1.3, z1 + .03, .34, .5, .03, 0x565a5e); } o.caja('lisa', 0, -.3, z1 + .02, .03, yr + .9, .05, 0x0c0d0e);
+    for (let i = 0; i < 12; i++) { o.poli('lisa', [[0, yr, z1 + .025], A(R, i, .025), A(R, i + 1, .025)], 0x1b1c1e); o.poli('lisa', [A(R, i, .07), A(R + .4, i, .07), A(R + .4, i + 1, .07), A(R, i + 1, .07)], i % 2 ? claro : 0xb8b09f); }
+  } else { o.caja('lisa', 0, 2.6, z1, .5, 1, .08, claro); o.caja('lisa', 0, 2.7, z1 + .01, .22, .8, .1, 0x1c1d1f); }
   const zc = F - .28, caja = (x, y, an, al, fo = .6, c = 0xffffff, mat = 'sillar') => o.caja(mat, x, y, zc, an, al, fo, c, true), arco = (x, y, an, al) => { for (let i = 0; i < 7; i++) { const f0 = i / 7 * Math.PI, f1 = (i + 1) / 7 * Math.PI, R = an / 2, xs = [x + Math.cos(f0) * R, x + Math.cos(f1) * R], ys = [y + Math.sin(f0) * R, y + Math.sin(f1) * R]; for (const l of [-1, 1]) { const q = [[xs[0], ys[0], zc + l * .3], [xs[0], y + al, zc + l * .3], [xs[1], y + al, zc + l * .3], [xs[1], ys[1], zc + l * .3]]; P(l > 0 ? q : q.reverse()); } P([[xs[0], ys[0], zc + .3], [xs[1], ys[1], zc + .3], [xs[1], ys[1], zc - .3], [xs[0], ys[0], zc - .3]], 0xb0a99a); } };
   const campana = (x, y, t) => { for (const [dy, an, al] of [[0, .62, .1], [.1, .5, .16], [.26, .4, .2], [.46, .26, .1]]) o.caja('lisa', x, y + dy * t, zc, an * t, al * t, an * t, 0x5a5136, true); o.caja('lisa', x, y + .56 * t, zc, .9 * t, .12 * t, .16, 0x4a3629, true); };
   caja(0, hb, 3.7, .2, .8, claro, 'lisa'); for (const x of [-1.45, 0, 1.45]) caja(x, hb + .2, x ? .5 : .46, 1.25); for (const x of [-.715, .715]) { arco(x, hb + 1.45, .97, .7); campana(x, hb + .65, .95); } for (const x of [-1.45, 0, 1.45]) caja(x, hb + 1.45, x ? .5 : .46, .7);
   caja(0, hb + 2.15, 3.8, .2, .84, claro, 'lisa'); for (const x of [-.55, .55]) caja(x, hb + 2.35, .36, .95); arco(0, hb + 2.8, .74, .5); caja(0, hb + 3.3, 1.7, .16, .76, claro, 'lisa'); campana(0, hb + 2.42, .55);
   for (const x of [-1.55, 1.55]) { caja(x, hb + 2.35, .34, .45, .34, claro, 'lisa'); caja(x, hb + 2.8, .16, .4, .16, claro, 'lisa'); } for (const [y, t] of [[3.46, .7], [3.7, .45], [3.95, .22]]) caja(0, hb + y, t, .26, t, claro, 'lisa'); caja(0, hb + 4.2, .05, .75, .05, 0x2c2f31, 'lisa'); caja(0, hb + 4.62, .4, .05, .05, 0x2c2f31, 'lisa');
-  const x = -w - .65, n = 20; for (let i = 0; i < n; i++) { const h = (i + 1) / n * alto; o.caja('sillar', x, hondo, F - 6.6 + i * .32, 1.2, h - hondo, .32, 0xcfc8b8); o.caja('lisa', x - .56, h, F - 6.6 + i * .32, .03, .9, .03, 0x2c2f31); o.caja('lisa', x - .56, h + .86, F - 6.6 + i * .32, .04, .22, .33, 0x2c2f31); }
+  const x = -w - .65, n = e.portada ? 0 : 20; for (let i = 0; i < n; i++) { const h = (i + 1) / n * alto; o.caja('sillar', x, hondo, F - 6.6 + i * .32, 1.2, h - hondo, .32, 0xcfc8b8); o.caja('lisa', x - .56, h, F - 6.6 + i * .32, .03, .9, .03, 0x2c2f31); o.caja('lisa', x - .56, h + .86, F - 6.6 + i * .32, .04, .22, .33, 0x2c2f31); }
 }
-function calleja(o, m, { ancho, puntos, suelo = 'asfalto' }) {
+function calleja(o, m, { ancho, puntos, suelo = 'asfalto', tinte = 0xffffff }) {
   const c = new THREE.CatmullRomCurve3(puntos.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.max(26, Math.ceil(c.getLength() / 2)), p = c.getSpacedPoints(n), nj = 4, f = []; o.origen(0, 0, 0, 0);
   for (let i = 0; i <= n; i++) { const t = c.getTangentAt(i / n), l = []; for (let j = 0; j <= nj; j++) { const k = (j / nj - .5) * ancho, x = p[i].x - t.z * k, z = p[i].z + t.x * k; l.push([x, m.altura(x, z) + .11, z]); } f.push(l); }
-  for (let i = 0; i < n; i++) for (let j = 0; j < nj; j++) o.poli(suelo, [f[i][j], f[i + 1][j], f[i + 1][j + 1], f[i][j + 1]].reverse(), 0xffffff, [[i * 2, j], [i * 2 + 2, j], [i * 2 + 2, j + 1], [i * 2, j + 1]].reverse());
+  for (let i = 0; i < n; i++) for (let j = 0; j < nj; j++) o.poli(suelo, [f[i][j], f[i + 1][j], f[i + 1][j + 1], f[i][j + 1]].reverse(), tinte, [[i * 2, j], [i * 2 + 2, j], [i * 2 + 2, j + 1], [i * 2, j + 1]].reverse());
 }
 
-function cierre(o, m, v, { s0, s1, lat, alto, tipo, remate, n }, setos) {
+function cierre(o, m, v, { s0, s1, lat, alto, tipo, remate, n, puntos }, setos) {
   const mat = { seca: 'seca', piedra: 'piedra', ladrillo: 'ladrillo', sillar: 'sillar', laja: 'laja', tapia: 'laja', ocre: 'revoco', cemento: 'revoco', bloque: 'revoco' }[tipo], REJAS = ['reja', 'blanca', 'malla', 'verde', 'granate', 'laminas', 'celosia', 'gris', 'oxido'], reja = tipo === 'cancela' || REJAS.includes(tipo) ? tipo : REJAS.includes(remate) ? remate : null;
   const col = { reja: 0x1f2224, cancela: 0x5b6063, blanca: 0xe9e7df, malla: 0x59705c, verde: 0x3d6b4c, granate: 0x6a2326, laminas: 0x84918a, celosia: 0xb5673c, gris: 0x8d9194, oxido: 0x6d4a35 }[reja], liso = { madera: 0x7a4636, pintada: 0xb4cf96, porton: 0x454a50, blanco: 0xdcd9cf, jersey: 0xc6c2b8, chapa: 0x37516b, cesped: 0x2f6a35 }[tipo], macizo = mat || liso !== undefined;
   for (let i = 0; i < n; i++) {
-    const a = m.anotado(v, s0 + (s1 - s0) * i / n, lat, {}), b = m.anotado(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}), ya = m.altura(a.x, a.z), yb = m.altura(b.x, b.z), y = Math.min(ya, yb), L = Math.hypot(b.x - a.x, b.z - a.z), fi = -Math.atan2(b.z - a.z, b.x - a.x);
+    const a = puntos ? puntos[i] : m.anotado(v, s0 + (s1 - s0) * i / n, lat, {}), b = puntos ? puntos[i + 1] : m.anotado(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}), ya = m.altura(a.x, a.z), yb = m.altura(b.x, b.z), y = Math.min(ya, yb), L = Math.hypot(b.x - a.x, b.z - a.z), fi = -Math.atan2(b.z - a.z, b.x - a.x);
     o.origen((a.x + b.x) / 2, y, (a.z + b.z) / 2, fi);
     if (tipo === 'bionda') { o.caja('lisa', 0, .42, 0, L + .06, .32, .07, 0xb4babd); o.caja('lisa', 0, .55, 0, L + .06, .05, .11, 0x9ba2a6); o.caja('lisa', -L / 2, -.3, .08, .1, 1.05, .1, 0x9ba2a6); continue; } // quitamiedos
     if (tipo === 'alambre') { o.caja('lisa', -L / 2, -.35, 0, .08, alto + .35 + (i * .37 % .2), .08, [0x8a7d6a, 0x766a58, 0x9a8e7c][i % 3]); for (const y of [.35, .68, 1]) o.caja('lisa', 0, alto * y - .04, 0, L, .012, .012, 0x8d9194); continue; } // estacas de madera y tres hilos
@@ -314,7 +318,7 @@ function mobiliario(o, grupo, m, { D, v, sitio }, r) {
   for (const [s, lat] of D.farolas) { // fernandina: basa, fuste fino con anillos y farol troncopiramidal
     const p = sitio(s, lat); o.origen(p.x, p.y, p.z, p.fi); o.torno('lisa', 0, 0, 0, [[.2, -.1], [.2, .12], [.13, .2], [.15, .5], [.09, .72], [.055, .8], [.05, 1.9], [.075, 1.94], [.05, 1.99], [.04, 3.2], [.085, 3.26], [.05, 3.34], [.12, 3.46]], hierro, 10);
     o.torno('luz', 0, 3.47, 0, [[.13, 0], [.21, .44]], 0xfff0cf, 6); o.torno('lisa', 0, 3.9, 0, [[.25, 0], [.25, .04], [.1, .2], [.09, .27], [.03, .32], [.03, .4], [0, .42]], hierro, 6); for (let k = 0; k < 6; k++) { const f = k * 1.0472; for (let q = 0; q < 4; q++) { const R = .14 + q * .022; o.caja('lisa', Math.sin(f) * R, 3.47 + q * .11, Math.cos(f) * R, .02, .115, .02, hierro); } } }
-  const cabos = []; for (const [s, lat, luz] of D.postes) { const p = sitio(s, lat); o.origen(p.x, p.y, p.z, p.fi); o.torno('lisa', 0, -.4, 0, [[luz ? .15 : .13, 0], [.085, 8.4], [0, 8.42]], luz ? 0xb5b0a5 : 0x7d6b55, 8); if (luz) { o.caja('lisa', 0, 6.7, .7, .06, .06, 1.4, 0x8d9194); o.caja('luz', 0, 6.62, 1.5, .2, .1, .5, 0xfff0cf, true); } o.caja('lisa', 0, 7.3, 0, 1, .1, .12, 0x6b5a48); cabos.push(o.punto([-.4, 7.5, 0]), o.punto([.4, 7.3, 0])); }
+  const cabos = []; for (const [s, lat, luz] of D.postes) { const p = sitio(s, lat); o.origen(p.x, p.y, p.z, p.fi); o.torno('lisa', 0, -.4, 0, [[luz ? .15 : .13, 0], [.085, 8.4], [0, 8.42]], luz === undefined ? 0x7d6b55 : 0xb5b0a5, 8); if (luz) { o.caja('lisa', 0, 6.7, .7, .06, .06, 1.4, 0x8d9194); o.caja('luz', 0, 6.62, 1.5, .2, .1, .5, 0xfff0cf, true); } o.caja('lisa', 0, 7.3, 0, 1, .1, .12, 0x6b5a48); cabos.push(o.punto([-.4, 7.5, 0]), o.punto([.4, 7.3, 0])); }
   const hilos = []; for (let i = 0; i + 3 < cabos.length; i++) { const a = cabos[i], b = cabos[i + 2], pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 2.6 * t * (1 - t), a[2] + (b[2] - a[2]) * t)); } hilos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, .022, 3)); }
   if (grupo && hilos.length) { const h = new THREE.Mesh(mergeGeometries(hilos), perforable(new THREE.MeshBasicMaterial({ color: 0x26282a }))); h.userData.hasta = 500; grupo.add(h); }
   for (const [s, lat, h, tejadillo, mat = 'piedra'] of D.pilares) { const p = sitio(s, lat); o.origen(p.x, p.y, p.z, p.fi); o.caja(mat, 0, -.4, 0, .62, h + .4, .62); if (tejadillo === 'farol') { o.caja('lisa', 0, h, 0, .78, .1, .78, 0xb2aca0); o.torno('lisa', 0, h + .1, 0, [[.05, 0], [.03, .2]], hierro, 6); o.torno('luz', 0, h + .3, 0, [[.08, 0], [.13, .26]], 0xfff0cf, 6); o.torno('lisa', 0, h + .56, 0, [[.16, 0], [0, .16]], hierro, 6); } else if (tejadillo) { for (const l of [-1, 1]) o.poli('teja', l > 0 ? [[-1.6, h, .9], [1.6, h, .9], [1.3, h + .7, 0], [-1.3, h + .7, 0]] : [[1.6, h, -.9], [-1.6, h, -.9], [-1.3, h + .7, 0], [1.3, h + .7, 0]]); } else o.caja('lisa', 0, h, 0, .78, .12, .78, 0xb2aca0); }
@@ -363,7 +367,7 @@ function crearCalle(m, K, o, grupo, matas) {
     for (const [t, x, y, w, h, fondo, tinta] of e.letreros || []) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), cartel(512, 512 * h / w | 0, (g, W, H) => { g.fillStyle = fondo; g.fillRect(0, 0, W, H); g.fillStyle = tinta; g.textAlign = 'center'; g.textBaseline = 'middle'; let q = H * .62; do { g.font = `700 ${q}px Overpass, sans-serif`; q *= .94; } while (g.measureText(t).width > W * .9); g.fillText(t, W / 2, H * .54); })); b.position.set(...o.punto([x, y, e.fondo / 2 + .3])); b.rotation.y = e.fi; b.castShadow = true; grupo.add(b); }
     if (e.rotulo) { const w = e.ancho - .8, b = new THREE.Mesh(new THREE.BoxGeometry(w, .42, .04), cartel(1024, 1024 * .42 / w | 0, (g, W, H) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3efe2'; g.font = `700 ${H * .7}px Overpass, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e.rotulo, W / 2, H / 2 + 4); })); b.position.set(...o.punto([0, 2.28, e.fondo / 2 + (e.vuelo ?? 1.7) + .02])); b.rotation.y = e.fi; grupo.add(b); }
   }
-  if (!o.hecha) { for (const f of D.firmes) solado(o, m, v, f); for (const c of K.sendas) calleja(o, m, c); }
+  if (!o.hecha) { for (const f of D.firmes) solado(o, m, v, f); for (const c of K.sendas) calleja(o, m, c); for (const [t, ...x] of D.piezas) PIEZAS[t](o, m, ...x); }
   for (const c of K.cierres) cierre(o, m, v, c, setos);
   if (D.barandilla && !o.hecha) for (const [a, b] of v.puentes) for (const l of [-1, 1]) for (let s = a - 8; s < b + 6; s += 2) { const t = tablero(v, Math.round(s / v.paso)) - .08, p = m.punto(v, s, l * t, {}), q = m.punto(v, s + 2, l * t, {}); o.origen((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x)); for (const y of [.55, 1.12]) o.caja('lisa', 0, y, 0, 2.04, .05, .05, D.barandilla); o.caja('lisa', -1, -.1, 0, .07, 1.28, .07, D.barandilla); } // barandilla del puente
   mobiliario(o, grupo, m, K, r); if (!grupo) return;

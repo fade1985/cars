@@ -1,11 +1,16 @@
 // Coloca sobre el mundo las calles anotadas a mano (elpuente.js, sanmiguel.js): edificios, suelos y todo aquello con lo que se puede chocar. Sin dependencia de Three.js.
 import { azar } from './mundo.js';
+import { medida, dentro, tramos } from './casa.js';
 
-const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas', 'quita', 'llanos'].map(k => [k, []]));
+const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas', 'quita', 'llanos', 'piezas'].map(k => [k, []]));
 export function asentar(mundo, datos) {
-  const D = { ...VACIO, ...datos }, ruta = mundo.rutas.find(r => r.id === D.ruta), v = ruta.via, q = {}, r = azar(77), o = { D, v, casas: [], cierres: [], arboles: [], coches: [], sendas: [] };
+  const D = { ...VACIO, ...datos }, ruta = mundo.rutas.find(r => r.id === D.ruta), v = ruta.via, r = azar(77), o = { D, v, casas: [], cierres: [], arboles: [], coches: [], sendas: [] };
   mundo.calles.push(o);
-  const sitio = (s, lat) => { const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
+  const sitio = (s, lat) => { if (s < 0) return enMundo(s, lat); const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
+  const enMundo = (x, z) => { // con la primera cifra negativa es un punto del mundo, [este, sur], y mira a la calle más cercana de las que no son carretera
+    let d = 1e9, a = x, b = z; for (const { puntos } of D.calles) for (const [[ax, az], [bx, bz]] of puntos ? tramos(puntos, 1) : []) { const k = Math.hypot(ax - x, az - z); if (k < d) { d = k; a = (ax + bx) / 2; b = (az + bz) / 2; } }
+    const c = mundo.cerca(x, z, 30).sort((p, q) => p.d - q.d)[0]; if (c && c.d < d) { const p = mundo.punto(c.v, c.s); a = p.x; b = p.z; } const fi = Math.atan2(a - x, b - z); return { x, z, y: mundo.altura(x, z), fi, tx: Math.cos(fi), tz: -Math.sin(fi) };
+  };
   o.sitio = sitio;
   for (const [s0, s1, l] of v.medido ? [] : D.llanos) for (let i = 0; i < v.n; i++) { // explanada a ras de la calzada, hasta `l` metros a cada lado; donde se ha medido el terreno no hace falta
     const f = i * v.paso - s0, g = s1 - i * v.paso, k = Math.min(1, Math.max(0, 1 + Math.min(f, g) / 8)); if (k > 0) { v.llano[i] = Math.max(v.llano[i], l * k); v.influye[i] = Math.max(v.influye[i], (l + 3.5) * k); }
@@ -14,7 +19,8 @@ export function asentar(mundo, datos) {
   const encara = (fi0, dx, dz) => { let k = 0, mejor = -1e9; for (let i = 0; i < 4; i++) { const f = fi0 + i * Math.PI / 2, d = Math.sin(f) * dx + Math.cos(f) * dz; if (d > mejor + 1e-6) { mejor = d; k = i; } } return k; }; // cuartos de vuelta para mirar hacia (dx, dz)
   for (const e of D.edificios) {
     let c;
-    if (e.en || e.huella) {
+    if (e.techo || e.borde) { const { caja, pies } = medida(e); c = caja; for (const d of mundo.casasCerca(c.x, c.z).filter(d => !d.hecha && dentro(pies, d.x, d.z))) mundo.quitar(d); mundo.anadir(c); } // medida con el láser (casa.js): sustituye a la huella de los datos
+    else if (e.en || e.huella) {
       if (e.huella) { const [x, z, a, b, ang] = e.huella; c = { x, z, a, b, ang, alto: 6 }; mundo.anadir(c); }
       else c = mundo.edificios.reduce((a, b) => Math.hypot(b.x - e.en[0], b.z - e.en[1]) < Math.hypot(a.x - e.en[0], a.z - e.en[1]) ? b : a);
       if (e.en && Math.hypot(c.x - e.en[0], c.z - e.en[1]) > 1) throw new Error('No hay edificio en ' + e.en);
@@ -29,7 +35,12 @@ export function asentar(mundo, datos) {
     if (e.escalinata) { const [x, z, a, b] = escalones(mundo, casa).caja, k = Math.cos(c.fi), n = Math.sin(c.fi); mundo.anadir({ x: c.x + x * k + z * n, z: c.z - x * n + z * k, a, b, ang: -c.fi, alto: 1, hecha: true, objeto: true, escalera: true }); }
   }
   const caja = (x, z, a, b, ang) => mundo.anadir({ x, z, a, b, ang, alto: 1, hecha: true, objeto: true });
-  for (const [s0, s1, lat, alto, tipo, remate] of D.cierres) {
+  for (const [puntos, alto, tipo, remate] of D.cierres.filter(c => Array.isArray(c[0]))) { // por puntos del mundo, en vez de metros de la vía
+    const t = tramos(puntos), P = [...t.map(k => k[0]), t[t.length - 1][1]].map(([x, z]) => ({ x, z })); o.cierres.push({ puntos: P, alto, tipo, remate, n: t.length });
+    for (const [a, b, L, fi] of t) caja((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, L, remate === 'seto' ? .9 : .35, -fi);
+  }
+  for (const [tipo, a, b, c, d, e] of D.piezas) if (tipo === 'tablas') for (const [p, q, L, fi] of tramos(a)) caja((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, L, .14, -fi); else if (tipo === 'pilon') caja(a, b, c, d, e);
+  for (const [s0, s1, lat, alto, tipo, remate] of D.cierres.filter(c => !Array.isArray(c[0]))) {
     const n = Math.max(1, Math.round((s1 - s0) / 3)); o.cierres.push({ s0, s1, lat, alto, tipo, remate, n });
     for (let i = 0; i < n; i++) { const a = mundo.anotado(v, s0 + (s1 - s0) * i / n, lat, {}), b = mundo.anotado(v, s0 + (s1 - s0) * (i + 1) / n, lat, {}); caja((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(b.x - a.x, b.z - a.z), remate === 'seto' ? .9 : .35, Math.atan2(b.z - a.z, b.x - a.x)); }
   }
@@ -43,12 +54,12 @@ export function asentar(mundo, datos) {
     if (mundo.casasCerca(p.x, p.z).some(e => Math.hypot(e.x - p.x, e.z - p.z) < Math.max(e.a, e.b) / 2 + 2) || mundo.cerca(p.x, p.z, 12).some(c => c.d < 8)) continue;
     o.arboles.push({ tipo: 'chopo', x: p.x, y: p.y, z: p.z, tam: .7 + t * .45, giro: r() * 6.28, t });
   }
-  for (const { ancho, puntos, por, suelo } of D.calles) {
+  for (const { ancho, puntos, por, suelo, tinte } of D.calles) {
     const l = puntos || por.map(([s, lat]) => { const p = sitio(s, lat); return [p.x, p.z]; }), X = l.map(p => p[0]), Z = l.map(p => p[1]);
-    o.sendas.push({ ancho, suelo, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
+    o.sendas.push({ ancho, suelo, tinte, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
   } // en coordenadas del mundo o, con `por`, en metros de la vía
   const palos = o.palos = []; for (const a of o.arboles) if (!BLANDO.includes(a.tipo)) palos.push([a.x, a.z, a.tipo === 'platano' ? .24 : .2]);
-  for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { mundo.anotado(v, s, lat, q); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
+  for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { const q = sitio(s, lat); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
 }
 // Escalera de una casa, en su sistema local (x a lo largo de la fachada, z hacia fuera): `escalinata` = [x, 1 si sube a la primera planta, lado].
 // Sin lado sale de frente; con lado (1 derecha, -1 izquierda) baja pegada a la fachada desde ese extremo del corredor o del rellano.

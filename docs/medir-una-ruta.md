@@ -27,6 +27,16 @@ OpenStreetMap solo da el punto de partida: se deja muchas curvas pequeñas. De G
 9. **Anotar los márgenes** en `src/margenes.js`, recorriendo Street View cada 25 m: qué suelo tiene cada borde (piedra, tierra, hierba u hojas secas), qué plantas son y qué quitamiedos existen. Los paneles de curva, señales, farolas, vallas y cunetas de hormigón van con las calles (`firmes`, `cierres`, `senales`, `farolas`). Lo que no se ve en la foto, no se pone.
 10. **Pasar las pruebas** (`npm test`) y conducirla entera.
 
+## Un pueblo, casa por casa
+
+Como está hecho Riego de Lomba (`src/riego.js`), con las casas medidas de `src/casa.js`:
+
+1. **Planta y tejado, del láser.** En la nube de puntos se buscan las esquinas del alero, su altitud delante y detrás, y la cumbrera. Van en `techo`, `alero` y `cumbre` (o en `borde` y `punta` si la planta no es un rectángulo). El láser ve el tejado, no la pared: lo que sobresale (`vuelo`) se ajusta con la foto.
+2. **Fachadas, mirando.** Se abre Street View delante de cada casa y se anota cara por cara: puertas, ventanas, corredores, galerías, zócalos y canalones, de izquierda a derecha y con su altura.
+3. **Muros, vallas y escaleras.** Su altura y su sitio se leen en cortes del láser a lo ancho de la calle. El tipo, en la foto.
+4. **Comparar desde el mismo punto.** La dirección de Street View lleva la latitud y la longitud exactas de la foto: se pasan a UTM 29N y se vuela hasta ahí con `?volar=zona,x,z,2.5,rumbo,-0.08`. Tres metros de error ya engañan.
+5. **Cruzarlo en los dos sentidos**, que es lo que hace `npm test`: el coche no puede rozar ninguna esquina.
+
 ## El archivo de la ruta
 
 Todo va en metros desde el principio de la vía (`s`) y metros a la derecha (`lat`), **sobre la vía de partida**, que queda guardada en `partida_<zona>.json`. No se borra: si se rehace, las correcciones a mano dejan de casar.
