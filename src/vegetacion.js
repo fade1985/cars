@@ -6,7 +6,7 @@ import { perforable } from './maqueta.js';
 import { enCalle, enClaro } from './asentar.js';
 import { medidosEn } from './medidos.js';
 import { margenEn } from './margenes.js';
-import { deCorteza, matas } from './firmes.js';
+import { deCorteza, matas, ramos } from './firmes.js';
 import { nevable } from './nieve.js';
 import { barajar } from './ligero.js';
 import { Rodal } from './recorte.js';
@@ -14,6 +14,16 @@ import { crecer, fundir, ojo, detalle, alcance, repartir, acercar } from './rama
 
 // Hierba de láminas: tres cruzadas por mata, con cuatro dibujos. El viento pasa a rachas y el coche aparta y peina la que tiene cerca
 export const aire = { t: { value: 0 }, coche: { value: new THREE.Vector3(1e6, 0, 0) }, rumbo: { value: new THREE.Vector2(0, 1) } }; // coche: x, z y velocidad
+// Hacia dónde empuja el aire en un pie de planta: el viento, a rachas que cruzan el campo, y el coche, que aparta lo que tiene cerca y arrastra aire detrás. x y z, y en y cuánto aplasta
+const AIRE = /* glsl */`uniform float aireT; uniform vec3 aireCoche; uniform vec2 aireRumbo;
+      vec3 aireEn(vec3 pie, float fa) {
+        vec2 va = vec2(.82, .57); float racha = .5 + .5 * sin(dot(pie.xz, va) * .30 - aireT * 1.5 + sin(pie.z * .11 + aireT * .2) * 1.6); racha *= racha;
+        vec2 w = va * (.045 + .22 * racha) + vec2(sin(aireT * 4.3 + pie.x * 2.9 + fa), cos(aireT * 3.7 + pie.z * 3.1)) * (.02 + .033 * racha);
+        vec2 d = pie.xz - aireCoche.xy; float largo = dot(d, aireRumbo), cola = -largo; vec2 lado = d - aireRumbo * largo; float ancho = length(lado), vel = clamp(abs(aireCoche.z) / 25., 0., 1.);
+        float junto = smoothstep(2.1, .8, ancho) * smoothstep(3., 2., abs(largo)), tras = smoothstep(4.5, 1., ancho) * smoothstep(-2., 2., cola) * exp(-max(cola, 0.) * .11) * vel;
+        w += lado / max(ancho, .1) * (junto * 1.1 + tras * .45) + aireRumbo * tras * (.35 + .35 * sin(aireT * 17. + pie.x * 2.3 + pie.z * 1.7));
+        return vec3(w.x, junto, w.y);
+      }`, conAire = (s) => { s.uniforms.aireT = aire.t; s.uniforms.aireCoche = aire.coche; s.uniforms.aireRumbo = aire.rumbo; };
 function mata(hasta) { // hasta: metros a los que se acaba la hierba sembrada; antes se va quedando en nada
   const p = [], n = [], u = [], idx = [], r = azar(21), ANCHO = .5, ALTO = .6, PISOS = [0, .45, 1];
   for (let k = 0; k < 3; k++) { const a = k * 1.047 + (r() - .5) * .3, c = Math.cos(a), s = Math.sin(a), ox = (r() - .5) * .22, oz = (r() - .5) * .22, b = p.length / 3, al = ALTO * (.85 + r() * .25);
@@ -22,19 +32,14 @@ function mata(hasta) { // hasta: metros a los que se acaba la hierba sembrada; a
   const g = new THREE.BufferGeometry(); for (const [k, l, w] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, w)); g.setIndex(idx);
   const mat = new THREE.MeshLambertMaterial({ map: matas.value, alphaTest: .36, side: THREE.DoubleSide, color: new THREE.Color().setRGB(1.42, 1.48, 1.55) });
   mat.onBeforeCompile = (s) => {
-    s.uniforms.aireT = aire.t; s.uniforms.aireCoche = aire.coche; s.uniforms.aireRumbo = aire.rumbo; s.uniforms.aireOjo = ojo;
+    conAire(s); s.uniforms.aireOjo = ojo;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      uniform float aireT; uniform vec3 aireCoche, aireOjo; uniform vec2 aireRumbo;`).replace('#include <uv_vertex>', `#include <uv_vertex>
+      uniform vec3 aireOjo; ${AIRE}`).replace('#include <uv_vertex>', `#include <uv_vertex>
       vec3 pie = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; float sy = length(instanceMatrix[1].xyz), sx = length(instanceMatrix[0].xyz);
       { float h = fract(sin(dot(floor(instanceMatrix[3].xz * 64.), vec2(12.9898, 78.233))) * 43758.5453), cual = sy < sx * .7 ? floor(h * 2.) : h < .34 ? 0. : h < .62 ? 1. : h < .84 ? 2. : 3.; vMapUv = vec2((clamp(uv.x, .004, .996) + cual) * .25, uv.y * .985 + .01); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       { float lejos = distance(pie.xz, aireOjo.xz), k = uv.y * uv.y, alto = max(position.y, 0.) * sy; transformed.y *= 1. - smoothstep(${(hasta * .8).toFixed(1)}, ${hasta.toFixed(1)}, lejos);
-        vec2 va = vec2(.82, .57); float racha = .5 + .5 * sin(dot(pie.xz, va) * .30 - aireT * 1.5 + sin(pie.z * .11 + aireT * .2) * 1.6); racha *= racha;
-        vec2 w = va * (.045 + .22 * racha) + vec2(sin(aireT * 4.3 + pie.x * 2.9 + uv.x * 2.), cos(aireT * 3.7 + pie.z * 3.1)) * (.02 + .033 * racha);
-        vec2 d = pie.xz - aireCoche.xy; float largo = dot(d, aireRumbo), cola = -largo; vec2 lado = d - aireRumbo * largo; float ancho = length(lado), vel = clamp(abs(aireCoche.z) / 25., 0., 1.);
-        float junto = smoothstep(2.1, .8, ancho) * smoothstep(3., 2., abs(largo)), tras = smoothstep(4.5, 1., ancho) * smoothstep(-2., 2., cola) * exp(-max(cola, 0.) * .11) * vel;
-        w += lado / max(ancho, .1) * (junto * 1.1 + tras * .45) + aireRumbo * tras * (.35 + .35 * sin(aireT * 17. + pie.x * 2.3 + pie.z * 1.7));
-        float m = length(w); w *= 1. / (1. + m * .5); vec3 q = vec3(w.x, -.45 * dot(w, w) - .35 * junto, w.y) * k * alto;
+        vec3 w = aireEn(pie, uv.x * 2.); w.xz *= 1. / (1. + length(w.xz) * .5); vec3 q = vec3(w.x, -.45 * dot(w.xz, w.xz) - .35 * w.y, w.z) * k * alto;
         transformed += vec3(dot(instanceMatrix[0].xyz, q) / (sx * sx), dot(instanceMatrix[1].xyz, q) / (sy * sy), dot(instanceMatrix[2].xyz, q) / (sx * sx)); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec2 tx = vMapUv * vec2(2048., 512.); vec2 a = dFdx(tx), b = dFdy(tx); diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(a, a), dot(b, b)))) * .42; }`) // de lejos las briznas no se deshacen
@@ -120,17 +125,29 @@ function helecho(r) { // roseta de frondas arqueadas
   }
   return geometria(p, n, u, c, idx);
 }
-// Escoba: varas finas que salen de varios pies, con las puntas hechas un borrón de ramillas. Verdes y grises por arriba, pardas por abajo
-function escoba(r, varas) {
-  const p = [], n = [], u = [], c = [], idx = [], [cu, cv] = CELDA_HOJA.pino;
-  for (let k = 0; k < varas; k++) {
-    const a = r() * 6.283, abre = .06 + r() * .62, L = .5 + r() * .5, pie = Math.floor(r() * 6), x0 = Math.cos(pie * 2.4) * .075 * pie, z0 = Math.sin(pie * 2.4) * .075 * pie, X = Math.cos(a), Z = Math.sin(a), giro = r() * 3.14, w = .026 + r() * .022, gx = Math.cos(giro) * w, gz = Math.sin(giro) * w, b = p.length / 3, t0 = r() * .5;
-    for (let i = 0; i <= 2; i++) { const t = i / 2, d = abre * L * t * (.7 + .3 * t), y = L * t * (1 - abre * .28 * t) - .05, e = i === 2 ? .8 : i ? 1.15 : .5, o = .34 + .66 * t;
-      for (const l of [-1, 1]) { p.push(x0 + X * d + gx * l * e, y, z0 + Z * d + gz * l * e); const q = Math.hypot(1.6 * abre, .9); n.push(X * 1.6 * abre / q, .9 / q, Z * 1.6 * abre / q); u.push((cu + .5 + l * .17) / 2, (cv + .12 + (t0 + t * .5) * .76) / 2); c.push(o * (1.12 - .12 * t), o, o * (.82 + .18 * t)); }
-      if (i < 2) idx.push(b + i * 2, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 3, b + i * 2 + 2); }
+// Escoba: ramos de varas finas (tools/escobas.py) que salen de varios pies y se abren, los de fuera más tumbados
+function escoba(r, ramas) {
+  const p = [], n = [], u = [], c = [], idx = [], PISOS = [0, .5, 1];
+  for (let k = 0; k < ramas; k++) {
+    const q = (k + .5) / ramas, a = k * 2.4 + r() * .6, abre = .03 + q * .56, L = (1.06 - q * .26) * (.78 + r() * .34), w = L * (.40 + r() * .08), X = Math.cos(a), Z = Math.sin(a), g = a + 1.571 + (r() - .5) * 2.1, gx = Math.cos(g) * w, gz = Math.sin(g) * w, d0 = .04 + q * .16, b = p.length / 3, cual = r() < .55 ? 0 : 1, vuelta = r() < .5 ? 1 : -1;
+    for (const t of PISOS) { const s = Math.sin(abre * (.75 + .5 * t)), d = d0 + s * L * t, y = Math.cos(abre * (.75 + .5 * t)) * L * t - .06;
+      for (const l of [-1, 1]) { const x = X * d + gx * l, z = Z * d + gz * l, h = Math.hypot(x, z); p.push(x, y, z); const m = Math.hypot(x * 1.3, .75 + y * .3, z * 1.3); n.push(x * 1.3 / m, (.75 + y * .3) / m, z * 1.3 / m); u.push((cual + .5 + l * vuelta * .497) / 2, .004 + t * .99); const o = (.40 + .60 * t) * (.66 + .34 * Math.min(1, h * 1.5 + t * .35)); c.push(o, o, o); } }
+    for (let i = 0; i < 2; i++) { const e = b + i * 2; idx.push(e, e + 1, e + 3, e, e + 3, e + 2); }
   }
-  const puntas = copa(r, [[0, .62, 0, .3], [.3, .5, .12, .26], [-.28, .52, -.12, .27], [.08, .48, -.32, .25], [-.1, .5, .32, .26], [.16, .76, .1, .2], [-.12, .78, -.06, .2]], varas * .34, .115, 'pino', { aplasta: .95, sombra: .5 });
-  return mergeGeometries([geometria(p, n, u, c, idx), puntas]);
+  return geometria(p, n, u, c, idx);
+}
+// Con el aire de la hierba, pero más tiesa
+function ramaje() {
+  const mat = new THREE.MeshLambertMaterial({ map: ramos.value, alphaTest: .38, side: THREE.DoubleSide, vertexColors: true });
+  mat.onBeforeCompile = (s) => { conAire(s);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${AIRE}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      { vec3 pie = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, w = aireEn(pie, position.x * 5. + position.z * 4.); w.xz *= .34 / (1. + length(w.xz) * .4); float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz), h = max(position.y, 0.); vec3 q = vec3(w.x, -.5 * dot(w.xz, w.xz), w.z) * h * h * sy;
+        transformed += vec3(dot(instanceMatrix[0].xyz, q) / (sx * sx), dot(instanceMatrix[1].xyz, q) / (sy * sy), dot(instanceMatrix[2].xyz, q) / (sx * sx)); }
+      #endif`);
+    s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL).replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 tx = vMapUv * vec2(1024., 512.), a = dFdx(tx), b = dFdy(tx); diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(a, a), dot(b, b)))) * .32; }`)); };
+  mat.customProgramCacheKey = () => 'ramaje'; return perforable(mat);
 }
 export function tronco(tramos, abajo, arriba) { // tramos: x, y, z, largo, radio abajo, radio arriba, giro x, giro z
   const l = tramos.map(([x, y, z, h, r1, r2, rx, rz]) => { const g = new THREE.CylinderGeometry(r2, r1, h, 9, 1, true), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * Math.max(1, Math.round(r1 * 5)), u.getY(i) * h / 1.5); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return g; }), g = mergeGeometries(l);
@@ -211,8 +228,8 @@ export class Vegetacion {
     for (let i = 0; i < pr.count; i++) { const x = pr.getX(i), y = pr.getY(i), z = pr.getZ(i), k = 1 + sem(x, y, z); pr.setXYZ(i, x * k, y * k * .72, z * k); } gRoca.computeVertexNormals();
     this.rocas = new Rodal(grupo, [[gRoca, granito(ruido)]], TOPE);
     // matorral del borde de la carretera, en modelos de un metro de alto: escobas, zarzas y brotes de roble
-    const bajo = calidad < 1 ? .55 : 1, rodal = (g) => new Rodal(grupo, [[g, mBaja, { tinte: true }]], TOPE);
-    this.orilla = !mundo.margen ? [] : [rodal(escoba(azar(21), Math.round(150 * bajo))),
+    const bajo = calidad < 1 ? .55 : 1, rodal = (g, m = mBaja) => new Rodal(grupo, [[g, m, { tinte: true }]], TOPE);
+    this.orilla = !mundo.margen ? [] : [rodal(escoba(azar(21), Math.round(23 * bajo)), ramaje()),
       rodal(copa(azar(22), [[0, .34, 0, .46], [.5, .24, .2, .36], [-.45, .26, -.25, .38], [.1, .22, -.5, .34], [-.2, .3, .45, .38], [.35, .5, -.15, .3], [-.15, .62, .05, .32]], 44 * bajo, .2, 'mata', { sombra: .3 })),
       rodal(copa(azar(23), [[0, .3, 0, .3], [.2, .45, .1, .3], [-.2, .5, -.1, .3], [.05, .72, .02, .27], [-.05, .4, .25, .27], [.1, .55, -.22, .26]], 70 * bajo, .19, 'roble', { sombra: .36 })), this.helechos];
     this.rodales = [...this.arboles, ...this.ramas, this.matas, this.helechos, this.rocas, ...this.orilla.slice(0, 3)];
