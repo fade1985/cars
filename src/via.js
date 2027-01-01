@@ -78,11 +78,11 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
         const ap = [], an = [], av = [], ai = [], at = [];
         for (let i = desde; i <= b; i++) { const aire = enPuente(v, i * v.paso), boca = mundo.punto(v, i * v.paso, l * (v.medio[i] + 1.6), q) && mundo.cerca(q.x, q.z, 6).some(p => p.v.ramal > v.ramal && p.d < p.m + .6) ? .3 : 0; // donde sale un ramal, el arcén se hunde
           const s = i * v.paso, monton = aire || boca || enPueblo(mundo, v, s) ? 0 : .8 + .45 * Math.sin(s * .37 + l) * Math.sin(s * .113 + l * 2) + .25 * Math.sin(s * 1.3 + l * 5);
-          const acera = v.medido && aire && mundo.punto(v, s, l * (v.medio[i] + .7), q) && enCalle(mundo, q.x, q.z) === 2;
+          const acera = v.medido && aire && mundo.punto(v, s, l * (v.medio[i] + .7), q) && enCalle(mundo, q.x, q.z) === 2, cruce = v.medido && !aire && mundo.punto(v, s, l * (v.medio[i] - .15), q) && enCalle(mundo, q.x, q.z) === 2; // el asfalto de un cruce sigue por debajo de la calzada: ahí no hay arcén
           if (v.medido) for (const [oo, y, gr, nv] of perf) { // cada punto a la altura del terreno; hundido si le toca un suelo pavimentado u otra carretera
             const pega = aire ? tablero(v, i) - .1 : 99, o = Math.min(v.medio[i] + oo, pega); mundo.punto(v, s, l * o, q); const x = q.x, z = q.z, h = oo < 0 || o === pega ? q.y : mundo.altura(x, z);
             const suelo = !aire && margenEn(mundo, v, s, l)?.suelo;
-            ap.push(x, h + y - (oo > 0 && mundo.cerca(x, z, 6).some(p => p.v !== v && p.d < p.m + .4) ? .3 : oo > .3 && (acera || enCalle(mundo, x, z) === 2) ? .25 : 0), z); an.push(0, 1, 0); av.push(suelo ? suelo[av.length % C] : gr); at.push(nv * monton, 0, 0);
+            ap.push(x, h + y - (oo > 0 && mundo.cerca(x, z, 6).some(p => p.v !== v && p.d < p.m + .4) ? .3 : cruce && oo >= 0 || oo > .3 && (acera || enCalle(mundo, x, z) === 2) ? .25 : 0), z); an.push(0, 1, 0); av.push(suelo ? suelo[av.length % C] : gr); at.push(nv * monton, 0, 0);
           } else for (const [oo, y, gr, nv] of perf) { const o = aire ? Math.min(oo, tablero(v, i) - .1) : oo; mundo.punto(v, i * v.paso, l * o, q); ap.push(q.x, q.y + y - hunde - (oo > 4 ? boca : 0), q.z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0); }
           if (i < b) { const k = (i - desde) * C; for (let c = 0; c < C - 1; c++) l > 0 ? ai.push(k + c, k + c + 1, k + c + C, k + c + 1, k + c + C + 1, k + c + C) : ai.push(k + c, k + c + C, k + c + 1, k + c + 1, k + c + C, k + c + C + 1); } }
         for (let i = desde; i <= b; i++) { mundo.punto(v, i * v.paso, 0, q); const f = i - desde, F = b - desde; // inclinación del montón a lo ancho y a lo largo
