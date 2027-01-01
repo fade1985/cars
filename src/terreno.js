@@ -107,14 +107,14 @@ export class Terreno {
   #construir(o) {
     const n = SEG + 1, paso = o.lado / SEG, tot = n * n, pos = new Float32Array((tot + SEG * 4) * 3), nor = new Float32Array(pos.length), via = new Float32Array(tot + SEG * 4);
     const h = new Float32Array((n + 2) * (n + 2)), m = this.m;
-    for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) { const x = o.x + (i - 1) * paso, z = o.z + (j - 1) * paso; h[j * (n + 2) + i] = m.altura(x, z, paso) - (m.medida && paso < 3 && enCalle(m, x, z) === 2 ? .3 : 0); } // bajo los suelos pavimentados, hundido para que no asome
+    for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) { const x = o.x + (i - 1) * paso, z = o.z + (j - 1) * paso; h[j * (n + 2) + i] = m.altura(x, z, paso) - (m.medida && paso < 3 && !m.enAtajo(x, z, .6) && enCalle(m, x, z) === 2 ? .3 : 0); } // bajo los suelos pavimentados, hundido para que no asome
     let a = 1e9, b = -1e9;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const q = (j + 1) * (n + 2) + i + 1, k = j * n + i, y = h[q]; a = Math.min(a, y); b = Math.max(b, y);
       pos[k * 3] = i * paso; pos[k * 3 + 1] = y; pos[k * 3 + 2] = j * paso;
       const nx = h[q - 1] - h[q + 1], nz = h[q - n - 2] - h[q + n + 2], l = Math.hypot(nx, 2 * paso, nz);
       nor[k * 3] = nx / l; nor[k * 3 + 1] = 2 * paso / l; nor[k * 3 + 2] = nz / l;
-      if (paso < 7) { let d = 99; for (const p of m.cerca(o.x + i * paso, o.z + j * paso, 12)) d = Math.min(d, p.d - p.m); via[k] = Math.max(0, 1 - Math.max(0, d - .2) / (m.medida ? 2 : 3)); }
+      if (paso < 7) { let d = 99; for (const p of m.cerca(o.x + i * paso, o.z + j * paso, 12)) d = Math.min(d, p.d - p.m); d = Math.min(d, (m.enAtajo(o.x + i * paso, o.z + j * paso, 2)?.fuera ?? 99) + .3); via[k] = Math.max(0, 1 - Math.max(0, d - .2) / (m.medida ? 2 : 3)); }
     }
     this.borde.forEach((q, k) => { const t = (tot + k) * 3; for (let c = 0; c < 3; c++) { pos[t + c] = pos[q * 3 + c]; nor[t + c] = nor[q * 3 + c]; } pos[t + 1] -= paso * 1.2 + .5; });
     const g = new THREE.BufferGeometry(); g.setIndex(this.idx);

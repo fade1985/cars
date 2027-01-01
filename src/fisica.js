@@ -59,7 +59,7 @@ export class Fisica {
     const v = Math.hypot(vl, vt);
 
     // firme bajo el coche
-    let borde = 1e9; for (const p of this.m.cerca(this.x, this.z)) borde = Math.min(borde, p.d - (p.m ?? ANCHO));
+    let borde = 1e9; for (const p of this.m.cerca(this.x, this.z)) borde = Math.min(borde, p.d - (p.m ?? ANCHO)); borde = Math.min(borde, this.m.enAtajo?.(this.x, this.z, 3)?.fuera ?? 1e9);
     this.firme = borde < .3 || (this.m.calles?.length && enCalle(this.m, this.x, this.z) === 2) ? 'asfalto' : borde < 2.6 ? 'grava' : 'campo';
     const mu = this.firme === 'asfalto' ? 1.08 : this.firme === 'grava' ? .74 : .62;
 

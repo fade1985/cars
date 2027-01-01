@@ -5,10 +5,10 @@ import { medida, dentro, tramos } from './casa.js';
 const VACIO = Object.fromEntries(['edificios', 'firmes', 'calles', 'cierres', 'pilares', 'arboles', 'coches', 'farolas', 'postes', 'contenedores', 'sombrillas', 'macetas', 'bancos', 'senales', 'marcas', 'lineas', 'quita', 'llanos', 'piezas'].map(k => [k, []]));
 export function asentar(mundo, datos) {
   const D = { ...VACIO, ...datos }, ruta = mundo.rutas.find(r => r.id === D.ruta), v = ruta.via, r = azar(77), o = { D, v, casas: [], cierres: [], arboles: [], coches: [], sendas: [] };
-  mundo.calles.push(o);
+  mundo.calles.push(o); if (D.atajo) o.atajo = Object.assign(mundo.atajar(v, D.atajo), { suelo: D.atajo.suelo, tinte: D.atajo.tinte, asfalto: D.atajo.asfalto });
   const sitio = (s, lat) => { if (s < 0) return enMundo(s, lat); const p = mundo.anotado(v, s, lat); p.y = mundo.altura(p.x, p.z); p.fi = lat > 0 ? Math.atan2(p.tz, -p.tx) : Math.atan2(-p.tz, p.tx); return p; }; // fi: giro que mira a la calzada
   const enMundo = (x, z) => { // con la primera cifra negativa es un punto del mundo, [este, sur], y mira a la calle más cercana de las que no son carretera
-    let d = 1e9, a = x, b = z; for (const { puntos } of D.calles) for (const [[ax, az], [bx, bz]] of puntos ? tramos(puntos, 1) : []) { const k = Math.hypot(ax - x, az - z); if (k < d) { d = k; a = (ax + bx) / 2; b = (az + bz) / 2; } }
+    let d = 1e9, a = x, b = z; for (const puntos of [...D.calles.map(c => c.puntos), D.atajo?.filas]) for (const [[ax, az], [bx, bz]] of puntos ? tramos(puntos, 1) : []) { const k = Math.hypot(ax - x, az - z); if (k < d) { d = k; a = (ax + bx) / 2; b = (az + bz) / 2; } }
     const c = mundo.cerca(x, z, 30).sort((p, q) => p.d - q.d)[0]; if (c && c.d < d) { const p = mundo.punto(c.v, c.s); a = p.x; b = p.z; } const fi = Math.atan2(a - x, b - z); return { x, z, y: mundo.altura(x, z), fi, tx: Math.cos(fi), tz: -Math.sin(fi) };
   };
   o.sitio = sitio;
@@ -54,9 +54,9 @@ export function asentar(mundo, datos) {
     if (mundo.casasCerca(p.x, p.z).some(e => Math.hypot(e.x - p.x, e.z - p.z) < Math.max(e.a, e.b) / 2 + 2) || mundo.cerca(p.x, p.z, 12).some(c => c.d < 8)) continue;
     o.arboles.push({ tipo: 'chopo', x: p.x, y: p.y, z: p.z, tam: .7 + t * .45, giro: r() * 6.28, t });
   }
-  for (const { ancho, puntos, por, suelo, tinte } of D.calles) {
+  for (const { ancho, puntos, por, suelo, tinte, raso } of D.calles) {
     const l = puntos || por.map(([s, lat]) => { const p = sitio(s, lat); return [p.x, p.z]; }), X = l.map(p => p[0]), Z = l.map(p => p[1]);
-    o.sendas.push({ ancho, suelo, tinte, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
+    o.sendas.push({ ancho, suelo, tinte, raso, puntos: l, caja: [Math.min(...X) - ancho, Math.max(...X) + ancho, Math.min(...Z) - ancho, Math.max(...Z) + ancho] });
   } // en coordenadas del mundo o, con `por`, en metros de la vía
   const palos = o.palos = []; for (const a of o.arboles) if (!BLANDO.includes(a.tipo)) palos.push([a.x, a.z, a.tipo === 'platano' ? .24 : .2]);
   for (const l of [D.farolas, D.postes, D.senales, D.pilares]) for (const [s, lat] of l) { const q = sitio(s, lat); palos.push([q.x, q.z, l === D.pilares ? .35 : .1]); }
@@ -77,7 +77,7 @@ const enSenda = ({ ancho, puntos }, x, z) => puntos.some(([ax, az], i) => { if (
 export const ladoEn = (l, t) => Array.isArray(l) ? l[0] + (l[1] - l[0]) * t : l;
 // 0 fuera del pueblo, 1 dentro (sin matorral ni robles sueltos), 2 suelo pavimentado
 export function enCalle(mundo, x, z) {
-  if (!mundo.calles.length) return 0; let r = 0;
+  if (!mundo.calles.length) return 0; let r = 0; if (mundo.enAtajo(x, z)) return 2;
   for (const c of mundo.calles) for (const k of c.sendas) { const [a, b, d, e] = k.caja; if (x > a && x < b && z > d && z < e && enSenda(k, x, z)) return 2; }
   for (const p of mundo.cerca(x, z, 40)) for (const c of mundo.calles) {
     if (p.v !== c.v || p.s < c.D.tramo[0] || p.s > c.D.tramo[1]) continue; if (p.d < c.D.despeje) r = Math.max(r, 1);

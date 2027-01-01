@@ -26,6 +26,7 @@ export class Mundo {
       }
     });
     this.calles = []; // calles modeladas a mano, ver asentar.js
+    this.atajos = []; // calles medidas por las que también se puede correr, ver atajar()
     this.edificios = []; this.celdaCasas = new Map();
     for (let i = 0; i < json.casas.length; i += 6) {
       const [x, z, a, b, ang, alto] = json.casas.slice(i, i + 6), e = { x, z, a, b, ang, alto }; this.anadir(e);
@@ -86,6 +87,21 @@ export class Mundo {
     o.x = m(v.x) - o.tz * lat; o.z = m(v.z) + o.tx * lat; o.y = m(v.y); o.curva = m(v.curva);
     if (v.caida && lat) { const a = m(v.medio); o.y += m(v.caida[lat < 0 ? 0 : 1]) * Math.max(-a, Math.min(a, lat)); } // peralte y bombeo; más allá del asfalto, la altura del borde
     return o;
+  }
+
+  // Una calle medida que sale de la vía `v` y vuelve a ella. Vale de vía para quien la sigue (punto, semi, guiar…); `de` y `a` son los metros de `v` en los que se deja y se retoma
+  atajar(v, { paso, filas }) {
+    const a = this.#via({ paso, puntos: filas.flatMap(([x, z, y]) => [x, y, z]), ref: 'atajo' }), k = Float32Array.from(filas, f => f[4] / 100), X = [...a.x], Z = [...a.z], s = (i) => this.cerca(a.x[i], a.z[i]).filter(p => p.v === v).sort((p, q) => p.d - q.d)[0].s;
+    Object.assign(a, { medio: Float32Array.from(filas, f => f[3]), caida: [k, k], madre: v, de: s(0), a: s(a.n - 1), caja: [Math.min(...X) - 9, Math.max(...X) + 9, Math.min(...Z) - 9, Math.max(...Z) + 9] }); this.atajos.push(a); return a;
+  }
+  // El atajo que pasa a menos de `margen` metros del punto: metro del atajo, lat y lo que falta hasta su firme (negativo, dentro)
+  enAtajo(x, z, margen = 0) {
+    for (const v of this.atajos) {
+      const [x0, x1, z0, z1] = v.caja; if (x < x0 || x > x1 || z < z0 || z > z1) continue; let d2 = 1e9, s = 0, lat = 0;
+      for (let i = 0; i < v.n - 1; i++) { const ax = v.x[i], az = v.z[i], ex = v.x[i + 1] - ax, ez = v.z[i + 1] - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), qx = x - ax - ex * t, qz = z - az - ez * t, e = qx * qx + qz * qz; if (e < d2) { d2 = e; s = (i + t) * v.paso; lat = ex * qz - ez * qx > 0 ? 1 : -1; } }
+      const d = Math.sqrt(d2), fuera = d - this.semi(v, s); if (fuera <= margen) return { v, s, lat: d * lat, fuera };
+    }
+    return null;
   }
 
   // Media calzada en el metro s
@@ -155,6 +171,13 @@ export class Mundo {
     return (h(i) * (1 - t) + h(i + 1) * t) / 100 * (v.campo[i] + (v.campo[i + 1] - v.campo[i]) * t);
   }
 
+  // Junto a un atajo manda su firme medido, salvo en el asfalto de la carretera (`borde`, metros hasta ella). La malla va algo por debajo y sin taparlo con el ribazo de al lado
+  #atajada(y, x, z, malla, borde) {
+    if (!this.atajos.length) return y; const q = this.enAtajo(x, z, 3.5); if (!q) return y; const r = Math.min(3.5, malla * .7), p = this.punto(q.v, q.s, q.lat, AUX).y, k = suave(.1, 1.6, borde);
+    if (malla) { const bajo = p - .1 * (1 - suave(.2, 1, q.fuera)); return y + ((q.fuera < .6 ? bajo : q.fuera < r ? Math.min(y, bajo) : y) - y) * k; }
+    return y + (p - y) * (1 - suave(.5, 1.6, q.fuera)) * k;
+  }
+
   // Altura del suelo pisable. En los puentes, el tablero va por el aire y debajo queda el relieve. `malla` > 0 hunde el terreno bajo la calzada para que no asome.
   altura(x, z, malla = 0) {
     const base = this.relieve(x, z), l = this.cerca(x, z);
@@ -168,11 +191,11 @@ export class Mundo {
       if (malla && p.v.cuneta) { const r = malla * .6; y += (Math.min(y, p.y + this.#orilla(p, u - r), p.y + this.#orilla(p, u + r), p.y + this.#orilla(p, u - r / 2), p.y + this.#orilla(p, u + r / 2)) - y) * (1 - suave(3.4, 5, u)); } // la malla del terreno es más basta que la cuneta: que no la tape
       sw += w; sh += w * y; if (u < borde) { borde = u; real = p.v.cuneta ? p.v.campo[p.i] : 0; }
     }
-    if (!sw) return Math.min(base, tope);
+    if (!sw) return Math.min(this.#atajada(base, x, z, malla, 1e9), tope);
     const via = sh / sw;
     let y = base + (via - base) * a;
     if (malla) y -= (.18 + (malla > 3 ? malla * .1 : 0)) * (1 - suave(1.6 + malla * .25, 2.6 + malla * .8, borde));
-    return Math.min(tope, y - .1 * (1 - real) * suave(.2, 1.2, borde) * a);
+    return Math.min(tope, this.#atajada(y - .1 * (1 - real) * suave(.2, 1.2, borde) * a, x, z, malla, borde));
   }
 
   casasCerca(x, z) { return this.celdaCasas.get(Math.floor(x / CELDA) * 4096 + Math.floor(z / CELDA)) || NADA; }

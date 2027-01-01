@@ -27,12 +27,12 @@ import { Maqueta, VISTAS, agujero } from './maqueta.js';
 import { crearRitmo } from './ritmo.js';
 import { recortar, Lejania } from './recorte.js';
 import { crearRastro } from './rastro.js';
-import { guiar, proximaFrenada } from './piloto.js';
+import { guiar, proximaFrenada, situar } from './piloto.js';
 import { crearCarrera } from './carrera.js';
 import { crearMenu, crearHud, cartel, carga, crono, marcas, km, estacion } from './interfaz.js';
 
 const $ = (i) => document.getElementById(i);
-const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 0, lado: .47 }; // lado: carril derecho, en partes de la media calzada
+const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 0, lado: .47, por: null }; // lado: carril derecho, en partes de la media calzada; por: el atajo por el que va, { v, s }
 const movil = matchMedia('(pointer: coarse)').matches, SOMBRA = 90, SOMBRA_CERCA = movil ? 90 : 56, MAPA_SOMBRA = movil ? 2048 : 4096, CAMARAS = [...VISTAS.map(v => v.nombre), 'Desde atrás', 'Desde dentro'], nombreVista = () => CAMARAS[J.camara];
 const TRASERA = VISTAS.length; // «Desde atrás»: con ella se empieza siempre
 const espera = () => new Promise(r => setTimeout(r));
@@ -91,7 +91,7 @@ async function arrancar() {
   const rastro = crearRastro(esc, nz, (x, z) => mundo.altura(x, z)), ventisca = crearVentisca(esc, SOL), espejo = movil ? null : new Espejo(gl), reflejo = movil ? null : new Reflejo(gl);
 
   const estado = (e) => { J.estado = e; menu.mostrar(e === 'menu'); selector.mostrar(e === 'garaje'); retrato.mostrar(e === 'menu'); hud.mostrar(!['menu', 'garaje', 'cargando', 'volar'].includes(e)); dev?.mostrar(e === 'volar'); if (['menu', 'garaje', 'cargando'].includes(e)) $('cuenta').hidden = true; const vivo = e === 'marcha' || e === 'cuenta'; $('tactil').hidden = !(ctl.tactil && vivo); if (!vivo) ctl.soltar(); tel?.despierta(vivo); };
-  const colocar = (s, lado = J.lado) => { const p = mundo.punto(J.ruta.via, s, lado * mundo.semi(J.ruta.via, s)); fis.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); J.s = s; camReinicia = true; };
+  const colocar = (s, lado = J.lado) => { const p = J.por ? mundo.punto(J.por.v, J.por.s) : mundo.punto(J.ruta.via, s, lado * mundo.semi(J.ruta.via, s)); fis.colocar(p.x, p.z, Math.atan2(-p.tx, -p.tz)); J.s = s; camReinicia = true; };
   let camReinicia = true, dev = null;
 
   // Deja la ruta lista y cargada, con el coche en el punto s
@@ -100,7 +100,7 @@ async function arrancar() {
     if (!r.zona.escena) { let n = 0; try { await montar(r.zona, () => carga(++n / 5 * .5)); } catch (e) { console.error(e); carga(1); estado('menu'); dev?.cerrar(); cartel('Sin carretera', 'No se han podido cargar los datos de esta ruta. Comprueba la conexión y vuelve a intentarlo.', [['Volver', () => {}]]); return false; } }
     if (mundo !== r.zona.mundo) activar(r.zona); ponerEstacion(carrera.corre && carrera.cielo || estacion.modo); ventisca.limpiar();
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
-    colocar(s, lado); maq.reinicia = true; J.salida = 0; J.salidas = 0; J.freno = null; hud.senal(null); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
+    J.por = null; colocar(s, lado); maq.reinicia = true; J.salida = 0; J.salidas = 0; J.freno = null; hud.senal(null); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
     let max = 1; for (;;) { const t0 = performance.now(); let q; do q = terreno.actualizar(ojo, 4) + veg.actualizar(ojo, 0, 4) + hierba.actualizar(ojo, 8); while (q && performance.now() - t0 < 40); max = Math.max(max, q); if (!q) break; carga(Math.min(.98, 1 - q / max)); await espera(); }
     lejanas.actualizar(ojo, r.zona.escena, SOL, true); if (carrera.corre) await carrera.alinear(r); await maq.precompilar(); return true;
   }
@@ -155,13 +155,12 @@ async function arrancar() {
     const sig = rutas[(rutas.indexOf(J.ruta) + 1) % rutas.length];
     setTimeout(() => { if (J.estado === 'meta') cartel(crono(J.t), txt + fallos, [['Repetir', () => conducir(J.ruta)], ...(sig === J.ruta ? [] : [[sig.nombre, () => conducir(sig)]]), [aMenu, () => estado('menu')]]); }, 1600);
   }
+  const sigue = () => J.por ? [J.por.v, J.por.s] : [J.ruta.via, J.s]; // la vía que lleva debajo
   function seguirRuta(dt) {
-    const v = J.ruta.via; let mejor = null;
     if (J.salida > 0) { if ((J.salida -= dt) <= 0) { hud.aviso(''); colocar(J.s); } return; }
-    for (const p of mundo.cerca(fis.x, fis.z)) if (p.v === v && Math.abs(p.s - J.s) < 45 && (!mejor || p.d < mejor.d)) mejor = p;
-    if (mejor) J.s = Math.max(J.s, mejor.s);
+    const { s, por, fuera } = situar(mundo, J.ruta.via, J.s, fis.x, fis.z); J.s = s; if (!fuera) J.por = por;
     // hay margen para volver a la carretera por tu cuenta
-    if (!mejor || mejor.d > 13 || fis.golpe > .8 || fis.y < mundo.nivelEn(fis.x, fis.z) - .5) { // se ha salido
+    if (fuera || fis.golpe > .8 || fis.y < mundo.nivelEn(fis.x, fis.z) - .5) { // se ha salido
       J.salida = 1.9; J.salidas++; hud.senal(J.freno = null); hud.aviso(`Te has salido en el km ${km(J.s - J.ruta.ini)}`); return;
     }
     if (J.s >= J.ruta.fin) llegada();
@@ -169,7 +168,7 @@ async function arrancar() {
 
   const ojo = new THREE.Vector3(), mira = new THREE.Vector3(), q = new THREE.Vector3(); let rumboCam = 0, rumboVe = 0, yCam = 0, temblor = 0, salva = 0; // salva: lo que sube la cámara para no meterse en una casa; rumboVe: hacia donde mira la cámara, con lo que se haya girado a mano
   function encuadrar(dt, fis) {
-    if (J.camara < VISTAS.length) { maq.encuadrar(dt, J.camara, fis, J.ruta.via, J.s); return; }
+    if (J.camara < VISTAS.length) { maq.encuadrar(dt, J.camara, fis, ...sigue()); return; }
     maq.quitar();
     const v = Math.abs(fis.velocidad), rapido = Math.min(1, v / 45);
     const marcha = v > 3 ? Math.atan2(-fis.vx, -fis.vz) : fis.rumbo; let obj = fis.velocidad < -1 ? fis.rumbo : fis.rumbo + ang(marcha - fis.rumbo) * .45;
@@ -191,10 +190,10 @@ async function arrancar() {
   // Al salirse y tras la meta, el coche se para solo siguiendo la carretera; ya parado, no rueda cuesta abajo
   const parar = (dt, freno) => {
     const anda = fis.velocidad > .9; if (Math.abs(fis.velocidad) <= .9) fis.vx = fis.vz = fis.giro = 0;
-    fis.avanzar(dt, { giro: guiar(fis, mundo, J.ruta.via, J.s), gas: 0, freno: anda ? freno : 0, mano: false, fino: true });
+    fis.avanzar(dt, { giro: guiar(fis, mundo, ...sigue()), gas: 0, freno: anda ? freno : 0, mano: false, fino: true });
   };
   function avisar() {
-    const f = proximaFrenada(mundo, J.ruta.via, J.s, Math.max(0, fis.velocidad + Math.max(0, fis.axLargo) * .7)); // cuenta con lo que aún va a acelerar
+    const f = proximaFrenada(mundo, ...sigue(), Math.max(0, fis.velocidad + Math.max(0, fis.axLargo) * .7)); // cuenta con lo que aún va a acelerar
     if (f.exige > (J.freno ? 2.2 : 3.6)) J.freno = { kmh: Math.max(20, Math.round(f.paso * .36) * 10), lado: f.lado, urge: f.exige > 6.5 }; else J.freno = null;
   }
   const pt = new THREE.Vector3();

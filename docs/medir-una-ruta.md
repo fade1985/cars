@@ -37,6 +37,14 @@ Como está hecho Riego de Lomba (`src/riego.js`), con las casas medidas de `src/
 4. **Comparar desde el mismo punto.** La dirección de Street View lleva la latitud y la longitud exactas de la foto: se pasan a UTM 29N y se vuela hasta ahí con `?volar=zona,x,z,2.5,rumbo,-0.08`. Tres metros de error ya engañan.
 5. **Cruzarlo en los dos sentidos**, que es lo que hace `npm test`: el coche no puede rozar ninguna esquina.
 
+## Un atajo
+
+Una calle que sale de la ruta y vuelve a ella más adelante puede conducirse. Va en el campo `atajo` del pueblo (ejemplo: `src/riego.js`): cada 2 m, el eje, la altitud, la media anchura del firme y la caída, medidos igual que la carretera. `Mundo.atajar` la convierte en una vía, y con eso el suelo que se pisa es el que se ve, el coche no cuenta como salido y el avance se reparte entre el metro en que deja la ruta y el metro en que la retoma.
+
+Las demás calles van en `calles` y son solo decorado: a más de 13 m de la carretera el juego da al coche por salido.
+
+La prueba del atajo lo recorre entero en los dos sentidos y falla si el coche choca, pisa fuera del firme o se da por salido.
+
 ## El archivo de la ruta
 
 Todo va en metros desde el principio de la vía (`s`) y metros a la derecha (`lat`), **sobre la vía de partida**, que queda guardada en `partida_<zona>.json`. No se borra: si se rehace, las correcciones a mano dejan de casar.

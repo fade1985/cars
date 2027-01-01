@@ -3,8 +3,15 @@ export const LATERAL = 5.6;  // m/s² que el coche aguanta con holgura; a partir
 const CARRIL = .47; // centro del carril derecho, en partes de la media calzada
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// Por dónde va el coche: el metro de la ruta, el atajo si va por uno y si se ha salido. En un atajo la ruta avanza en proporción, hasta donde se retoma la carretera
+export function situar(mundo, via, s, x, z) {
+  let p = null; for (const c of mundo.cerca(x, z)) if (c.v === via && Math.abs(c.s - s) < 45 && (!p || c.d < p.d)) p = c;
+  const q = mundo.enAtajo(x, z, 3), vale = q && q.v.madre === via && s > q.v.de - 45 && s < q.v.a + 45, por = vale && !(p && p.d < p.m + 1) ? { v: q.v, s: q.s } : null;
+  return { s: Math.max(s, por ? q.v.de + (q.v.a - q.v.de) * q.s / q.v.largo : p ? p.s : s), por, fuera: !por && (!p || p.d > 13) };
+}
+
 export function guiar(fisica, mundo, via, s) {
-  const d = s + 4 + Math.max(0, fisica.velocidad) * .42, p = mundo.punto(via, d, CARRIL * mundo.semi(via, d));
+  const d = s + 4 + Math.max(0, fisica.velocidad) * .42, p = mundo.punto(via, d, via.madre ? 0 : CARRIL * mundo.semi(via, d)); // por un atajo no hay carriles
   return Math.max(-1, Math.min(1, ang(Math.atan2(-(p.x - fisica.x), -(p.z - fisica.z)) - fisica.rumbo) * 2.6));
 }
 const curva = (mundo, via, s) => { let k = 0; for (let d = -6; d <= 6; d += 3) k += mundo.punto(via, s + d).curva; return k / 5; };

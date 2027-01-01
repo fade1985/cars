@@ -8,7 +8,7 @@ import { Fisica, COCHE, ORION, CIVIC, SAMURAI, conducir } from '../src/fisica.js
 import { asentar, enCalle } from '../src/asentar.js';
 import { leerMedidos, medidosEn } from '../src/medidos.js';
 import { chocarVia } from '../src/via.js';
-import { pilotar, guiar, proximaFrenada } from '../src/piloto.js';
+import { pilotar, guiar, proximaFrenada, situar } from '../src/piloto.js';
 import * as THREE from 'three';
 import { Hierba } from '../src/vegetacion.js';
 import { Rodal, recortar } from '../src/recorte.js';
@@ -175,6 +175,21 @@ for (const [r, mundo] of rutas) test(`se puede conducir a mano con teclas en ${r
   }
   console.log(`${r.nombre} a mano: ${t.toFixed(0)} s, desvío máx ${lejos.toFixed(1)} m`);
   assert.ok(s >= r.fin, `se quedó en ${s.toFixed(0)}`); assert.ok(lejos < 9);
+});
+
+for (const mundo of zonas) for (const a of mundo.atajos) for (const vuelta of [false, true]) test(`se conduce entero el atajo de la calle de arriba${vuelta ? ', también al revés' : ''}`, () => {
+  const via = a.madre, pts = [], mete = (v, s, l) => { const p = mundo.punto(v, s, l); pts.push([p.x, p.z]); };
+  for (let s = a.de - 45; s < a.de - 6; s++) mete(via, s, 1); for (let s = 8; s < a.largo - 8; s++) mete(a, s, 0); for (let s = a.a + 8; s < a.a + 45; s++) mete(via, s, 1); if (vuelta) pts.reverse();
+  const f = new Fisica(mundo), rumbo = (p) => Math.atan2(-(p[0] - f.x), -(p[1] - f.z)); let k = 0, s = vuelta ? a.a + 44 : a.de - 45, dentro = 0, golpe = 0;
+  f.obstaculos = (x, z, r, g) => chocarVia(mundo, x, z, r, g); f.colocar(...pts[0], Math.atan2(-(pts[2][0] - pts[0][0]), -(pts[2][1] - pts[0][1])));
+  for (let t = 0; k < pts.length - 6; t += 1 / 60) {
+    assert.ok(t < 90, `atascado en ${f.x.toFixed(0)}, ${f.z.toFixed(0)}`); while (k < pts.length - 1 && Math.hypot(pts[k][0] - f.x, pts[k][1] - f.z) < 3.5 + f.velocidad * .35) k++;
+    const d = rumbo(pts[k]) - f.rumbo; f.avanzar(1 / 60, { giro: Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d)) * 2.6)), gas: f.velocidad < 9 ? .6 : 0, freno: f.velocidad > 10 ? .3 : 0, mano: false, fino: true }); golpe = Math.max(golpe, f.golpe);
+    if (mundo.enAtajo(f.x, f.z)) { dentro++; assert.equal(f.firme, 'asfalto'); }
+    if (vuelta) continue; // en carrera no se puede desandar la ruta
+    const r = situar(mundo, via, s, f.x, f.z); assert.ok(!r.fuera, `da por salido al coche en ${f.x.toFixed(0)}, ${f.z.toFixed(0)}`); assert.ok(Math.abs(r.s - s) < 8, `la carrera salta de ${s.toFixed(0)} a ${r.s.toFixed(0)}`); s = r.s;
+  }
+  assert.ok(dentro > 15 * 60, 'no ha ido por el atajo'); assert.ok(golpe < .2, `choca: ${golpe.toFixed(2)}`); assert.ok(vuelta || Math.abs(s - a.a - 40) < 12);
 });
 
 test('están las texturas de los firmes, y las del móvil pesan mucho menos', () => {
