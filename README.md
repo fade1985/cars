@@ -118,3 +118,4 @@ La altura de la calzada en las rutas del lago, los ríos y puentes, los quitamie
 ## Referencia
 
 - [Análisis técnico de Cañonball](docs/canonball.md)
+- [Plan de las carreras con amigos](docs/carreras-con-amigos.md)
