@@ -4,7 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { azar } from './mundo.js';
 import { perforable } from './maqueta.js';
 import { enCalle, enClaro } from './asentar.js';
-import { medidosEn } from './medidos.js';
+import { medir } from './medidos.js';
 import { margenEn } from './margenes.js';
 import { deCorteza, matas, ramos } from './firmes.js';
 import { nevable } from './nieve.js';
@@ -89,6 +89,7 @@ export class Hierba {
     o.count = t.n; o.position.set(x0, y0, z0); o.boundingSphere.center.set(L / 2, 0, L / 2); o.boundingSphere.radius = L * 1.2; o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; this.act.set(t.k, t); this.obra = null; return true;
   }
 }
+const SIEMBRA = 1.5; // ms por fotograma
 const PASTO = new THREE.Color(), LADO = 200, RADIO = 1300, CERCA = 150, TOPE = 2000;
 export const CELDA_HOJA = { roble: [0, 1], pino: [1, 1], mata: [0, 0], helecho: [1, 0] }; // en el follaje de firmes.js
 
@@ -210,7 +211,7 @@ const MEDIO = 4.7, CENTRO = 4.25, ALTA = .62; // encuadre de las láminas lejana
 export class Vegetacion {
   constructor(mundo, grupo, renderer, hojas, ruido, calidad = 1) {
     this.m = mundo; this.g = grupo; this.teselas = new Map(); this.puestas = 0; this.medio = MEDIO; this.centro = CENTRO; // puestas: cuántas teselas se han sembrado, para saber si la sombra lejana está al día
-    this.ult = new THREE.Vector3(1e9, 0, 0); this.calidad = calidad;
+    this.ult = new THREE.Vector3(1e9, 0, 0); this.calidad = calidad; this.obra = null; // obra: la tesela a medio sembrar
     this.radio = RADIO * (calidad < 1 ? .6 : 1); this.cerca = calidad < 1 ? 100 : CERCA; this.orla = calidad < 1 ? 90 : 170; this.t = { value: 0 };
     const viento = (m, k, hoja = true) => { const antes = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { antes.call(m, s, r); s.uniforms.t = this.t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n float fa = instanceMatrix[3].x*.35 + instanceMatrix[3].z*.21; transformed.xz += vec2(sin(t*1.3+fa+position.y), cos(t*1.1+fa))*${k}*max(position.y-1.,0.);\n#endif`);
       if (hoja) s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL)); }; return perforable(m); };
@@ -260,11 +261,12 @@ export class Vegetacion {
     if (this.calidad < 1) this.mLam.color.setRGB(.86, .80, .60); // más cerca se nota la diferencia de tono con los de verdad
     nevable(fundir(perforable(this.mLam), { nace: this.pasoL }), { hoja: true, lejos: true }); // sus mallas se crean sobre la marcha
   }
-  #tesela(i, j) {
-    const m = this.m, x0 = i * LADO, z0 = j * LADO, r = azar(i * 7919 + j * 104729), medidos = medidosEn(m, i, j), arb = medidos?.arb || [], mat = medidos?.mat || [], roc = []; // en lo medido solo se siembran al azar los bolos y las matas bajas
+  *#tesela(i, j) { // cede el paso cada poco, para sembrarla entre varios fotogramas
+    const m = this.m, x0 = i * LADO, z0 = j * LADO, r = azar(i * 7919 + j * 104729), medidos = yield* medir(m, i, j), arb = medidos?.arb || [], mat = medidos?.mat || [], roc = []; // en lo medido solo se siembran al azar los bolos y las matas bajas
     const libre = (x, z, d) => { if (enCalle(m, x, z) || enClaro(m, x, z)) return false; for (const p of m.cerca(x, z, 30)) if (p.d < d) return false; for (const c of m.casasCerca(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.a / 2 + 3) return false; return true; };
     const caben = 1150 * (this.calidad < 1 ? .6 : 1);
     for (let k = 0; k < caben; k++) {
+      if (k % 32 === 31) yield;
       const x = x0 + r() * LADO, z = z0 + r() * LADO, q = r(), e = r(), gi = r(), to = r(); if (Math.abs(x) > m.medio - 30 || Math.abs(z) > m.medio - 30) continue;
       const b = m.mascara(m.bosque, x, z), rc = m.mascara(m.roca, x, z);
       if (q < (b - .15) * 1.25) { if (!medidos && libre(x, z, 5.6)) { const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .5) arb.push(x, y, z, .62 + e * .75, gi * 6.283, to); } }
@@ -273,7 +275,7 @@ export class Vegetacion {
     const n = arb.length / 6, es = Float32Array.from({ length: n }, (_, k) => medidos?.esp?.[k] ?? especie(arb[k * 6], arb[k * 6 + 2], arb[k * 6 + 5])), o = { i, j, arb, mat, roc, es, orl: medidos?.orl || [], malla: null };
     if (n) {
       const gl = this.gLam.clone(), l = new THREE.InstancedMesh(gl, this.mLam, n), M = new THREE.Matrix4(), c = new THREE.Color();
-      for (let k = 0; k < n; k++) { matriz(M, arb, k); M.elements[12] -= x0; M.elements[14] -= z0; l.setMatrixAt(k, M); l.setColorAt(k, tinte(c, arb[k * 6 + 5], es[k])); }
+      for (let k = 0; k < n; k++) { if (k % 128 === 127) yield; matriz(M, arb, k); M.elements[12] -= x0; M.elements[14] -= z0; l.setMatrixAt(k, M); l.setColorAt(k, tinte(c, arb[k * 6 + 5], es[k])); }
       gl.setAttribute('esp', new THREE.InstancedBufferAttribute(es, 1));
       l.position.set(x0, 0, z0); l.computeBoundingSphere(); l.boundingSphere.radius += 12; this.g.add(l); o.malla = l;
     }
@@ -284,7 +286,12 @@ export class Vegetacion {
     const ci = Math.floor(cam.x / LADO), cj = Math.floor(cam.z / LADO), R = Math.ceil(this.radio / LADO); let faltan = [];
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const d = Math.hypot(a, b); if (d * LADO > this.radio) continue; const k = (ci + a) * 1000 + cj + b; if (!this.teselas.has(k)) faltan.push([d, k, ci + a, cj + b]); }
     faltan.sort((a, b) => a[0] - b[0]);
-    for (const [, k, i, j] of faltan.slice(0, cupo)) { this.teselas.set(k, this.#tesela(i, j)); this.puestas++; if (Math.hypot(i - ci, j - cj) < 2) this.ult.x = 1e9; }
+    const fin = performance.now() + SIEMBRA, lejos = (o) => Math.hypot(o.i - ci, o.j - cj) * LADO > this.radio + LADO; if (this.obra && lejos(this.obra)) this.obra = null;
+    for (let n = 0; n < cupo; n++) { // con cupo de una, a ratos de SIEMBRA ms: entera son decenas de milisegundos y daría un tirón
+      if (!this.obra) { const f = faltan.find(f => !this.teselas.has(f[1])); if (!f) break; const [, k, i, j] = f; this.obra = { k, i, j, pasos: this.#tesela(i, j) }; }
+      const { k, i, j, pasos } = this.obra; let r; do r = pasos.next(); while (!r.done && (cupo > 1 || performance.now() < fin)); if (!r.done) break;
+      this.obra = null; this.teselas.set(k, r.value); this.puestas++; if (Math.hypot(i - ci, j - cj) < 2) this.ult.x = 1e9;
+    }
     if (Math.hypot(cam.x - this.ult.x, cam.z - this.ult.z) > 12) {
       for (const [k, t] of this.teselas) if (Math.hypot(t.i - ci, t.j - cj) * LADO > this.radio + 2 * LADO) { if (t.malla) { this.g.remove(t.malla); t.malla.geometry.dispose(); for (const o of [t.malla, t.enSol, t.enAlto]) o?.dispose(); } this.teselas.delete(k); }
       this.#cerca(cam, ci, cj);

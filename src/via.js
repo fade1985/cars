@@ -1,6 +1,7 @@
 // Calzada, quitamiedos, señales, meta y pueblos.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { movil } from './ligero.js';
 import { azar, enPuente, riel, tablero } from './mundo.js';
 import { enCalle, enPueblo, metido } from './asentar.js';
 import { margenEn } from './margenes.js';
@@ -72,7 +73,7 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx);
       if (v.medido) { g.setAttribute('trazo', new THREE.Float32BufferAttribute(trazo, 4)); g.setAttribute('tinta', new THREE.Float32BufferAttribute(tinta, 4)); }
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; grupo.add(m); const A = { p: [], n: [], v: [], i: [], t: [] }; // los arcenes de los dos lados, en una sola malla
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if (movil) m.userData.hasta = 1200; grupo.add(m); const A = { p: [], n: [], v: [], i: [], t: [] }; // los arcenes de los dos lados, en una sola malla
       for (const l of [-1, 1]) { // arcén de tierra con el mismo material que el terreno
         if (ini && a === ini) { let k = a; while (k < b && Math.min(...mundo.cerca(v.x[k], v.z[k], 30).filter(p => p.v !== v).map(p => p.d), 99) < 11) k++; desde = k; } else desde = a;
         const ap = [], an = [], av = [], ai = [], at = [];
@@ -218,7 +219,7 @@ export function crearPueblos(mundo, grupo) {
     const g = new THREE.BufferGeometry(), t = new THREE.BufferGeometry(), F = (l, n) => new THREE.Float32BufferAttribute(l, n);
     g.setAttribute('position', F(B.p, 3)); g.setAttribute('uv', F(B.u, 2)); g.setAttribute('normal', F(B.n, 3)); g.setAttribute('color', F(B.c, 3));
     t.setAttribute('position', F(B.tp, 3)); t.setAttribute('uv', F(B.tu, 2)); t.setAttribute('normal', F(B.tn, 3));
-    for (const m of [new THREE.Mesh(g, mm), new THREE.Mesh(t, mt)]) { m.castShadow = m.receiveShadow = true; grupo.add(m); }
+    for (const m of [new THREE.Mesh(g, mm), new THREE.Mesh(t, mt)]) { m.castShadow = m.receiveShadow = true; if (movil) m.userData.hasta = 2200; grupo.add(m); }
   }
 }
 

@@ -2,9 +2,9 @@
 // Crecen hacia los mismos racimos que el árbol sencillo de vegetacion.js, así que tienen la misma silueta y de uno a otro se pasa fundiéndolos.
 import * as THREE from 'three';
 import { fase } from './suave.js';
+import { movil } from './ligero.js';
 
 export const ojo = { value: new THREE.Vector3(1e9, 0, 0) }; // desde dónde se miden los niveles de detalle: el punto que sigue la cámara
-const movil = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const LEJOS = movil ? 22 : 52, CUPO = movil ? 40 : 120; // metros hasta los que hay árboles con ramas y cuántos puede haber alrededor
 export const detalle = { value: new THREE.Vector2(LEJOS * .72, LEJOS) }; // metros entre los que las ramas dejan paso al árbol sencillo
 let meta = LEJOS;

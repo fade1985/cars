@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { enCalle } from './asentar.js';
 import { usarGravilla, usarCampo } from './firmes.js';
 import { NIEVE_PARS, usarNieve } from './nieve.js';
+import { movil } from './ligero.js';
 const SEG = 50, NIVELES = [2000, 1000, 500, 250, 125]; // lado de las teselas en metros
+const OBRA = 2; // ms por fotograma para levantar teselas
+const PARTIR = movil ? [.7, .42] : [.95, .55]; // a cuántos lados de distancia se parte una tesela en otras más finas; la segunda, para pasar a la última
 
 export class Terreno {
   constructor(mundo, grupo, suelo, ruido) {
-    this.m = mundo; this.g = grupo; this.nodos = new Map(); this.cola = []; this.turno = 0;
+    this.m = mundo; this.g = grupo; this.nodos = new Map(); this.cola = []; this.turno = 0; this.obra = null; // obra: la tesela a medio levantar
     const tr = new Uint8Array(mundo.nm * mundo.nm * 4);
     for (let i = 0; i < mundo.nm * mundo.nm; i++) { tr[i * 4] = mundo.bosque[i]; tr[i * 4 + 1] = mundo.roca[i]; tr[i * 4 + 3] = 255; }
     const mascara = new THREE.DataTexture(tr, mundo.nm, mundo.nm); mascara.magFilter = mascara.minFilter = THREE.LinearFilter; mascara.needsUpdate = true;
@@ -104,18 +107,18 @@ export class Terreno {
     if (r * l === o.lado) for (let i = 0; i < r; i++) for (let j = 0; j < r; j++) h.push(this.#nodo(o.niv + 1, o.x + i * l, o.z + j * l));
     return o.hijos = h;
   }
-  #construir(o) {
+  *#construir(o) { // cede el paso tras cada fila, para levantarla entre varios fotogramas
     const n = SEG + 1, paso = o.lado / SEG, tot = n * n, pos = new Float32Array((tot + SEG * 4) * 3), nor = new Float32Array(pos.length), via = new Float32Array(tot + SEG * 4);
     const h = new Float32Array((n + 2) * (n + 2)), m = this.m;
-    for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) { const x = o.x + (i - 1) * paso, z = o.z + (j - 1) * paso; h[j * (n + 2) + i] = m.altura(x, z, paso) - (m.medida && paso < 3 && !m.enAtajo(x, z, .6) && enCalle(m, x, z) === 2 ? .3 : 0); } // bajo los suelos pavimentados, hundido para que no asome
+    for (let j = 0; j < n + 2; j++) { yield; for (let i = 0; i < n + 2; i++) { const x = o.x + (i - 1) * paso, z = o.z + (j - 1) * paso; h[j * (n + 2) + i] = m.altura(x, z, paso) - (m.medida && paso < 3 && !m.enAtajo(x, z, .6) && enCalle(m, x, z) === 2 ? .3 : 0); } } // bajo los suelos pavimentados, hundido para que no asome
     let a = 1e9, b = -1e9;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) { yield; for (let i = 0; i < n; i++) {
       const q = (j + 1) * (n + 2) + i + 1, k = j * n + i, y = h[q]; a = Math.min(a, y); b = Math.max(b, y);
       pos[k * 3] = i * paso; pos[k * 3 + 1] = y; pos[k * 3 + 2] = j * paso;
       const nx = h[q - 1] - h[q + 1], nz = h[q - n - 2] - h[q + n + 2], l = Math.hypot(nx, 2 * paso, nz);
       nor[k * 3] = nx / l; nor[k * 3 + 1] = 2 * paso / l; nor[k * 3 + 2] = nz / l;
       if (paso < 7) { let d = 99; for (const p of m.cerca(o.x + i * paso, o.z + j * paso, 12)) d = Math.min(d, p.d - p.m); d = Math.min(d, (m.enAtajo(o.x + i * paso, o.z + j * paso, 2)?.fuera ?? 99) + .3); via[k] = Math.max(0, 1 - Math.max(0, d - .2) / (m.medida ? 2 : 3)); }
-    }
+    } }
     this.borde.forEach((q, k) => { const t = (tot + k) * 3; for (let c = 0; c < 3; c++) { pos[t + c] = pos[q * 3 + c]; nor[t + c] = nor[q * 3 + c]; } pos[t + 1] -= paso * 1.2 + .5; });
     const g = new THREE.BufferGeometry(); g.setIndex(this.idx);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('via', new THREE.BufferAttribute(via, 1));
@@ -125,7 +128,7 @@ export class Terreno {
   #elegir(o, c) {
     o.uso = this.turno;
     const dx = Math.max(o.x - c.x, 0, c.x - o.x - o.lado), dz = Math.max(o.z - c.z, 0, c.z - o.z - o.lado), d = Math.hypot(dx, dz, Math.max(0, Math.abs(c.y - o.y) - o.lado * .3));
-    if (o.niv < NIVELES.length - 1 && d < o.lado * (o.niv === 3 ? .55 : .95)) {
+    if (o.niv < NIVELES.length - 1 && d < o.lado * PARTIR[+(o.niv === 3)]) {
       const h = this.#hijos(o); let listo = true;
       for (const q of h) { q.uso = this.turno; if (!q.malla) { listo = false; this.cola.push([d + q.niv, q]); } }
       if (listo) { for (const q of h) this.#elegir(q, c); return; }
@@ -139,7 +142,11 @@ export class Terreno {
     for (const o of antes) if (o.malla) o.malla.visible = false;
     for (const o of this.visibles) o.malla.visible = true;
     this.cola.sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < cupo && i < this.cola.length; i++) if (!this.cola[i][1].malla) this.#construir(this.cola[i][1]);
+    const fin = performance.now() + OBRA;
+    for (let n = 0; n < cupo; n++) { // con cupo de una, a ratos de OBRA ms; si no, enteras
+      if (!this.obra) { const c = this.cola.find(c => !c[1].malla); if (!c) break; this.obra = this.#construir(c[1]); }
+      let r; do r = this.obra.next(); while (!r.done && (cupo > 1 || performance.now() < fin)); if (!r.done) break; this.obra = null;
+    }
     if (this.turno % 120 === 0 && this.nodos.size > 900) for (const [, o] of this.nodos) if (o.malla && this.turno - o.uso > 1200) { this.g.remove(o.malla); o.malla.geometry.dispose(); o.malla = null; }
     return this.cola.length;
   }
@@ -150,5 +157,15 @@ export function crearHorizonte(mundo, mapa) {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(Math.abs(x), Math.abs(z)); p.setY(i, mundo.hLejos[i] - (d < mundo.medio - paso ? 90 : d < mundo.medio + 1 ? 6 : 0)); }
   g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: mapa, roughness: 1, envMapIntensity: .35, color: 0xa9ad98 }));
+  // a trozos, para dibujar solo los que se ven, y sin lo que queda enterrado bajo el terreno; en el móvil, con la mitad de puntos por lado
+  const todo = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ map: mapa, roughness: 1, envMapIntensity: .35, color: 0xa9ad98 }), salto = movil ? 2 : 1, T = 64, v = new THREE.Vector3(), metido = (q) => Math.max(Math.abs(p.getX(q)), Math.abs(p.getZ(q))) < mundo.medio - paso * 2;
+  for (let J = 0; J < n - 1; J += T) for (let I = 0; I < n - 1; I += T) {
+    const idx = [], caja = new THREE.Box3();
+    for (let j = J; j < Math.min(n - 1, J + T); j += salto) for (let i = I; i < Math.min(n - 1, I + T); i += salto) {
+      const e = Math.min(n - 1, i + salto), f = Math.min(n - 1, j + salto), a = j * n + i, b = f * n + i, c = f * n + e, d = j * n + e; if ([a, b, c, d].every(metido)) continue;
+      idx.push(a, b, d, b, c, d); for (const q of [a, b, c, d]) caja.expandByPoint(v.fromBufferAttribute(p, q));
+    }
+    if (!idx.length) continue; const t = new THREE.BufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(idx); t.boundingBox = caja; t.boundingSphere = caja.getBoundingSphere(new THREE.Sphere()); todo.add(new THREE.Mesh(t, mat));
+  }
+  return todo;
 }

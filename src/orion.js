@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { montar } from './coche.js';
+import { movil, soloSombra } from './ligero.js';
 
 const LEJOS = 25, PLATA = new THREE.Color(0xa4abb0); // m a los que entra la carrocería sencilla, y color de la textura
 export const M = (color, roughness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...o });
@@ -13,7 +14,7 @@ export const caj = (w, h, d, x, y, z, r = 0, gx = 0) => { const g = r ? new Roun
 // También sirve para el Civic (src/civic.js), que da su interior y sus medidas
 export function crearDeFotos(escena, { dentro = () => {}, plata = PLATA, relieve = THREE.ObjectSpaceNormalMap, ...medidas } = {}) { // `relieve`: respecto a qué van las normales de su textura
   const raiz = new THREE.Group(), caja = new THREE.Group(), mats = {}; raiz.add(caja); escena.traverse((o) => { if (o.isMesh) mats[o.material.name] = o.material; });
-  if (matchMedia('(pointer: coarse)').matches && mats.chapa.map?.image.width > 2048) { // en el móvil, la textura de 4096 ocupa demasiado
+  if (movil && mats.chapa.map?.image.width > 2048) { // en el móvil, la textura de 4096 ocupa demasiado
     const { map } = mats.chapa, c = document.createElement('canvas'); c.width = c.height = 2048; c.getContext('2d').drawImage(map.image, 0, 0, 2048, 2048); map.image.close?.(); map.source = new THREE.Source(c); map.needsUpdate = true;
   }
   // la chapa lleva barniz encima; las ópticas, cristal
@@ -26,6 +27,7 @@ export function crearDeFotos(escena, { dentro = () => {}, plata = PLATA, relieve
   const vestir = (g) => { g.traverse((o) => { if (!o.isMesh) return; const n = o.material.name; o.material = mats[n]; o.castShadow = !['vidrio', 'rotulos', 'forro'].includes(n); o.receiveShadow = n !== 'vidrio'; o.renderOrder = n === 'vidrio' ? 2 : 0; }); return g; };
   const piezas = vestir(escena.getObjectByName('caja')), rueda = vestir(escena.getObjectByName('rueda_dd')); rueda.position.set(0, 0, 0);
   // de lejos, los triángulos de la carrocería buena no llegan a un píxel y las molduras centellean: se cambia por una sencilla
+  if (movil) { caja.add(soloSombra(piezas.getObjectByName('lejos'))); for (const n of ['carroceria', 'lejos']) piezas.getObjectByName(n).traverse(o => { o.castShadow = false; }); } // y en el móvil esa da también la sombra de cerca
   const lod = new THREE.LOD(); lod.addLevel(piezas.getObjectByName('carroceria'), 0); lod.addLevel(piezas.getObjectByName('lejos'), LEJOS, .1); caja.add(lod, ...piezas.children); dentro(caja);
 
   const coche = montar(raiz, caja, mats, { modelo: rueda, ...medidas });

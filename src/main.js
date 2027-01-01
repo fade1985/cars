@@ -24,7 +24,8 @@ import { crearMovil } from './movil.js';
 import { Sonido } from './sonido.js';
 import { ruido } from './texturas.js';
 import { Maqueta, VISTAS, agujero } from './maqueta.js';
-import { crearRitmo } from './ritmo.js';
+import { crearRitmo, crearVigia } from './ritmo.js';
+import { movil } from './ligero.js';
 import { recortar, Lejania } from './recorte.js';
 import { crearRastro } from './rastro.js';
 import { guiar, proximaFrenada, situar } from './piloto.js';
@@ -33,7 +34,7 @@ import { crearMenu, crearHud, cartel, carga, crono, marcas, km, estacion } from 
 
 const $ = (i) => document.getElementById(i);
 const J = { estado: 'menu', ruta: null, s: 0, t: 0, cuenta: 0, camara: 0, lado: .47, por: null }; // lado: carril derecho, en partes de la media calzada; por: el atajo por el que va, { v, s }
-const movil = matchMedia('(pointer: coarse)').matches, SOMBRA = 90, SOMBRA_CERCA = movil ? 90 : 56, MAPA_SOMBRA = movil ? 2048 : 4096, CAMARAS = [...VISTAS.map(v => v.nombre), 'Desde atrás', 'Desde dentro'], nombreVista = () => CAMARAS[J.camara];
+const SOMBRA = 90, SOMBRA_CERCA = movil ? 90 : 56, MAPA_SOMBRA = movil ? 2048 : 4096, CAMARAS = [...VISTAS.map(v => v.nombre), 'Desde atrás', 'Desde dentro'], nombreVista = () => CAMARAS[J.camara];
 const TRASERA = VISTAS.length; // «Desde atrás»: con ella se empieza siempre
 const espera = () => new Promise(r => setTimeout(r));
 
@@ -96,7 +97,7 @@ async function arrancar() {
 
   // Deja la ruta lista y cargada, con el coche en el punto s
   async function preparar(r, s, lado) {
-    esc.add(coche.raiz); J.ruta = r; J.t = 0; if (a30) { a30 = false; toca = crearRitmo(60); } lento = 1 / 60; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
+    esc.add(coche.raiz); J.ruta = r; J.t = 0; if (frenado) { frenado = false; toca = crearRitmo(60); } vigia.olvidar(); lento = 1 / 60; estado('cargando'); carga(.05, 'Preparando la carretera…'); await espera();
     if (!r.zona.escena) { let n = 0; try { await montar(r.zona, () => carga(++n / 5 * .5)); } catch (e) { console.error(e); carga(1); estado('menu'); dev?.cerrar(); cartel('Sin carretera', 'No se han podido cargar los datos de esta ruta. Comprueba la conexión y vuelve a intentarlo.', [['Volver', () => {}]]); return false; } }
     if (mundo !== r.zona.mundo) activar(r.zona); ponerEstacion(carrera.corre && carrera.cielo || estacion.modo); ventisca.limpiar();
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
@@ -202,14 +203,14 @@ async function arrancar() {
     else if (J.estado === 'marcha') { J.t = carrera.corre ? Math.max(0, -carrera.falta()) : J.t + dt; if (J.trasSalida > 0 && (J.trasSalida -= dt) <= 0) $('cuenta').hidden = true; if (J.salida > 0) parar(dt, .6); else fis.avanzar(dt, mando); seguirRuta(dt); if (J.estado === 'marcha' && !(J.salida > 0)) avisar(); }
     else if (J.estado === 'meta') parar(dt, .7);
   }
-  let toca = crearRitmo(60), a30 = false; const MINIMO = movil ? 1 : .8; let ult = performance.now(), lento = 0, tAgua = 0;
+  let toca = crearRitmo(60), frenado = false; const vigia = crearVigia(), MINIMO = movil ? 1 : .8; let ult = performance.now(), lento = 0, tAgua = 0;
   function cuadro(ahora) {
     requestAnimationFrame(cuadro); if (!toca(ahora)) return; const real = (ahora - ult) / 1000; ult = ahora; const dt = Math.min(.05, Math.max(0, real)), activo = ['cuenta', 'marcha', 'meta'].includes(J.estado);
     son.actualizar(fis, activo); const leido = ctl.leer(), mando = J.mando ? J.mando() : carrera.corre && !$('cartel').hidden ? QUIETO : leido; if (J.estado === 'garaje') { sinNubes(); sinLejanas(); sinReflejo(); garaje.dibujar(dt); } if (J.estado === 'volar') dibujar(dt); if (!activo) return;
     mover(dt, mando); dibujar(dt);
-    lento = lento * .97 + Math.min(real, 1 / 15) * .03; if (lento > 1 / (movil && pr > MINIMO ? 50 : 38) && J.t > 3) { // si va justo, baja la resolución; y si en el móvil no basta, mejor 30 fps fijos que saltos entre 30 y 60
-      if (pr > MINIMO) { pr = Math.max(MINIMO, pr * .85); lento = 1 / 60; medir(); } else if (movil && !a30) { a30 = true; toca = crearRitmo(30); } // hasta la próxima salida
-    }
+    if (movil) { // si llegan tarde muchos fotogramas, baja la resolución; y si no basta, mejor menos fps pero siempre iguales, hasta la próxima salida
+      if (J.t <= 2) vigia.olvidar(); else if (vigia(real * 1000, toca.toca())) { if (pr > MINIMO) { pr = Math.max(MINIMO, pr * .85); medir(); } else if (toca.frenar()) frenado = true; }
+    } else { lento = lento * .97 + Math.min(real, 1 / 15) * .03; if (lento > 1 / 38 && J.t > 3 && pr > MINIMO) { pr = Math.max(MINIMO, pr * .85); lento = 1 / 60; medir(); } }
   }
   function dibujar(dt) {
     const f = fis.vista(); // posición suavizada, solo para dibujar

@@ -3,14 +3,16 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { fase } from './suave.js';
+import { movil } from './ligero.js';
 
 export const BRILLO = .2, FUERZA = .5, MIN = .75, MAX = 1.45; // brillo medio que se busca, qué parte de la diferencia se corrige (1, toda) y topes
 export const AL_SOL = 2.4, A_LA_SOMBRA = 1.1; // por segundo: deslumbrarse se pasa antes que acostumbrarse a lo oscuro
 const ANCHO = 32, ALTO = 18; // puntos que se miran
+const CADA = movil ? 4 : 1; // se mide uno de cada tantos fotogramas
 
 export class PaseExposicion extends Pass {
   constructor() {
-    super(); this.needsSwap = false; this.rts = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+    super(); this.needsSwap = false; this.falta = 0; this.dt = 0; this.rts = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
     this.valor = { value: this.rts[0].texture }; // uniforme para quien la aplique
     this.mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { imagen: { value: null }, previa: { value: null }, dt: { value: 0 }, corte: { value: 1 }, fase }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
       // cuenta más el centro y algo menos lo de arriba: manda la carretera, no el cielo
@@ -24,8 +26,9 @@ export class PaseExposicion extends Pass {
     this.lienzo = new FullScreenQuad(this.mat);
   }
   // corte: la cámara ha saltado a otro sitio, así que no hay nada a lo que acostumbrarse
-  preparar(dt, corte) { this.mat.uniforms.dt.value = dt; this.mat.uniforms.corte.value = +corte; }
+  preparar(dt, corte) { this.dt += dt; if (corte) this.falta = 0; this.mat.uniforms.dt.value = this.dt; this.mat.uniforms.corte.value = +corte; }
   render(gl, _, origen) {
+    if (this.falta-- > 0) return; this.falta = CADA - 1; this.dt = 0;
     const u = this.mat.uniforms; u.imagen.value = origen.texture; u.previa.value = this.rts[0].texture;
     gl.setRenderTarget(this.rts[1]); this.lienzo.render(gl); this.rts.reverse(); this.valor.value = this.rts[0].texture;
   }
