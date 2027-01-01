@@ -1,6 +1,6 @@
 # Medir una ruta
 
-Cómo se copia una carretera real: curvas, anchura, altitud, peraltes, cunetas y taludes. Es el método de El Puente a San Miguel y el que hay que usar en las siguientes. Primero la forma; las texturas y el decorado van después.
+Cómo se copia una carretera real: curvas, anchura, altitud, peraltes, cunetas y taludes. Es el método de El Puente a San Miguel y el que hay que usar en las siguientes. Primero la forma; las texturas y el decorado van después. El orden de trabajo y los errores que hay que evitar están en [plan-ruta-nueva.md](plan-ruta-nueva.md).
 
 ## De dónde sale cada cosa
 
