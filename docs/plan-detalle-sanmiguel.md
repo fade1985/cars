@@ -22,7 +22,7 @@ Los edificios son los que hay ahora en el juego; con el láser y las fotos puede
 | [x] | 9. Subida | 660–1470 | 5 | `src/monte.js` |
 | [x] | 10. Robledal y Monte | 3030–3185 y 3735–4230 | 1 | `src/monte.js` |
 | [x] | 11. Repaso de El Puente y Riego | 0–360 y 3185–3735 | — | `src/elpuente.js`, `src/riego.js` |
-| [ ] | 12. Recorrido final | toda | — | — |
+| [x] | 12. Recorrido final | toda | — | — |
 
 El reparto de edificios entre tramos del mismo pueblo es aproximado: algunos no tienen un metro claro.
 
