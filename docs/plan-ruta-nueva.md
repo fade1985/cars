@@ -1,6 +1,6 @@
 # Plan para una ruta nueva
 
-Orden de trabajo para que salga bien a la primera. Recoge lo aprendido en El Puente a San Miguel. Los comandos y los detalles están en [medir-una-ruta.md](medir-una-ruta.md).
+Orden de trabajo para que salga bien a la primera. Recoge lo aprendido en El Puente a San Miguel. Los comandos y los detalles están en [medir-una-ruta.md](medir-una-ruta.md). Lo que falta de esa ruta, por tramos, está en [plan-detalle-sanmiguel.md](plan-detalle-sanmiguel.md).
 
 **La regla principal: medir antes de colocar.** Casi todo lo que hubo que rehacer se había puesto a ojo y se comparó después.
 
