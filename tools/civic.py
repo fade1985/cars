@@ -5,10 +5,11 @@
 De Tripo sale una sola malla de 487.000 triángulos, con todo pegado, en forma de cuña (el morro, 27 cm más estrecho que la zaga)
 y con los reflejos de las fotos pintados en la chapa. Aquí se corrige la forma, se recortan ruedas, lunas, faros y pilotos por el
 contorno medido, se aligera y se repinta. Lo que la malla aligerada pierde de relieve va en la textura de normales, como diferencia: src/orion.js la suma. Se puede repetir: siempre parte del original.
+La chapa de esa malla no llega al juego: `chapa_nueva` la cambia por paneles lisos con sus juntas y aristas. De ella quedan parrillas, bajos y soportes.
 Medidas en metros: x a la derecha, y arriba, el morro mira a -z. Los contornos están tomados con el coche ya sin cuña pero antes de
 `encajar`, que lo estira a la batalla real. En el canal rojo de la textura de metal y rugosidad va la máscara que lee src/orion.js.
 """
-import io, json, subprocess
+import io, json, subprocess, sys
 from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -278,6 +279,13 @@ def goma(r=.310, llanta=.207, ancho=.205):  # neumático torneado; hacia +x, la 
     a, b, c = P[I].transpose(1, 0, 2); mal = (np.cross(b - a, c - a) * Q[I[:, 0]]).sum(1) < 0; I[mal] = I[mal][:, ::-1]; return P, Q, I
 
 
+def chapa_nueva():  # cambia la chapa de Tripo, llena de bultos, por paneles lisos medidos sobre ella (tools/civic_chapa)
+    py = lambda n: subprocess.Popen([sys.executable, str(RAIZ / 'tools/civic_chapa' / n)], cwd=RAIZ)
+    for tanda in (['vistas.py'], ['curvas.py'], ['paneles1.py', 'paneles2.py', 'paneles3.py'], ['montar.py']):
+        if any([p.wait() for p in [py(n) for n in tanda]]): raise SystemExit(f'falla {tanda}')
+    for f in (RAIZ / 'tools/cache/civic').glob('pz*.pkl'): f.unlink()  # casi un giga que ya no hace falta
+
+
 def main():
     P, Q, U, I0, color = leer(RAIZ / 'modelos/civic_tripo.glb'); P, Q = sin_cuna(P, Q); I = I0; honda = hondura(P, Q, I); zona = zonas(P, Q); x, y, z = P.T; ax = np.abs(x)
     lisa = (ax < .5) & (z > -1.95) & (z < -1.41) & (Q[:, 1] > .5)  # en el capó, dos bandas de reflejos de las fotos hechas relieve
@@ -332,7 +340,8 @@ def main():
     pl = [placa(P, Q, .447, .536, .116, True, .008), placa(P, Q, .775, .520, .105, False)]; hijos.append(g.nodo('rotulos', [g.prim('rotulos', encajar(p), n, i, u) for p, n, u, i in pl]))
     Pg, Qg, Ig = goma(); fondo = np.array([[-.02, 0, 0]] + [[-.02, .2 * np.cos(a), .2 * np.sin(a)] for a in np.linspace(0, 2 * np.pi, 25)]); If = np.array([(0, i, i + 1) for i in range(1, 25)])
     rueda = g.nodo('rueda_dd', [g.prim('goma', Pg, Qg, Ig), g.prim('negro', fondo, np.tile([1., 0, 0], (26, 1)), If), g.prim('tapacubos', w[:, :3], w[:, 3:6], R, w[:, 6:8])])
-    destino = RAIZ / 'public/datos/civic.glb'; g.guardar(destino, [g.nodo('caja', hijos=hijos), rueda]); print(destino.name, destino.stat().st_size // 1024, 'KB')
+    cache = RAIZ / 'tools/cache/civic'; cache.mkdir(parents=True, exist_ok=True); [f.unlink() for f in cache.glob('*.pkl')]  # lo medido otras veces no vale si cambian los contornos
+    g.guardar(cache / 'base.glb', [g.nodo('caja', hijos=hijos), rueda]); chapa_nueva()
 
 
 if __name__ == '__main__': main()

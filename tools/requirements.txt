@@ -3,6 +3,7 @@ scipy
 requests
 pyarrow
 shapely
+meshpy
 pyproj
 rasterio
 pillow
