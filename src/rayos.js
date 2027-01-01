@@ -27,10 +27,10 @@ export class PaseRayos extends Pass {
         gl_FragColor = vec4((1. - .75 * smoothstep(200., 3000., z)) * s * 1.5 * l / ${PASOS.toFixed(1)} * ${TURBIO} * fase * solEntreNubes((ojo + rd * min(l, 40.)).xz), 0., 0., 1.);
       }`);
     this.suma = pase({ imagen: { value: null }, luz: { value: this.rt.texture }, fondo: { value: fondo }, px: { value: new THREE.Vector2() }, tono: { value: new THREE.Color() } }, /* glsl */`uniform sampler2D imagen; uniform highp sampler2D luz, fondo; uniform vec2 px; uniform vec3 tono;
-      void main(){ vec4 c = texture2D(imagen, u); float z = c.a, s = 0., k = 0.; // en el alfa, la distancia a toda resolución: sin ella, los bordes del coche salen dentados; suaviza el grano sin que la luz del fondo se derrame sobre lo que está delante
+      void main(){ vec4 c = texture2D(imagen, u); float z = abs(c.a), s = 0., k = 0.; // en el alfa, la distancia a toda resolución: sin ella, los bordes del coche salen dentados; suaviza el grano sin que la luz del fondo se derrame sobre lo que está delante
         for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { vec2 q = u + (vec2(float(i), float(j)) - 1.5) * px; float w = 1e-3 + max(0., 1. - abs(texture2D(fondo, q).g - z) / (.4 + z * .12)); s += texture2D(luz, q).r * w; k += w; }
         s /= k; s *= 2.5 / (1. + 6.5 * s); // el rayo flojo dentro del bosque se nota, y el velo de los claros no lo tapa todo
-        gl_FragColor = vec4(c.rgb * (1. - .35 * min(s, 1.)) + tono * s, 1.); }`);
+        gl_FragColor = vec4(c.rgb * (1. - .35 * min(s, 1.)) + tono * s, c.a); }`);
     this.lienzo = new FullScreenQuad(this.marcha);
   }
   preparar(suelo) { // altura del suelo: el aire turbio está pegado a él

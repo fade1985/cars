@@ -9,6 +9,7 @@ import { PaseEstela } from './estela.js';
 import { PaseResplandor } from './resplandor.js';
 import { PaseHaz } from './efectos.js';
 import { PaseRayos } from './rayos.js';
+import { PaseSuave, fase } from './suave.js';
 import { nieve } from './nieve.js';
 import { ocaso } from './cielo.js';
 
@@ -27,12 +28,12 @@ let clave = 0;
 export function perforable(mat) {
   const antes = mat.onBeforeCompile, k = 'perforable' + clave++;
   mat.onBeforeCompile = (s, r) => {
-    antes.call(mat, s, r); s.uniforms.agujero = agujero;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 agujero;')
+    antes.call(mat, s, r); s.uniforms.agujero = agujero; s.uniforms.fase = fase;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 agujero; uniform float fase;')
       .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
         if (agujero.z > 0. && gl_FragCoord.z < agujero.w) {
           float lejosDe = length(gl_FragCoord.xy - agujero.xy) / agujero.z;
-          if (lejosDe < .65 + .35 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;
+          if (lejosDe < .65 + .35 * fract(fase + 52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;
         }`);
   };
   mat.customProgramCacheKey = () => k;
@@ -63,11 +64,12 @@ export class Maqueta {
   constructor(gl, esc, cam, mundo, simple) {
     Object.assign(this, { gl, esc, cam, m: mundo, simple });
     this.foco = new THREE.Vector3(); this.reinicia = true; this.arrastre = { giro: 0, alza: 0, activo: false };
-    this.comp = new EffectComposer(gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: simple ? 0 : 4, depthTexture: simple ? null : new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }));
+    this.comp = new EffectComposer(gl, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }));
     this.comp.addPass(new RenderPass(esc, cam));
     if (!simple) this.comp.addPass(this.contacto = new PaseContacto(cam)); // en el móvil no hay sombra de contacto, estela ni resplandor
     if (!simple) this.comp.addPass(this.haz = new PaseHaz(cam, this.contacto.rt.texture)); // solo con nieve
     if (!simple) this.comp.addPass(this.rayos = new PaseRayos(cam, this.contacto.rt.texture)); // solo al atardecer
+    this.comp.addPass(this.suave = new PaseSuave(cam, simple)); // después de lo que depende de la distancia y antes de emborronar por el movimiento
     if (!simple) this.comp.addPass(this.estela = new PaseEstela(cam, this.contacto.rt.texture));
     if (!simple) this.comp.addPass(this.resplandor = new PaseResplandor());
     this.h = new ShaderPass(desenfoque(1, 0));
@@ -114,6 +116,6 @@ export class Maqueta {
   // Compila los materiales de la escena sin parar el juego. Three guarda un programa distinto según se pinte en la pantalla o en un búfer: hay que pedirlos para el búfer, que es donde se dibuja
   precompilar() { const { gl, esc, cam, comp } = this; gl.setRenderTarget(comp.readBuffer); try { return gl.compileAsync(esc, cam); } finally { gl.setRenderTarget(null); } }
   // coche: su matriz en las vistas desde dentro o desde atrás, donde el paisaje deja estela; en la maqueta, nada
-  // faros: la matriz del coche en cualquier vista, para los haces de luz
-  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche); this.haz?.preparar(faros); if (this.rayos?.fuerza) { const p = this.cam.position; this.rayos.preparar(agujero.value.z > 0 ? this.foco.y : this.m.altura(p.x, p.z)); } else if (this.rayos) this.rayos.enabled = false; this.h.enabled = this.h.uniforms.fuerza.value > 0; this.comp.render(); } // la pasada vertical queda siempre: también da el color
+  // faros: la matriz del coche en cualquier vista, para los haces de luz y para seguirlo de un fotograma a otro
+  dibujar(dt, coche = null, faros = null) { this.estela?.preparar(dt, coche); this.haz?.preparar(faros); if (this.rayos?.fuerza) { const p = this.cam.position; this.rayos.preparar(agujero.value.z > 0 ? this.foco.y : this.m.altura(p.x, p.z)); } else if (this.rayos) this.rayos.enabled = false; this.h.enabled = this.h.uniforms.fuerza.value > 0; this.suave.enabled = !!faros; if (!faros) { this.comp.render(); return; } this.suave.preparar(faros); try { this.comp.render(); } finally { this.suave.soltar(); } } // la pasada vertical queda siempre: también da el color
 }

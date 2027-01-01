@@ -42,7 +42,7 @@ El pulgar izquierdo gira deslizándose por la banda, más cuanto más lejos del 
 
 Al conducir se pone a pantalla completa. El iPhone no lo permite desde el navegador: allí hay que añadir el juego a la pantalla de inicio. En Android, instalarlo como aplicación pide que esté publicado con https.
 
-En pantalla táctil hay menos hierba y árboles, sombras a la mitad de resolución y ningún efecto de imagen. Si aun así va justo, baja la resolución y, si no basta, se queda en 30 fps fijos.
+En pantalla táctil hay menos hierba y árboles, sombras a la mitad de resolución y ningún efecto de imagen, salvo el suavizado de bordes. Si aun así va justo, baja la resolución y, si no basta, se queda en 30 fps fijos.
 
 ## Cómo está hecho
 
@@ -54,6 +54,8 @@ Three.js y Vite, sin framework ni motor de física externo.
 - `src/fisica.js`: modelo de conducción. Los ajustes del coche están en `COCHE`.
 - `src/piloto.js`: el cálculo de la próxima frenada, para la señal, y el giro con el que el coche se para solo al salirse y tras la meta. Las pruebas lo usan para recorrer las rutas.
 - `src/maqueta.js`: cámara de teleobjetivo, desenfoque suave de miniatura y ajuste final de color.
+- `src/suave.js`: suavizado de bordes, también en el móvil. La cámara tiembla menos de un píxel en cada fotograma y el resultado se promedia con los anteriores, buscando dónde estaba cada punto. En los cortes de cámara empieza de cero (`olvidar`), y lo que solo está un fotograma en cada sitio, como la nieve que levantan las ruedas, se marca con `fugaz` para que no se borre.
+- `src/ramas.js`: árboles con ramas de verdad para lo que pasa cerca (hasta 52 m; en el móvil, 22). Crecen hacia los mismos racimos de hojas que el árbol sencillo, así que la silueta no cambia, y cada nivel se funde con el siguiente. En un bosque cerrado la distancia se acorta sola para no pasar de 120 árboles.
 - `src/rastro.js`: humo, polvo, piedrecillas, chispas y huellas. `src/estela.js`: desenfoque de movimiento de las vistas «Desde atrás» y «Desde dentro»; no se aplica en el móvil ni si el sistema pide menos movimiento.
 - `src/nieve.js`: capa de nieve sobre cualquier material, rodadas, hielo y sombras con penumbra. Todo depende de un uniforme compartido, `nieve`: a 0, el escenario queda como si no existiera. La luz de cada estación está en `LUZ`, en `src/cielo.js`, y el cambio lo hace `ponerEstacion`, en `main.js`.
 - `src/lejanas.js`: la sombra del sol más allá de la de cerca (600 m) y la luz del cielo que tapan árboles y casas. Son dos mapas que solo se rehacen cada 40 m, porque ni el sol ni los árboles se mueven. En el móvil, solo el segundo, y más pequeño.

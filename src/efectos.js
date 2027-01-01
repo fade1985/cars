@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { nieve } from './nieve.js';
+import { fugaz } from './suave.js';
 
 const FAROS = [[-.60, .64, -1.86], [.60, .64, -1.86]]; // respecto al centro de gravedad del coche
 const pase = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 u;\n' + fragmentShader });
@@ -17,7 +18,7 @@ export class PaseHaz extends Pass {
           luz += s * dt * vec3(1., .83, .60) * .24; }
         gl_FragColor = vec4(luz, 1.); }`);
     this.suma = pase({ imagen: { value: null }, luz: { value: this.rt.texture }, px: { value: new THREE.Vector2() } }, /* glsl */`uniform sampler2D imagen, luz; uniform vec2 px;
-      void main(){ vec3 s = vec3(0.); for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) s += texture2D(luz, u + (vec2(float(i), float(j)) - 1.5) * px).rgb; gl_FragColor = vec4(texture2D(imagen, u).rgb + s / 16., 1.); }`);
+      void main(){ vec3 s = vec3(0.); for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) s += texture2D(luz, u + (vec2(float(i), float(j)) - 1.5) * px).rgb; vec4 c = texture2D(imagen, u); gl_FragColor = vec4(c.rgb + s / 16., c.a); }`);
     this.lienzo = new FullScreenQuad(this.luz);
   }
   preparar(coche) { // la matriz del coche en el mundo; sin ella, faros apagados
@@ -60,12 +61,12 @@ export class Espejo {
 export function crearVentisca(esc, sol) {
   const N = 2200, p = new Float32Array(N * 3), d = new Float32Array(N * 3), v = new Float32Array(N * 3), g = new THREE.BufferGeometry(), alto = { value: 720 }; let k = 0, ac = 0;
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('d', new THREE.BufferAttribute(d, 3));
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { alto, sol: { value: sol } },
+  const m = new THREE.Points(g, fugaz(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { alto, sol: { value: sol } },
     vertexShader: `attribute vec3 d; uniform float alto; uniform vec3 sol; varying vec3 v; varying float contra; void main(){ v = d; vec4 q = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * q; contra = pow(max(dot(normalize(position - cameraPosition), sol), 0.), 3.);
       float m = d.z > .5 ? d.y : d.y * (1. + (1. - d.x) * 3.5); gl_PointSize = d.x > 0. ? min(alto * .35, max(1.2, m * projectionMatrix[1][1] * alto * .5 / -q.z)) : 0.; }`,
     fragmentShader: `varying vec3 v; varying float contra; void main(){ if (v.x <= 0.) discard; vec2 c = gl_PointCoord - .5; float r = length(c) * 2.;
       vec3 col = mix(vec3(.62, .69, .84), vec3(.98, .95, .94), clamp(.55 - c.y, 0., 1.)) + vec3(.55, .36, .20) * contra;
-      float a = v.z > .5 ? smoothstep(1., .7, r) * min(1., v.x * 3.) : smoothstep(1., 0., r) * v.x * .42; if (a < .004) discard; gl_FragColor = vec4(col, a); }` }));
+      float a = v.z > .5 ? smoothstep(1., .7, r) * min(1., v.x * 3.) : smoothstep(1., 0., r) * v.x * .42; if (a < .004) discard; gl_FragColor = vec4(col, a); }` })));
   m.frustumCulled = false; m.visible = false; esc.add(m);
   return { malla: m, limpiar() { d.fill(0); ac = 0; g.attributes.d.needsUpdate = true; }, medir(h) { alto.value = h; }, actualizar(f, dt, ejes) {
     m.visible = nieve.value > 0; if (!m.visible) return;

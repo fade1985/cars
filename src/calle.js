@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar, tablero } from './mundo.js';
 import { escalones, ladoEn } from './asentar.js';
 import { perforable } from './maqueta.js';
-import { copa, tronco, NORMAL, traslucida, materialTronco } from './vegetacion.js';
+import { copa, tronco, NORMAL, traslucida, materialTronco, corteza, CELDA_HOJA } from './vegetacion.js';
+import { crecer, fundir, detalle } from './ramas.js';
 import { cartel } from './via.js';
 import { Rodal } from './recorte.js';
 import { deFirme, foto } from './firmes.js';
@@ -254,19 +255,23 @@ function coches(grupo, lista) {
 
 function arboles(grupo, hojas, lista) {
   const bolas = (sem, n, f) => { const r = azar(sem); return Array.from({ length: n }, (_, i) => f(i / (n - 1), i * 2.4, r)); };
-  const esp = {
-    platano: [copa(azar(101), bolas(31, 18, (t, a, r) => { const d = Math.sin(Math.min(1, .3 + t * .8) * 2.6) * 2.5 * (.7 + r() * .4); return [Math.cos(a) * d, 3.5 + t * 4.4, Math.sin(a) * d, 1.05 + r() * .4]; }), 15, .52, 'roble'), tronco([[0, -.5, 0, 4.4, .25, .17, .02, -.02], [0, 2.7, 0, 2.8, .13, .05, .6, .3], [0, 2.8, 0, 2.8, .13, .05, -.5, -.55], [0, 3, 0, 3, .12, .04, .1, .6], [0, 3.1, 0, 2.6, .11, .04, -.55, .4]], '#a39a83', '#bdb59b'), (t) => C.setRGB(.32 + t * .08, .47 + t * .08, .38 + t * .06)],
-    nogal: [copa(azar(102), bolas(37, 15, (t, a, r) => { const d = Math.sqrt(1 - t * .75) * 2.2 * (.6 + r() * .5); return [Math.cos(a) * d, 2.6 + t * 3.2, Math.sin(a) * d, .95 + r() * .4]; }), 16, .5, 'roble'), tronco([[0, -.5, 0, 3.2, .22, .15, .05, .03], [0, 1.9, 0, 2.4, .13, .05, .7, .3], [0, 1.8, 0, 2.4, .13, .05, -.6, -.6], [0, 2.2, 0, 2.6, .1, .04, .1, .6]], '#574c40', '#6d6152'), (t) => C.setRGB(.36 + t * .16, .46 + t * .1, .36 + t * .08)],
-    chopo: [copa(azar(103), bolas(41, 17, (t, a, r) => { const d = (1.25 - t * .85) * (.6 + r() * .5); return [Math.cos(a) * d, 2 + t * 8.4, Math.sin(a) * d, .8 + r() * .35]; }), 17, .42, 'mata'), tronco([[0, -.6, 0, 9.5, .18, .05, .01, .01], [0, 2.4, 0, 2.2, .07, .03, .5, .2], [0, 3.6, 0, 2.2, .07, .03, -.4, -.4]], '#6f6a5a', '#8b8672'), (t) => C.setRGB(.38 + t * .16, .52 + t * .1, .42 + t * .1)],
-    conifera: [copa(azar(104), bolas(43, 22, (t, a, r) => { const d = (2 - t * 1.95) * (.7 + r() * .4); return [Math.cos(a) * d, 1.3 + t * 8, Math.sin(a) * d, 1.05 - t * .55 + r() * .12]; }), 19, .5, 'pino', { aplasta: .6, sombra: .34 }), tronco([[0, -.5, 0, 9.4, .2, .04, 0, 0]], '#4d4035', '#5c4c3f'), (t) => C.setRGB(.38 + t * .1, .56 + t * .1, .46)],
-    ciruelo: [copa(azar(105), bolas(47, 12, (t, a, r) => { const d = Math.sqrt(1 - t * .7) * 1.5 * (.6 + r() * .5); return [Math.cos(a) * d, 2 + t * 2.3, Math.sin(a) * d, .7 + r() * .3]; }), 24, .36, 'mata'), tronco([[0, -.4, 0, 2.4, .12, .08, .03, 0], [0, 1.5, 0, 1.6, .07, .03, .6, .3], [0, 1.5, 0, 1.6, .07, .03, -.6, -.4]], '#3d2f2c', '#4a3835'), (t) => C.setRGB(.30 + t * .06, .055, .42)],
+  const esp = { // de cada uno: copa y tronco sencillos, color y, si los tiene, cómo son sus ramas de cerca (ramas.js)
+    platano: [copa(azar(101), bolas(31, 18, (t, a, r) => { const d = Math.sin(Math.min(1, .3 + t * .8) * 2.6) * 2.5 * (.7 + r() * .4); return [Math.cos(a) * d, 3.5 + t * 4.4, Math.sin(a) * d, 1.05 + r() * .4]; }), 15, .52, 'roble'), tronco([[0, -.5, 0, 4.4, .25, .17, .02, -.02], [0, 2.7, 0, 2.8, .13, .05, .6, .3], [0, 2.8, 0, 2.8, .13, .05, -.5, -.55], [0, 3, 0, 3, .12, .04, .1, .6], [0, 3.1, 0, 2.6, .11, .04, -.55, .4]], '#a39a83', '#bdb59b'), (t) => C.setRGB(.32 + t * .08, .47 + t * .08, .38 + t * .06), { pie: .26, rama: 2.5, sube: .9, serpea: .12 }],
+    nogal: [copa(azar(102), bolas(37, 15, (t, a, r) => { const d = Math.sqrt(1 - t * .75) * 2.2 * (.6 + r() * .5); return [Math.cos(a) * d, 2.6 + t * 3.2, Math.sin(a) * d, .95 + r() * .4]; }), 16, .5, 'roble'), tronco([[0, -.5, 0, 3.2, .22, .15, .05, .03], [0, 1.9, 0, 2.4, .13, .05, .7, .3], [0, 1.8, 0, 2.4, .13, .05, -.6, -.6], [0, 2.2, 0, 2.6, .1, .04, .1, .6]], '#574c40', '#6d6152'), (t) => C.setRGB(.36 + t * .16, .46 + t * .1, .36 + t * .08), { pie: .23, rama: 1.7, sube: .75, serpea: .16 }],
+    chopo: [copa(azar(103), bolas(41, 17, (t, a, r) => { const d = (1.25 - t * .85) * (.6 + r() * .5); return [Math.cos(a) * d, 2 + t * 8.4, Math.sin(a) * d, .8 + r() * .35]; }), 17, .42, 'mata'), tronco([[0, -.6, 0, 9.5, .18, .05, .01, .01], [0, 2.4, 0, 2.2, .07, .03, .5, .2], [0, 3.6, 0, 2.2, .07, .03, -.4, -.4]], '#6f6a5a', '#8b8672'), (t) => C.setRGB(.38 + t * .16, .52 + t * .1, .42 + t * .1), { pie: .19, rama: 1.3, sube: 1.5, serpea: .05, hoja: 'mata', tam: .28 }],
+    conifera: [copa(azar(104), bolas(43, 22, (t, a, r) => { const d = (2 - t * 1.95) * (.7 + r() * .4); return [Math.cos(a) * d, 1.3 + t * 8, Math.sin(a) * d, 1.05 - t * .55 + r() * .12]; }), 19, .5, 'pino', { aplasta: .6, sombra: .34 }), tronco([[0, -.5, 0, 9.4, .2, .04, 0, 0]], '#4d4035', '#5c4c3f'), (t) => C.setRGB(.38 + t * .1, .56 + t * .1, .46), { pie: .2, rama: .6, sube: .15, serpea: .02, hoja: 'pino', tam: .31, cubre: 30, aplasta: .6, sombra: .34 }],
+    ciruelo: [copa(azar(105), bolas(47, 12, (t, a, r) => { const d = Math.sqrt(1 - t * .7) * 1.5 * (.6 + r() * .5); return [Math.cos(a) * d, 2 + t * 2.3, Math.sin(a) * d, .7 + r() * .3]; }), 24, .36, 'mata'), tronco([[0, -.4, 0, 2.4, .12, .08, .03, 0], [0, 1.5, 0, 1.6, .07, .03, .6, .3], [0, 1.5, 0, 1.6, .07, .03, -.6, -.4]], '#3d2f2c', '#4a3835'), (t) => C.setRGB(.30 + t * .06, .055, .42), { pie: .13, rama: 1.2, sube: .9, serpea: .14, hoja: 'mata', tam: .25 }],
   };
   esp.zarza = [copa(azar(106), bolas(53, 9, (t, a, r) => { const d = Math.sqrt(t) * 1.5; return [Math.cos(a) * d, .35 + (1 - t) * .9 + r() * .3, Math.sin(a) * d, .6 + r() * .3]; }), 20, .34, 'mata'), tronco([[0, -.3, 0, .8, .05, .03, .1, 0]], '#4a4034', '#5a5042'), (t) => C.setRGB(.36 + t * .12, .46 + t * .08, .34)];
   esp.parra = [copa(azar(107), bolas(59, 13, (t, a, r) => [(t - .5) * 3.6, 2.1 + Math.sin(t * 3.1) * .7 + (r() - .5) * .5, (r() - .5) * .5, .45 + r() * .25]), 20, .34, 'roble'), tronco([[0, -.3, 0, 2.6, .07, .04, .15, 0], [0, 1.5, 0, 1.4, .04, .02, -.9, 0], [0, 1.5, 0, 1.4, .04, .02, .9, 0]], '#4a3a2c', '#5e4c3a'), (t) => C.setRGB(.36 + t * .1, .54 + t * .08, .3)];
   const rodales = [], mh = perforable(follaje(hojas)), mt = materialTronco(), M = new THREE.Matrix4();
-  for (const [k, [g, tr, tinte]] of Object.entries(esp)) {
-    const l = lista.filter(a => a.tipo === k); if (!l.length) continue; const R = new Rodal(grupo, [[g, mh, { tinte: true }], [tr, k === 'conifera' ? materialTronco(true) : mt]], l.length); rodales.push(R);
-    for (const a of l) { M.makeRotationY(a.giro).scale(new THREE.Vector3(a.tam, a.tam * (.94 + a.t * .14), a.tam)).setPosition(a.x, a.y, a.z); R.poner(M, tinte(a.t)); }
+  const funde = (como) => [fundir(perforable(follaje(hojas)), como), ...[false, true].map(p => fundir(perforable(corteza(p)), como))], lejos = funde({ nace: detalle }), junto = funde({ muere: detalle });
+  for (const [k, [g, tr, tinte, ramas]] of Object.entries(esp)) {
+    const l = lista.filter(a => a.tipo === k), pino = k === 'conifera' ? 2 : 1; if (!l.length) continue; let R, D = null;
+    if (!ramas) R = new Rodal(grupo, [[g, mh, { tinte: true }], [tr, mt]], l.length);
+    else { R = new Rodal(grupo, [[g, lejos[0], { tinte: true }], [tr, lejos[pino]]], l.length, { desde: () => detalle.value.x }); const de = crecer(azar(200 + g.bolas.length), g.bolas, { ...ramas, hoja: CELDA_HOJA[ramas.hoja || 'roble'], colores: tr.colores }); D = new Rodal(grupo, [[de.copa, junto[0], { tinte: true }], [de.tronco, junto[pino]]], l.length, { sombra: false, hasta: () => detalle.value.y }); rodales.push(D); }
+    rodales.push(R);
+    for (const a of l) { M.makeRotationY(a.giro).scale(new THREE.Vector3(a.tam, a.tam * (.94 + a.t * .14), a.tam)).setPosition(a.x, a.y, a.z); R.poner(M, tinte(a.t)); D?.poner(M, tinte(a.t)); }
   }
   return rodales;
 }

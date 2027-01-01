@@ -30,17 +30,17 @@ export class PaseContacto extends Pass {
           gl_FragColor = vec4(mix(clamp(o, 0., 1.), 1., smoothstep(${(LEJOS * .5).toFixed(1)}, ${LEJOS.toFixed(1)}, z)), z, 0., 1.);
         }`,
     });
-    this.mezcla = new THREE.ShaderMaterial({ // suaviza el grano sin mezclar superficies a distinta distancia. Deja en el alfa la distancia a la cámara a toda resolución: la usan los rayos de sol
+    this.mezcla = new THREE.ShaderMaterial({ // suaviza el grano sin mezclar superficies a distinta distancia. Deja en el alfa la distancia a la cámara a toda resolución: la usan los rayos de sol y el suavizado. Negativa, es algo fugaz (suave.js)
       depthTest: false, depthWrite: false, toneMapped: false, vertexShader,
       uniforms: { imagen: { value: null }, sombra: { value: this.rt.texture }, px: { value: new THREE.Vector2() }, fuerza: { value: fuerza }, fondo: this.calculo.uniforms.fondo, planos: this.calculo.uniforms.planos },
       fragmentShader: /* glsl */`varying vec2 u; uniform sampler2D imagen; uniform highp sampler2D sombra; uniform vec2 px; uniform float fuerza; ${HONDO}
-        void main(){ vec3 c = texture2D(imagen, u).rgb; float z = texture2D(sombra, u).g, s = 0., k = 0.;
+        void main(){ vec4 yo = texture2D(imagen, u); vec3 c = yo.rgb; float z = texture2D(sombra, u).g, s = 0., k = 0.;
           if (z < ${LEJOS.toFixed(1)}) {
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { vec2 m = texture2D(sombra, u + (vec2(float(i), float(j)) - 1.5) * px).rg; float w = 1e-3 + max(0., 1. - abs(m.g - z) / (.12 + z * .01)); s += m.r * w; k += w; }
             float o = mix(1., s / k, fuerza * (1. - .25 * smoothstep(.5, 1.4, dot(c, vec3(.33))))); // a pleno sol pesa menos
             c *= mix(vec3(o), vec3(1.), vec3(.10, .05, 0.) * (1. - o));
           }
-          gl_FragColor = vec4(c, min(hondo(u), 6e4)); }`,
+          gl_FragColor = vec4(c, min(hondo(u), 6e4) * (yo.a < .97 ? -1. : 1.)); }`,
     });
     this.lienzo = new FullScreenQuad(this.calculo);
   }

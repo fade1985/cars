@@ -54,7 +54,7 @@ async function arrancar() {
   let maq, fis, luz;
   // Cambia luz, cielo y suelo entre la tarde seca, el atardecer y la nevada. Se llama al preparar cada salida, con todo ya montado
   function ponerEstacion(id) {
-    const L = luz = ponerLuz(id), nv = id === 'nevada'; if (nv) crearNieve(); nieve.value = +nv; esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv; if (maq?.rayos) maq.rayos.fuerza = L.rayos || 0;
+    const L = luz = ponerLuz(id), nv = id === 'nevada'; if (nv) crearNieve(); nieve.value = +nv; maq?.suave.olvidar(); esc.fog.color.copy(BRUMA); esc.fog.density = L.densidad; hemi.color.set(L.arriba); hemi.groundColor.set(L.abajo); hemi.intensity = L.relleno; sol.color.set(L.directa[0]); sol.intensity = L.directa[1]; faro.visible = nv; if (maq?.rayos) maq.rayos.fuerza = L.rayos || 0;
     if (!entornos[id]) { // reflejos del cielo para la pintura y las lunas
       const e = new THREE.Scene(), c = crearCielo(); c.material.uniforms.disco.value = 0; e.add(c, new THREE.Mesh(new THREE.SphereGeometry(9, 32, 12, 0, 6.3, Math.PI * .5, Math.PI * .5), new THREE.MeshBasicMaterial({ color: L.suelo, side: THREE.BackSide })));
       const p = new THREE.PMREMGenerator(gl); entornos[id] = p.fromScene(e, .01).texture; p.dispose();
