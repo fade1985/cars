@@ -10,7 +10,7 @@ Los edificios son los que hay ahora en el juego; con el láser y las fotos puede
 
 | Hecho | Tramo | Metros | Edificios | Archivo |
 |---|---|---|---|---|
-| [ ] | 0. Herramientas | — | — | `tools/medir/` |
+| [x] | 0. Herramientas | — | — | `tools/medir/` |
 | [ ] | 1. Fincas, primera mitad | 1470–1850 | 7 | `src/afueras.js` |
 | [ ] | 2. Fincas, segunda mitad | 1850–2215 | 9 | `src/afueras.js` |
 | [ ] | 3. Barrio de Lomba, entrada | 2215–2450 | 15 | `src/barrio.js` |
@@ -28,7 +28,7 @@ El reparto de edificios entre tramos del mismo pueblo es aproximado: algunos no 
 
 ## Qué se hace en cada uno
 
-**0. Herramientas.** Convertir en comandos de `tools/medir/` los borradores de `tools/cache/lomba/borradores/`, que tienen escritas las rutas de este PC: tejados, cortes para muros, árboles, choques con la calzada y golpes al cruzar. Hacer que `?volar=` acepte el ángulo y que `parejas.mjs` dé los enlaces con `fov=55`. Se comprueban con la salida de El Puente: tienen que dar lo que ya hay allí.
+**0. Herramientas.** Hecho: `tools/medir/laser.py` (tejados, cortes, muros, árboles y plano) y `tools/medir/choques.mjs` (lo que pisa la calzada y los golpes al cruzar). `?volar=` acepta el ángulo y `parejas.mjs` da los dos enlaces a 55°. Lo que aciertan, comprobado con la salida de El Puente, está en [medir-una-ruta.md](medir-una-ruta.md).
 
 **1 a 8. Pueblos y fincas.** Lo mismo que en la salida de El Puente:
 
@@ -41,7 +41,7 @@ El reparto de edificios entre tramos del mismo pueblo es aproximado: algunos no 
 
 **9 y 10. Campo.** Hay pocas casas: se repasan con fotos las señales, los quitamiedos, los muros, las entradas a fincas, los postes y el tipo de borde. La vegetación ya está medida.
 
-**11. Repaso.** Farolas, postes, portones y señales de El Puente y Riego se colocaron antes de tener `pixel.mjs` y pueden estar desviados unos metros. Solo se mueve eso.
+**11. Repaso.** Farolas, postes, portones y señales de El Puente y Riego se colocaron antes de tener `pixel.mjs` y pueden estar desviados unos metros. Solo se mueve eso, y los dos trozos de muro, el contenedor y el pilar que `choques.mjs` encuentra metidos de 2 a 15 cm en el atajo de Riego.
 
 **12. Recorrido final.** Conducir la ruta entera en los dos sentidos, más el atajo de Riego, y mirar las uniones entre tramos.
 

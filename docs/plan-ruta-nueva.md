@@ -37,7 +37,7 @@ El satélite de Google Maps y Google Earth valen para orientarse. Las medidas sa
 
 Un tramo se termina del todo antes de empezar el siguiente. En este orden:
 
-1. **Láser.** Tejados, aleros, cumbreras, muros y árboles del tramo.
+1. **Láser.** Tejados, aleros, cumbreras, muros y árboles del tramo, con `laser.py`.
 2. **Fotos.** Street View cada 20 o 25 m, a los dos lados, más las calles que se ven desde la carretera. Se sacan todas de una vez.
 3. **Lista con medidas.** Con esas fotos se anota cada objeto y su sitio, calculado con `pixel.mjs`: pilares, portones, farolas, postes, señales, contenedores, principio y final de cada muro, bordillos. Solo entonces se escribe en el juego.
    - Se marca el pie del objeto, donde toca el suelo.
@@ -51,7 +51,7 @@ Un tramo se termina del todo antes de empezar el siguiente. En este orden:
 
 - [ ] Cada objeto de la foto está en el juego y no hay ninguno de más.
 - [ ] En cada comparación, los objetos cercanos caen en el mismo sitio de la imagen.
-- [ ] Ninguna casa, farola ni muro pisa la calzada, y se cruza en los dos sentidos sin golpes.
+- [ ] Ninguna casa, farola ni muro pisa la calzada, y se cruza en los dos sentidos sin golpes (`choques.mjs`).
 - [ ] Pasan las pruebas y la compilación, y hay un commit.
 
 ## Fase 3. Toda la ruta
@@ -82,6 +82,4 @@ Un tramo se termina del todo antes de empezar el siguiente. En este orden:
 
 ## Pendiente antes de la próxima ruta
 
-- **Hacer herramientas de los programas del láser.** Los que miden tejados, muros y árboles, y los que buscan choques, son borradores hechos para esta ruta. Hay copia en `tools/cache/lomba/borradores/`, que no va al repositorio. Convertirlos en comandos de `tools/medir/` ahorraría rehacerlos en cada pueblo.
-- **Volar con el ángulo de la foto.** Que `?volar=` acepte el ángulo, para comparar con fotos de cualquier amplitud.
 - **Repasar farolas, postes, portones y señales de El Puente y Riego** con `pixel.mjs`: se colocaron antes de tenerlo.

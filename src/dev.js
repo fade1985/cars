@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import './dev.css';
 
-const MIN = 1.6, MAX = 2500, HASTA = 6000; // altura de vuelo y alcance de la mirada, en metros
+const MIN = 1.6, MAX = 2500, HASTA = 6000, ANGULO = 55; // altura de vuelo y alcance de la mirada, en metros, y ángulo de visión de arriba abajo, en grados
 const tope = (v, a, b) => Math.min(b, Math.max(a, v)), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const num = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d + 0).toFixed(d); // sin «-0»
 const TECLAS = { KeyW: 'ad', KeyS: 'at', KeyA: 'iz', KeyD: 'de', KeyE: 'su', PageUp: 'su', KeyQ: 'ba', PageDown: 'ba', KeyC: 'le', ArrowUp: 'fa', ArrowDown: 'fb', ArrowLeft: 'fi', ArrowRight: 'fd' };
@@ -11,7 +11,7 @@ const MIRAN = ['fa', 'fb', 'fi', 'fd']; // las flechas giran la cámara; desde a
 
 // juego: { J, cam, esc, lienzo, rutas, mundo, elegida(), ir(ruta), conducir(ruta, s), salir() }
 export function crearDev(juego) {
-  const { J, cam, esc, lienzo, rutas } = juego, V = { x: 0, z: 0, alto: 60, rumbo: 0, cab: -.5 }, pulsa = {};
+  const { J, cam, esc, lienzo, rutas } = juego, V = { x: 0, z: 0, alto: 60, rumbo: 0, cab: -.5, fov: ANGULO }, pulsa = {};
   const foco = new THREE.Vector3(), dir = new THREE.Vector3(), giro = new THREE.Euler(0, 0, 0, 'YXZ'), p = {};
   let suelo = 0, cenital = false, paseo = null, elegido = null, reloj = 0, mover = false, zoom = null, viaje = null, raton = null;
   const vel = { ad: 0, la: 0, su: 0, gi: 0, mi: 0 }, q0 = new THREE.Vector3(), cuat = new THREE.Quaternion(); // vel: lo que llevan las teclas, que arranca y frena suave
@@ -48,7 +48,7 @@ export function crearDev(juego) {
     }
     return null;
   }
-  const poner = () => { cam.position.set(V.x, suelo + V.alto, V.z); cam.quaternion.setFromEuler(giro.set(V.cab, V.rumbo, 0)); cam.fov = 55; cam.near = tope(V.alto * .04, .3, 8); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cam.getWorldDirection(dir); };
+  const poner = () => { cam.position.set(V.x, suelo + V.alto, V.z); cam.quaternion.setFromEuler(giro.set(V.cab, V.rumbo, 0)); cam.fov = V.fov; cam.near = tope(V.alto * .04, .3, 8); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cam.getWorldDirection(dir); };
 
   const quieta = () => { zoom = viaje = null; };
   // Pone la cámara en un sitio exacto, sin salirse del mapa ni meterse bajo tierra
@@ -169,12 +169,12 @@ export function crearDev(juego) {
 
   return {
     foco, get sombra() { return tope(Math.ceil(cam.position.distanceTo(foco) / 90) * 90, 90, 270); },
-    // Lo pedido en la dirección: ?volar, ?volar=lomba, ?volar=lomba,3400 o el sitio exacto que apunta el propio modo
+    // Lo pedido en la dirección: ?volar, ?volar=lomba, ?volar=lomba,3400 o el sitio exacto que apunta el propio modo: x, z, altura, rumbo, cabeceo y, si no es el normal, ángulo de visión
     pedido() { const t = new URLSearchParams(location.search).get('volar'); if (t === null) return null; const [id, ...n] = t.split(','), l = n.map(Number); return { ruta: rutas.find(r => r.id === id) || rutas[0], en: l.length && l.every(Number.isFinite) ? l : null }; },
     abrir(en) {
       const r = J.ruta; pasear(false); olvidar(); if (cenital) { cenital = false; botonCenital.setAttribute('aria-pressed', false); } for (const k in pulsa) pulsa[k] = 0; for (const k in vel) vel[k] = 0; soltar(); mover = false;
       lista.value = rutas.indexOf(r); barra.min = Math.ceil(r.ini / 5) * 5; barra.max = r.fin; sitios(r);
-      if (en?.length === 5) { [V.x, V.z, V.alto, V.rumbo, V.cab] = en; if (V.cab < -1.56) { cenital = true; botonCenital.setAttribute('aria-pressed', true); V.cab = -Math.PI / 2; } suelo = altura(V.x, V.z); } else ira(en?.[0] ?? r.ini);
+      V.fov = en?.length === 6 ? tope(en[5], 10, 120) : ANGULO; if (en?.length >= 5) { [V.x, V.z, V.alto, V.rumbo, V.cab] = en; if (V.cab < -1.56) { cenital = true; botonCenital.setAttribute('aria-pressed', true); V.cab = -Math.PI / 2; } suelo = altura(V.x, V.z); } else ira(en?.[0] ?? r.ini);
       poner(); reloj = 0;
     },
     mostrar(v) { caja.hidden = !v; if (!v) { marca.visible = false; soltar(); } },
@@ -205,7 +205,7 @@ export function crearDev(juego) {
       if ((reloj -= dt) > 0) return; reloj = .25;
       const r = enRuta(foco.x, foco.z); if (!mover) barra.value = r.s;
       $('.aqui').textContent = `${metros(J.ruta, r.s)}  s ${num(r.s, 0)}  lat ${num(r.lat, 0)}\nx ${num(foco.x, 0)}  z ${num(foco.z, 0)}\naltitud ${num(foco.y)} m, vuelo a ${num(V.alto, 0)} m`;
-      apuntar([J.ruta.id, ...[V.x, V.z, V.alto].map(n => +n.toFixed(1)), ...[ang(V.rumbo), V.cab].map(n => +n.toFixed(3))].join(','));
+      apuntar([J.ruta.id, ...[V.x, V.z, V.alto].map(n => +n.toFixed(1)), ...[ang(V.rumbo), V.cab].map(n => +n.toFixed(3)), ...(V.fov === ANGULO ? [] : [V.fov])].join(','));
     },
   };
 }
