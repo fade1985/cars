@@ -15,7 +15,7 @@ Los edificios son los que hay ahora en el juego; con el láser y las fotos puede
 | [x] | 2. Fincas, segunda mitad | 1850–2215 | 29 | `src/afueras.js` |
 | [x] | 3. Barrio de Lomba, entrada | 2215–2450 | 30 | `src/barrio.js` |
 | [x] | 4. Barrio de Lomba, centro y cruce | 2450–2700 | 30 | `src/barrio.js` |
-| [ ] | 5. Barrio viejo, entrada | 2700–2850 | 15 | `src/barrio.js` |
+| [x] | 5. Barrio viejo, entrada | 2700–2850 | 35 | `src/barrio.js` |
 | [ ] | 6. Barrio viejo, salida | 2850–3030 | 18 | `src/barrio.js` |
 | [ ] | 7. San Miguel, entrada | 4230–4400 | 20 | `src/sanmiguel.js` |
 | [ ] | 8. San Miguel, centro y plaza | 4400–4547 y el fondo de la plaza | 28 | `src/sanmiguel.js` |
