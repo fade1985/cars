@@ -197,9 +197,9 @@ export function cargarZonas(aviso = () => {}) {
     for (const r of zona.mundo.rutas) { r.zona = zona; r.pronto = !!z.pronto; } return zona;
   }));
 }
-export async function cargarRelieve({ mundo, dir, medidos }, aviso = () => {}) {
-  const [r, m, l, a, f, c] = await Promise.all(['relieve.bin', 'mascaras.bin', 'horizonte.bin', ...(medidos ? ['arboles.bin', 'franja.bin', 'cuneta.bin'] : [])].map(f => pedir(dir + f, 'arrayBuffer', aviso)));
-  mundo.poner(new Uint16Array(r), new Uint8Array(m), f && new Int16Array(f), c && new Int16Array(c)); mundo.hLejos = new Uint16Array(l); if (a) mundo.medidos = leerMedidos(new Uint16Array(a));
+export async function cargarRelieve({ mundo, dir, medidos, margen }, aviso = () => {}) {
+  const [r, m, l, a, f, c, g] = await Promise.all(['relieve.bin', 'mascaras.bin', 'horizonte.bin', ...(medidos ? ['arboles.bin', 'franja.bin', 'cuneta.bin'] : []), ...(margen ? ['margen.bin'] : [])].map(f => pedir(dir + f, 'arrayBuffer', aviso)));
+  mundo.poner(new Uint16Array(r), new Uint8Array(m), f && new Int16Array(f), c && new Int16Array(c)); mundo.hLejos = new Uint16Array(l); if (a) mundo.medidos = leerMedidos(new Uint16Array(a), g && new Int16Array(g)); mundo.margen = margen;
 }
 
 // Azar repetible: el mismo árbol siempre en el mismo sitio

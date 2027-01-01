@@ -9,6 +9,7 @@ Cómo se copia una carretera real: curvas, anchura, altitud, peraltes, cunetas y
 | Altitud, peralte, bombeo, cunetas y taludes | Láser aéreo LiDAR-PNOA, 3ª cobertura (2025, 5 puntos por m²) | 1,5 cm |
 | Eje | Raya central en el láser y en la ortofoto PNOA; donde no se ve, el centro entre los dos bordes del asfalto | 3 cm donde hay raya; hasta medio metro bajo árboles |
 | Anchura | Línea blanca del borde, en la ortofoto y en el láser | 10 cm |
+| Sitio y altura de cada árbol y mata a menos de 14 m del asfalto | El mismo láser (puntos de vegetación) | medio metro |
 | Qué hay en cada sitio, y comprobar | Google Street View y la vista de satélite | solo para mirar |
 
 OpenStreetMap solo da el punto de partida: se deja muchas curvas pequeñas. De Google no se copia ninguna medida ni imagen, por licencia y porque el IGN es más exacto.
@@ -23,7 +24,8 @@ OpenStreetMap solo da el punto de partida: se deja muchas curvas pequeñas. De G
 6. **Repetir** con lo corregido: `medir.py <zona> eje perfil escribir comprobar`. Son unos segundos.
 7. **Comparar con Street View:** `node tools/medir/parejas.mjs <zona> 640 1700 …` da el mismo punto y rumbo en Street View y en el juego. Mirar sobre todo pueblos, cruces, curvas bajo árboles y estrechamientos.
 8. **Anotar las rayas** (`rayas` en el JSON) mirando la ortofoto y Street View.
-9. **Pasar las pruebas** (`npm test`) y conducirla entera.
+9. **Anotar los márgenes** en `src/margenes.js`, recorriendo Street View cada 25 m: qué suelo tiene cada borde (piedra, tierra, hierba u hojas secas), qué plantas son y qué quitamiedos existen. Los paneles de curva, señales, farolas, vallas y cunetas de hormigón van con las calles (`firmes`, `cierres`, `senales`, `farolas`). Lo que no se ve en la foto, no se pone.
+10. **Pasar las pruebas** (`npm test`) y conducirla entera.
 
 ## El archivo de la ruta
 
@@ -40,6 +42,7 @@ Todo va en metros desde el principio de la vía (`s`) y metros a la derecha (`la
 - `mundo.json`: la vía cada 2 m, con `medio` (medio ancho del asfalto) y `caida` (pendiente hacia la derecha a cada lado del eje, en milésimas). `desvio` y `avance` llevan del eje nuevo al de antes, sobre el que están anotadas las calles y las casas.
 - `cuneta.bin`: altura del suelo respecto al borde del asfalto, a 12 distancias de 0 a 6 m, a cada lado.
 - `franja.bin`: suelo de 2 m a menos de 50 m de la vía.
+- `margen.bin`: árboles y matas a menos de 14 m del asfalto, con su altura. Ahí sustituye a `arboles.bin`, que es menos fino. Se rehace con `medir.py <zona> margen`, en unos segundos.
 
 ## Lo que ya nos ha engañado
 
@@ -47,6 +50,8 @@ Todo va en metros desde el principio de la vía (`s`) y metros a la derecha (`la
 - **El láser no trae el agua ni los tableros de los puentes** como suelo: ahí se conserva lo tallado a mano.
 - **Un peralte del 12 % puede ser real.** En la plaza de Riego lo es: miles de puntos lo confirman.
 - **Las casas estaban colocadas sobre el eje viejo.** Al mover la vía, alguna queda dentro: se recoloca con la fachada que se ve en el láser.
+- **Una franja gris en la ortofoto no es hormigón.** En la subida y en el monte era piedra suelta o tierra: el material se mira en Street View.
+- **El láser da la copa, no el tronco.** Si la copa asoma sobre la calzada, el tronco se pone a 1,3 m del asfalto o más.
 - **Street View engaña con las anchuras**, porque su gran angular estira los lados. Sirve para ver formas, no para medir.
 - **Cuidado con partir de los datos ya medidos.** Por eso existe `partida_<zona>.json`: todo se calcula siempre desde ahí.
 

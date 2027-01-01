@@ -4,7 +4,7 @@
   python3 tools/medir/medir.py lomba eje perfil escribir comprobar      solo esos
   python3 tools/medir/medir.py lomba ver 3050 3140      hojas con lo que se ve cada 90 m, para revisarlo a ojo
 
-Pasos: partida teselas nube raya bordes eje perfil escribir comprobar. Lo intermedio va a tools/cache/<zona>/medir/; las teselas y la nube no se repiten si ya están ahí.
+Pasos: partida teselas nube raya bordes eje perfil escribir margen comprobar. Lo intermedio va a tools/cache/<zona>/medir/; las teselas y la nube no se repiten si ya están ahí.
 Coordenadas del juego: x = este - 693500, z = 4660500 - norte (UTM 29N, EPSG:25829). s = metros desde el principio de la vía; lat = metros a la derecha.
 """
 import glob, io, json, os, sys, time, warnings
@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.interpolate import PchipInterpolator
 from scipy.linalg import solveh_banded
-from scipy.ndimage import binary_dilation, gaussian_filter, gaussian_filter1d as g1, map_coordinates, median_filter
+from scipy.ndimage import binary_dilation, gaussian_filter, gaussian_filter1d as g1, map_coordinates, maximum_filter, median_filter
 from scipy.sparse import diags
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
@@ -254,6 +254,23 @@ def escribir():
     t = np.round((m - R0) * (1 - rampa(36, 50, d)) * rampa(6, 26, dr) * 100).astype(int); k = [n for n in range(len(cl)) if t[n].any()]; np.concatenate([[len(k)], *(np.r_[cl[n], t[n].ravel()] for n in k)]).astype('<i2').tofile(DATOS + 'franja.bin'); print('franja:', len(k), 'teselas')  # junto al río manda el cauce tallado
 
 
+# ---------- márgenes: cada árbol y cada mata a menos de 14 m del asfalto ----------
+def margen():
+    c = json.load(open(DATOS + 'mundo.json', encoding='utf8'))['carreteras'][C['ref']]; x, _, z = np.array(c['puntos']).reshape(-1, 3).T; A = np.array(c['medio']); N = np.load(CACHE + 'nube.npy'); ok, f, la = proyecta(x, z, N[:, :2], 21); N = N[ok]; s = f * c['paso']
+    g = N[N[:, 4] == 2]; d, k = cKDTree(g[:, :2]).query(N[:, :2], k=5, workers=-1); w = 1 / (d + .05); h = N[:, 2] - (g[k, 2] * w).sum(1) / w.sum(1); u = np.abs(la) - A[f.astype(int)]
+    v = (u > .3) & (u < 14) & (s > C['ini'] - 15) & (s < C['fin'] + 40) & (h < 35) & np.isin(N[:, 4], (3, 4, 5)); N, h = N[v], h[v]; x0, z0 = N[:, :2].min(0) - 3
+    # árboles: los picos de la copa, más separados cuanto más altos
+    q = .5; i, j = ((N[:, 0] - x0) / q).astype(int), ((N[:, 1] - z0) / q).astype(int); H = np.zeros((i.max() + 8, j.max() + 8)); np.maximum.at(H, (i, j), h); H = gaussian_filter(H, .9); pico = np.zeros_like(H, bool)
+    for lado, a, b in ((5, 0, 7), (7, 7, 12), (9, 12, 99)): pico |= (H == maximum_filter(H, lado)) & (H >= a) & (H < b)
+    a, b = np.nonzero(pico & (H > 2.4)); arb = np.c_[x0 + (a + .5) * q, z0 + (b + .5) * q, H[a, b] * 1.06]
+    # matas: los corros de puntos entre 30 cm y 2,4 m, empezando por los más altos y sin encimarlos
+    k = (h > .3) & (h < 2.4); M, hm = N[k], h[k]; q = .7; cel = ((M[:, 0] - x0) / q).astype(int) * 100000 + ((M[:, 1] - z0) / q).astype(int); _, r, n = np.unique(cel, return_inverse=True, return_counts=True); suma = lambda e: np.bincount(r, e) / n
+    o = np.lexsort((hm, r)); fin = np.cumsum(n); alta = hm[o][np.maximum(fin - 1 - (n * .15).astype(int), 0)]; B = np.c_[suma(M[:, 0]), suma(M[:, 1]), alta][n >= 3]; B = B[np.argsort(-B[:, 2])]; T = cKDTree(B[:, :2]); vale = np.ones(len(B), bool)
+    for p in range(len(B)):
+        if vale[p]: y = [e for e in T.query_ball_point(B[p, :2], .45 + .25 * B[p, 2]) if e > p]; vale[y] = False
+    B = B[vale]; todo = np.r_[np.c_[arb, np.zeros(len(arb))], np.c_[B, np.ones(len(B))]]; print(len(arb), 'árboles y', len(B), 'matas'); np.r_[len(arb), len(B), np.round(todo[:, :3] * 10).astype(int).ravel()].astype('<i2').tofile(DATOS + 'margen.bin')
+
+
 # ---------- comprobación: lo que lee el juego contra el láser ----------
 def comprobar():
     c = json.load(open(DATOS + 'mundo.json', encoding='utf8'))['carreteras'][C['ref']]; x, y, z = np.array(c['puntos']).reshape(-1, 3).T; pn = c['paso']; A = np.array(c['medio']); cd = np.array(c['caida']) / 1000; N = np.load(CACHE + 'nube.npy'); ok, f, la = proyecta(x, z, N[:, :2], 6); N = N[ok]; i = f.astype(int); t = f - i; m = lambda v: v[i] * (1 - t) + v[i + 1] * t
@@ -282,4 +299,4 @@ if __name__ == '__main__':
     pide = sys.argv[2:]
     if pide[:1] == ['ver']: ver(*map(int, pide[1:]))
     else:
-        for p in pide or 'partida teselas nube raya bordes eje perfil escribir comprobar'.split(): t = time.time(); print(f'--- {p}'); globals()[p](); print('%.0f s' % (time.time() - t))
+        for p in pide or 'partida teselas nube raya bordes eje perfil escribir margen comprobar'.split(): t = time.time(); print(f'--- {p}'); globals()[p](); print('%.0f s' % (time.time() - t))

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { azar, enPuente, riel, tablero } from './mundo.js';
 import { enCalle, enPueblo } from './asentar.js';
+import { margenEn } from './margenes.js';
 import { perforable } from './maqueta.js';
 import { calzada } from './nieve.js';
 import { colorAsfalto, usarAsfalto, foto } from './firmes.js';
@@ -80,7 +81,8 @@ export function crearVias(mundo, grupo, matSuelo, ruido) {
           const acera = v.medido && aire && mundo.punto(v, s, l * (v.medio[i] + .7), q) && enCalle(mundo, q.x, q.z) === 2;
           if (v.medido) for (const [oo, y, gr, nv] of perf) { // cada punto a la altura del terreno; hundido si le toca un suelo pavimentado u otra carretera
             const pega = aire ? tablero(v, i) - .1 : 99, o = Math.min(v.medio[i] + oo, pega); mundo.punto(v, s, l * o, q); const x = q.x, z = q.z, h = oo < 0 || o === pega ? q.y : mundo.altura(x, z);
-            ap.push(x, h + y - (oo > 0 && mundo.cerca(x, z, 6).some(p => p.v !== v && p.d < p.m + .4) ? .3 : oo > .3 && (acera || enCalle(mundo, x, z) === 2) ? .25 : 0), z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0);
+            const suelo = !aire && margenEn(mundo, v, s, l)?.suelo;
+            ap.push(x, h + y - (oo > 0 && mundo.cerca(x, z, 6).some(p => p.v !== v && p.d < p.m + .4) ? .3 : oo > .3 && (acera || enCalle(mundo, x, z) === 2) ? .25 : 0), z); an.push(0, 1, 0); av.push(suelo ? suelo[av.length % C] : gr); at.push(nv * monton, 0, 0);
           } else for (const [oo, y, gr, nv] of perf) { const o = aire ? Math.min(oo, tablero(v, i) - .1) : oo; mundo.punto(v, i * v.paso, l * o, q); ap.push(q.x, q.y + y - hunde - (oo > 4 ? boca : 0), q.z); an.push(0, 1, 0); av.push(gr); at.push(nv * monton, 0, 0); }
           if (i < b) { const k = (i - desde) * C; for (let c = 0; c < C - 1; c++) l > 0 ? ai.push(k + c, k + c + 1, k + c + C, k + c + 1, k + c + C + 1, k + c + C) : ai.push(k + c, k + c + C, k + c + 1, k + c + 1, k + c + C, k + c + C + 1); } }
         for (let i = desde; i <= b; i++) { mundo.punto(v, i * v.paso, 0, q); const f = i - desde, F = b - desde; // inclinación del montón a lo ancho y a lo largo
@@ -103,7 +105,7 @@ function quitamiedos(mundo, grupo) {
       for (let i = 3 * K; i < v.n - 3 * K; i++) {
         const s = i * v.paso; mundo.punto(v, s, l * 17, q); const cae = mundo.punto(v, s).y - mundo.altura(q.x, q.z);
         const fuera = -l * v.curva[i]; // curva que echa el coche hacia este lado
-        if (cae > (fuera > .008 ? 3.2 : 5)) r[i] = 1;
+        if (margenEn(mundo, v, s, l) ? mundo.margen.railes.some(([a, b, k]) => k === l && s >= a && s <= b) : cae > (fuera > .008 ? 3.2 : 5)) r[i] = 1; // donde se ha mirado, solo los que existen
         mundo.punto(v, s, l * 9, q); for (const p of mundo.cerca(q.x, q.z, 9)) if (p.v !== v || Math.abs(p.s - s) > 30) r[i] = 2; // cruce u horquilla: sin barrera
       }
       for (const [a, b] of v.puentes) r.fill(1, Math.max(0, Math.floor((a - 12) / v.paso)), Math.ceil((b + 12) / v.paso));
@@ -151,7 +153,7 @@ export const cartel = (w, h, pinta) => { const t = textura(lienzo(w, h, pinta), 
 function balizas(mundo, grupo) {
   const hitos = [], gh = [], chev = [], gc = [], q = {};
   for (const v of mundo.vias) for (let s = 20; s < v.largo; s += 20) {
-    if (enPueblo(mundo, v, s)) continue; // en el pueblo no hay hitos ni paneles
+    if (enPueblo(mundo, v, s) || margenEn(mundo, v, s, 1)) continue; // en el pueblo no hay hitos ni paneles, y donde se ha mirado, los que haya van anotados
     for (const l of [-1, 1]) {
       const A = mundo.semi(v, s); mundo.punto(v, s, l * (A + .65), q); if (v.medido && enCalle(mundo, q.x, q.z) === 2) mundo.punto(v, s, l * (A + 2), q); // por fuera del arcén de hormigón
       const k = v.curva[Math.round(s / v.paso)] || 0;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Mundo } from '../src/mundo.js';
+import { Mundo, SEPARA } from '../src/mundo.js';
+import { LOMBA, TIPOS, margenEn } from '../src/margenes.js';
 import { ZONAS } from '../src/zonas.js';
 import { Fisica, COCHE, ORION, CIVIC, SAMURAI, conducir } from '../src/fisica.js';
 import { asentar, enCalle } from '../src/asentar.js';
@@ -52,6 +53,20 @@ test('los árboles medidos quedan fuera de la calzada y de las casas', () => {
     }
   }
   assert.ok(n > 60000, `solo ${n}`);
+});
+
+test('en los márgenes revisados las plantas del láser quedan fuera del asfalto y de lo pavimentado', () => {
+  const m = zonas[1], lee16 = (f, T) => { const b = lee('lomba/' + f); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }, d = lee16('margen.bin', Int16Array); assert.equal(d.length, 2 + (d[0] + d[1]) * 3); assert.ok(d[0] > 1000 && d[1] > 3000);
+  m.margen = LOMBA; m.medidos = leerMedidos(lee16('arboles.bin', Uint16Array), d); let arb = 0, mat = 0;
+  for (let i = -12; i < 12; i++) for (let j = -12; j < 10; j++) {
+    const t = medidosEn(m, i, j); if (!t) continue;
+    for (const [l, aire] of [[t.arb, 1.2], ...(t.orl || []).map(l => [l, .4])]) for (let k = 0; k < l.length; k += 6) {
+      const [x, y, z] = l.slice(k, k + 3), c = m.cerca(x, z, 14).sort((a, b) => a.d - b.d)[0]; assert.ok(l.slice(k, k + 6).every(Number.isFinite)); assert.ok(Math.abs(y - m.altura(x, z)) < .01); if (!c || c.d > c.m + 13) continue;
+      assert.ok(c.d > c.m + aire, `en la calzada: ${x}, ${z}`); if (enCalle(m, x, z) === 2) assert.fail(`en lo pavimentado: ${x}, ${z}`); if (margenEn(m, c.v, c.s, c.lat)) l === t.arb ? arb++ : mat++;
+    }
+  }
+  assert.ok(arb > 700 && mat > 2500, `${arb} árboles y ${mat} matas`); delete m.margen;
+  LOMBA.tramos.forEach(([s, a, b], i) => assert.ok((!i || s > LOMBA.tramos[i - 1][0]) && TIPOS[a] && TIPOS[b], `tramo ${s}`)); for (const t of Object.values(TIPOS)) { assert.equal(t.suelo.length, SEPARA.length); assert.ok(Math.abs(t.plantas.reduce((a, b) => a + b) - 1) < 1e-9); }
 });
 
 test('los puentes van por encima del agua y el río solo baja', () => {

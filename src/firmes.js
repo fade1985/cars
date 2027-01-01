@@ -58,7 +58,7 @@ export function deFirme(mat, ruido, tipo = 'asfalto') {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D ruido; varying vec2 vSuelo;').replace('#include <map_fragment>', /* glsl */`
       float mancha = texture2D(ruido, vSuelo * .013).r * .6 + texture2D(ruido, vSuelo.yx * .11).r * .4;
       ${tierra ? 'fmRelieve = texture2D(gravillaR, vSuelo / 3.).xy * 2. - 1.; diffuseColor.rgb *= texture2D(gravilla, vSuelo / 3.).rgb * mix(.8, 1.12, mancha);' : `firme(vSuelo, ${cemento ? '0.' : 'smoothstep(.46, .62, mancha)'});
-      ${cemento ? 'fmColor = mix(vec3(.117), fmColor, .6) * vec3(1.90, 1.84, 1.70);' : ''}
+      ${cemento ? 'fmColor = mix(vec3(.117), fmColor, .6) * vec3(2.45, 2.36, 2.14);' : ''}
       diffuseColor.rgb *= fmColor * mix(vec3(.95, .95, .96), vec3(1.45, 1.43, 1.38), smoothstep(.28, .72, mancha));`}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (tierra ? '' : '\nroughnessFactor = clamp(.45 + .55 * fmRugoso, .55, 1.);'));
   };

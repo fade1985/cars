@@ -5,6 +5,7 @@ import { azar } from './mundo.js';
 import { perforable } from './maqueta.js';
 import { enCalle } from './asentar.js';
 import { medidosEn } from './medidos.js';
+import { margenEn } from './margenes.js';
 import { deCorteza } from './firmes.js';
 import { nevable } from './nieve.js';
 import { barajar } from './ligero.js';
@@ -13,13 +14,14 @@ import { Rodal } from './recorte.js';
 // Matas de hierba alrededor de la cámara, en teselas que se reciclan
 export class Hierba {
   constructor(mundo, grupo, calidad = 1) {
-    this.m = mundo; this.L = 14; this.R = calidad < 1 ? 2 : 3; this.matas = Math.round(620 * calidad); this.libres = []; this.act = new Map(); this.obra = null; // obra: la tesela a medio sembrar
+    this.m = mundo; this.L = 14; this.R = calidad < 1 ? 2 : 3; this.matas = Math.round(620 * calidad); this.extra = mundo.margen ? Math.round(900 * calidad) : 0; // las de más, solo para la hierba alta del borde de la carretera
+    this.libres = []; this.act = new Map(); this.obra = null; // obra: la tesela a medio sembrar
     const p = [], n = [], c = [], r = azar(8);
     for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = r() * .42, x = Math.cos(a) * d, z = Math.sin(a) * d, g = r() * 3.14, w = .018 + r() * .014, h = .16 + r() * .3, ix = (r() - .5) * .22, iz = (r() - .5) * .22; p.push(x - Math.cos(g) * w, -.05, z - Math.sin(g) * w, x + Math.cos(g) * w, -.05, z + Math.sin(g) * w, x + ix, h, z + iz); for (let k = 0; k < 3; k++) { n.push(ix, 1, iz); c.push(...(k < 2 ? [.42, .42, .4] : [1.2, 1.15, 1])); } }
     const g = new THREE.BufferGeometry(); for (const [k, l] of [['position', p], ['normal', n], ['color', c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, 3));
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-    for (let i = 0; i < (2 * this.R + 1) ** 2; i++) { const o = new THREE.InstancedMesh(g, mat, this.matas); o.count = 0; o.receiveShadow = true; o.setColorAt(0, new THREE.Color()); o.boundingSphere = new THREE.Sphere(); grupo.add(o); this.libres.push(o); }
+    for (let i = 0; i < (2 * this.R + 1) ** 2; i++) { const o = new THREE.InstancedMesh(g, mat, this.matas + this.extra); o.count = 0; o.receiveShadow = true; o.setColorAt(0, new THREE.Color()); o.boundingSphere = new THREE.Sphere(); grupo.add(o); this.libres.push(o); }
   }
   // Siembra durante `ms` como mucho y sigue en el fotograma siguiente. Devuelve las teselas que faltan
   actualizar(cam, ms = 2) {
@@ -30,22 +32,27 @@ export class Hierba {
     for (let d = 0; d <= R; d++) for (let a = -d; a <= d; a++) for (let b = -d; b <= d; b++) {
       if (Math.max(Math.abs(a), Math.abs(b)) !== d) continue; const i = ci + a, j = cj + b, k = i * 10000 + j; if (this.act.has(k) || this.obra?.k === k) continue;
       if (this.obra || (avanza && performance.now() >= fin)) { faltan++; continue; } avanza = true;
-      const x0 = i * L, z0 = j * L; this.obra = { i, j, k, x0, z0, o: this.libres.pop(), r: azar(i * 5171 + j * 91193), q: 0, n: 0, y0: m.altura(x0 + L / 2, z0 + L / 2) }; if (!this.#sembrar(fin)) faltan++;
+      const x0 = i * L, z0 = j * L; this.obra = { i, j, k, x0, z0, o: this.libres.pop(), r: azar(i * 5171 + j * 91193), extra: this.extra && m.cerca(x0 + L / 2, z0 + L / 2, 20).some(p => p.v.ref === m.margen.ref) ? this.extra : 0, q: 0, n: 0, y0: m.altura(x0 + L / 2, z0 + L / 2) }; if (!this.#sembrar(fin)) faltan++;
     }
     return faltan;
   }
   #sembrar(fin) { // sigue con la tesela en obra; devuelve si la ha terminado
     const { L, m, obra: t } = this, { o, r, x0, z0, y0 } = t, M = new THREE.Matrix4(), c = new THREE.Color();
-    for (let hechas = 0; t.q < this.matas; t.q++) {
+    for (let hechas = 0; t.q < this.matas + t.extra; t.q++) {
       if (++hechas % 16 === 0 && performance.now() >= fin) return false; // aún no se ha contado ni sorteado esta mata: al volver se sigue por ella
+      const sobra = t.q >= this.matas;
       const x = r() * L, z = r() * L, g = r() * 6.283, s = .6 + r() * .9, h = r(), X = x0 + x, Z = z0 + z, rc = m.mascara(m.roca, X, Z), bo = m.mascara(m.bosque, X, Z);
-      if (h < rc * .7 + bo * .55) continue; let e = 99; for (const p of m.cerca(X, Z, 12)) e = Math.min(e, p.d - p.m); if (e < .9 + h * .9) continue; if (enCalle(m, X, Z) === 2) continue; const y = m.altura(X, Z); if (y < m.nivelEn(X, Z) + .5) continue;
-      const cs = Math.cos(g) * s, sn = Math.sin(g) * s; M.set(cs, 0, sn, x, 0, s * (e < 3.6 ? .6 : 1), 0, y - y0 - .04, -sn, 0, cs, z, 0, 0, 0, 1); o.setMatrixAt(t.n, M); o.setColorAt(t.n++, c.setRGB(.27 + h * .20, .26 + h * .13, .11 + h * .07));
+      if (!sobra && !m.margen && h < rc * .7 + bo * .55) continue; let e = 99, c0 = null; for (const p of m.cerca(X, Z, 12)) if (p.d - p.m < e) { e = p.d - p.m; c0 = p; }
+      const o0 = c0 && e < 9 ? margenEn(m, c0.v, c0.s, c0.lat) : null, corro = .5 + .5 * Math.sin(X * .31 + Math.sin(Z * .23) * 2.1) * Math.sin(Z * .27 + X * .11), alta = o0 ? o0.alta * (.55 + .45 * corro) * Math.min(1, (e - .7) / 1.1) * Math.min(1, (9 - e) / 3.5) : 0; // hierba alta: crece desde el borde de la piedra y se pierde en el prado
+      if (sobra ? alta < .12 || h > alta + .25 : o0 ? !o0.alta || e < .8 + h * .5 : e < .9 + h * .9 || h < rc * .7 + bo * .55) continue; if (enCalle(m, X, Z) === 2) continue; const y = m.altura(X, Z); if (y < m.nivelEn(X, Z) + .5) continue;
+      const cs = Math.cos(g) * s, sn = Math.sin(g) * s; M.set(cs, 0, sn, x, 0, s * (e < 3.6 ? .6 : 1), 0, y - y0 - .04, -sn, 0, cs, z, 0, 0, 0, 1); if (alta > 0) { const w = 1 + alta * .25; for (const i of [0, 2, 8, 10]) M.elements[i] *= w; M.elements[5] = s * (.62 + alta * (.28 + .62 * corro)); }
+      c.setRGB(.27 + h * .20, .26 + h * .13, .11 + h * .07); if (o0) c.lerp(PASTO.setRGB(.40 + g * .026, .305 + g * .023, .185 + g * .017), o0.seca * Math.min(1, alta * 1.6 + .25));
+      o.setMatrixAt(t.n, M); o.setColorAt(t.n++, c);
     }
     o.count = t.n; o.position.set(x0, y0, z0); o.boundingSphere.center.set(L / 2, 0, L / 2); o.boundingSphere.radius = L * 1.2; o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; this.act.set(t.k, t); this.obra = null; return true;
   }
 }
-const LADO = 200, RADIO = 1300, CERCA = 150, TOPE = 2000;
+const PASTO = new THREE.Color(), LADO = 200, RADIO = 1300, CERCA = 150, TOPE = 2000;
 const CELDA_HOJA = { roble: [0, 1], pino: [1, 1], mata: [0, 0], helecho: [1, 0] }; // en el follaje de firmes.js
 
 // Copa: láminas de hojas repartidas en racimos. Las normales son redondeadas y el interior va más oscuro.
@@ -80,6 +87,18 @@ function helecho(r) { // roseta de frondas arqueadas
       if (i < 4) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
   }
   return geometria(p, n, u, c, idx);
+}
+// Escoba: varas finas que salen de varios pies, con las puntas hechas un borrón de ramillas. Verdes y grises por arriba, pardas por abajo
+function escoba(r, varas) {
+  const p = [], n = [], u = [], c = [], idx = [], [cu, cv] = CELDA_HOJA.pino;
+  for (let k = 0; k < varas; k++) {
+    const a = r() * 6.283, abre = .06 + r() * .62, L = .5 + r() * .5, pie = Math.floor(r() * 6), x0 = Math.cos(pie * 2.4) * .075 * pie, z0 = Math.sin(pie * 2.4) * .075 * pie, X = Math.cos(a), Z = Math.sin(a), giro = r() * 3.14, w = .026 + r() * .022, gx = Math.cos(giro) * w, gz = Math.sin(giro) * w, b = p.length / 3, t0 = r() * .5;
+    for (let i = 0; i <= 2; i++) { const t = i / 2, d = abre * L * t * (.7 + .3 * t), y = L * t * (1 - abre * .28 * t) - .05, e = i === 2 ? .8 : i ? 1.15 : .5, o = .34 + .66 * t;
+      for (const l of [-1, 1]) { p.push(x0 + X * d + gx * l * e, y, z0 + Z * d + gz * l * e); const q = Math.hypot(1.6 * abre, .9); n.push(X * 1.6 * abre / q, .9 / q, Z * 1.6 * abre / q); u.push((cu + .5 + l * .17) / 2, (cv + .12 + (t0 + t * .5) * .76) / 2); c.push(o * (1.12 - .12 * t), o, o * (.82 + .18 * t)); }
+      if (i < 2) idx.push(b + i * 2, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 3, b + i * 2 + 2); }
+  }
+  const puntas = copa(r, [[0, .62, 0, .3], [.3, .5, .12, .26], [-.28, .52, -.12, .27], [.08, .48, -.32, .25], [-.1, .5, .32, .26], [.16, .76, .1, .2], [-.12, .78, -.06, .2]], varas * .34, .115, 'pino', { aplasta: .95, sombra: .5 });
+  return mergeGeometries([geometria(p, n, u, c, idx), puntas]);
 }
 export function tronco(tramos, abajo, arriba) { // tramos: x, y, z, largo, radio abajo, radio arriba, giro x, giro z
   const l = tramos.map(([x, y, z, h, r1, r2, rx, rz]) => { const g = new THREE.CylinderGeometry(r2, r1, h, 9, 1, true), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * Math.max(1, Math.round(r1 * 5)), u.getY(i) * h / 1.5); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); return g; }), g = mergeGeometries(l);
@@ -142,7 +161,7 @@ export class Vegetacion {
   constructor(mundo, grupo, renderer, hojas, ruido, calidad = 1) {
     this.m = mundo; this.g = grupo; this.teselas = new Map(); this.puestas = 0; this.medio = MEDIO; this.centro = CENTRO; // puestas: cuántas teselas se han sembrado, para saber si la sombra lejana está al día
     this.ult = new THREE.Vector3(1e9, 0, 0); this.calidad = calidad;
-    this.radio = RADIO * (calidad < 1 ? .6 : 1); this.cerca = calidad < 1 ? 100 : CERCA; this.t = { value: 0 };
+    this.radio = RADIO * (calidad < 1 ? .6 : 1); this.cerca = calidad < 1 ? 100 : CERCA; this.orla = calidad < 1 ? 90 : 170; this.t = { value: 0 };
     const viento = (m, k) => { m.onBeforeCompile = (s) => { s.uniforms.t = this.t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float t;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n float fa = instanceMatrix[3].x*.35 + instanceMatrix[3].z*.21; transformed.xz += vec2(sin(t*1.3+fa+position.y), cos(t*1.1+fa))*${k}*max(position.y-1.,0.);\n#endif`);
       s.fragmentShader = traslucida(s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL)); }; return perforable(m); };
     const follaje = (color) => new THREE.MeshLambertMaterial({ map: hojas, alphaTest: .4, side: THREE.DoubleSide, color, vertexColors: true, alphaToCoverage: calidad === 1 });
@@ -154,7 +173,12 @@ export class Vegetacion {
     const ico = new THREE.IcosahedronGeometry(1, 5); ico.deleteAttribute('uv'); ico.deleteAttribute('normal'); const gRoca = mergeVertices(ico, 1e-3), pr = gRoca.attributes.position, sem = (x, y, z) => Math.sin(x * 2.3 + y * 1.7) * .13 + Math.sin(z * 3.1 - x * 1.9) * .1 + Math.sin(y * 4.3 + z * 2.2) * .06 + Math.sin(x * 9 + z * 7) * Math.sin(y * 8) * .02 - Math.max(0, x * .8 + z * .5 - .62) * .55 - Math.max(0, z * .85 - x * .4 - .7) * .6; // bolo redondeado, con un par de caras partidas
     for (let i = 0; i < pr.count; i++) { const x = pr.getX(i), y = pr.getY(i), z = pr.getZ(i), k = 1 + sem(x, y, z); pr.setXYZ(i, x * k, y * k * .72, z * k); } gRoca.computeVertexNormals();
     this.rocas = new Rodal(grupo, [[gRoca, granito(ruido)]], TOPE);
-    this.rodales = [...this.arboles, this.matas, this.helechos, this.rocas];
+    // matorral del borde de la carretera, en modelos de un metro de alto: escobas, zarzas y brotes de roble
+    const bajo = calidad < 1 ? .55 : 1, rodal = (g) => new Rodal(grupo, [[g, mBaja, { tinte: true }]], TOPE);
+    this.orilla = !mundo.margen ? [] : [rodal(escoba(azar(21), Math.round(150 * bajo))),
+      rodal(copa(azar(22), [[0, .34, 0, .46], [.5, .24, .2, .36], [-.45, .26, -.25, .38], [.1, .22, -.5, .34], [-.2, .3, .45, .38], [.35, .5, -.15, .3], [-.15, .62, .05, .32]], 44 * bajo, .2, 'mata', { sombra: .3 })),
+      rodal(copa(azar(23), [[0, .3, 0, .3], [.2, .45, .1, .3], [-.2, .5, -.1, .3], [.05, .72, .02, .27], [-.05, .4, .25, .27], [.1, .55, -.22, .26]], 70 * bajo, .19, 'roble', { sombra: .36 })), this.helechos];
+    this.rodales = [...this.arboles, this.matas, this.helechos, this.rocas, ...this.orilla.slice(0, 3)];
     this.#lamina(renderer, esp, hojas, mTronco);
   }
   // Árboles lejanos: láminas que miran a la cámara, pintadas a partir de los árboles 3D de lado y desde arriba
@@ -192,10 +216,10 @@ export class Vegetacion {
       if (q < (b - .15) * 1.25) { if (!medidos && libre(x, z, 5.6)) { const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .5) arb.push(x, y, z, .62 + e * .75, gi * 6.283, to); } }
       else if (e < .28 && b < .5) { const tam = .5 + to * 1.1 * (to > .8 ? 1.7 : 1); if (medidos && gi >= rc * .55 + .04 && tam > .95) continue; if (libre(x, z, 4.6 + tam * 1.3)) { const y = m.altura(x, z); if (y > m.nivelEn(x, z) + .3) (gi < rc * .55 + .04 ? roc : mat).push(x, y, z, tam, gi * 40, to); } }
     }
-    const o = { i, j, arb, mat, roc, malla: null }, n = arb.length / 6;
+    const n = arb.length / 6, es = Float32Array.from({ length: n }, (_, k) => medidos?.esp?.[k] ?? especie(arb[k * 6], arb[k * 6 + 2], arb[k * 6 + 5])), o = { i, j, arb, mat, roc, es, orl: medidos?.orl || [], malla: null };
     if (n) {
-      const gl = this.gLam.clone(), es = new Float32Array(n), l = new THREE.InstancedMesh(gl, this.mLam, n), M = new THREE.Matrix4(), c = new THREE.Color();
-      for (let k = 0; k < n; k++) { matriz(M, arb, k); M.elements[12] -= x0; M.elements[14] -= z0; l.setMatrixAt(k, M); es[k] = especie(arb[k * 6], arb[k * 6 + 2], arb[k * 6 + 5]); l.setColorAt(k, tinte(c, arb[k * 6 + 5], es[k])); }
+      const gl = this.gLam.clone(), l = new THREE.InstancedMesh(gl, this.mLam, n), M = new THREE.Matrix4(), c = new THREE.Color();
+      for (let k = 0; k < n; k++) { matriz(M, arb, k); M.elements[12] -= x0; M.elements[14] -= z0; l.setMatrixAt(k, M); l.setColorAt(k, tinte(c, arb[k * 6 + 5], es[k])); }
       gl.setAttribute('esp', new THREE.InstancedBufferAttribute(es, 1));
       l.position.set(x0, 0, z0); l.computeBoundingSphere(); l.boundingSphere.radius += 12; this.g.add(l); o.malla = l;
     }
@@ -219,8 +243,9 @@ export class Vegetacion {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const t = this.teselas.get((ci + a) * 1000 + cj + b); if (!t) continue;
       const cada = (l, d, f) => { for (let k = 0; k < l.length / 6; k++) if ((l[k * 6] - cam.x) ** 2 + (l[k * 6 + 2] - cam.z) ** 2 < d * d) f(k, l[k * 6 + 5]); };
-      cada(t.arb, this.cerca, (k, q) => { const e = especie(t.arb[k * 6], t.arb[k * 6 + 2], q); matriz(M, t.arb, k); this.arboles[e].poner(M, tinte(c, q, e)); });
+      cada(t.arb, this.cerca, (k, q) => { const e = t.es[k]; matriz(M, t.arb, k); this.arboles[e].poner(M, tinte(c, q, e)); });
       cada(t.mat, 120, (k, q) => { matriz(M, t.mat, k); if ((q * 7.1) % 1 < .42) this.helechos.poner(M, (q * 3.3) % 1 < .45 ? c.setRGB(1.25, .60, .28) : c.setRGB(.72, .72, .46)); else this.matas.poner(M, c.setRGB(.72 + q * .5, .78 + q * .22, .5 + q * .15)); });
+      t.orl.forEach((l, i) => cada(l, this.orla, (k, q) => { matriz(M, l, k); const h = l[k * 6 + 3]; if (i === 3) M.scale(ALZA.setScalar(Math.max(.6, h / .5) / h)); this.orilla[i].poner(M, MATIZ[i](c, q, (q * 5.3) % 1)); }));
       cada(t.roc, 190, (k) => { matriz(M, t.roc, k); this.rocas.poner(M); });
     }
   }
@@ -234,6 +259,9 @@ export class Vegetacion {
   }
 }
 function matriz(M, l, k) { const i = k * 6, s = l[i + 3], c = Math.cos(l[i + 4]) * s, d = Math.sin(l[i + 4]) * s; M.set(c, 0, d, l[i], 0, s * (.9 + l[i + 5] * .25), 0, l[i + 1], -d, 0, c, l[i + 2], 0, 0, 0, 1); }
+const ALZA = new THREE.Vector3(), MATIZ = [ // color de cada clase del borde: escoba verde grisácea y alguna seca, zarza oscura, brote de roble y helecho, a veces ya pardo
+  (c, q, b) => b > .84 ? c.setRGB(1.7, 1.15, .92) : c.setRGB(1.2 + q * .3, 1.06 + q * .18, .98 + b * .25), (c, q, b) => c.setRGB(.40 + q * .2, .48 + q * .14, .34 + b * .12),
+  (c, q, b) => c.setRGB(.52 + q * .2, .66 + q * .12, .42 + b * .14), (c, q, b) => b < .5 ? c.setRGB(1.2, .66, .32) : c.setRGB(.72, .74, .44)];
 function tinte(c, t, e) { // el roble va del verde al ocre; el pino, más frío y oscuro
   const a = (t * 7.3) % 1, b = (t * 3.7) % 1; if (e === 2) return c.setRGB(.46 + a * .16, .60 + a * .16, .52 + b * .16);
   return b > .9 ? c.setRGB(1.02, .72, .40) : c.setRGB(.47 + a * .24, .56 + a * .13, .44 + b * .22);

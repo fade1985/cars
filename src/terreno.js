@@ -60,10 +60,11 @@ export class Terreno {
           vec3 c = mix(sat*vec3(1.45,1.32,.95), cerca, .2 + .75*med);
           c *= mix(1., .86 + .28*r1.g, cer) * mix(1., .80 + .40*r2.r, med) * (.86 + .28*r3.r);
           float gv = 0.; vec2 gvR = vec2(0.);
+          if (vVia < -.02) { float hs = smoothstep(.1, .7, -vVia + (r1.g-.5)*.7) * (1. - smoothstep(.34, .55, pend)); c = mix(c, mix(hj, vec3(dot(hj, vec3(.33))), .35) * mix(vec3(.78,.76,.70), vec3(1.30,1.22,1.08), r2.r*.6 + r1.b*.4), hs * .9); } // hojas secas del robledal
           if (vVia > .02) { // arcén de gravilla; hacia el campo asoma a corros, y las piedras claras aguantan más que la tierra; en lo empinado no se sostiene
             vec2 gu = gi * vP.xz / 3., gx = gi * px.xz / 3., gy = gi * py.xz / 3.; vec3 gc = mix(textureGrad(gravilla, gu, gx, gy).rgb, textureGrad(gravilla, vP.zx / 4.3, px.zx / 4.3, py.zx / 4.3).rgb, mz);
-            gv = smoothstep(.35, .62, vVia + (r1.g-.5)*.75 + (dot(gc, vec3(.33)) - .237) * .9) * (1. - smoothstep(.20, .36, pend)); gvR = ((textureGrad(gravillaR, gu, gx, gy).xy * 2. - 1.) * gi) * (1. - mz) + (textureGrad(gravillaR, vP.zx / 4.3, px.zx / 4.3, py.zx / 4.3).yx * 2. - 1.) * mz;
-            c = mix(c, gc * mix(.72, 1.1, r2.r*.6 + r3.g*.4), gv * .95);
+            float pie = smoothstep(1., 1.45, vVia + (r2.g-.5)*.5); gv = smoothstep(.35, .62, vVia + (r1.g-.5)*.75 + (dot(gc, vec3(.33)) - .237) * .9) * (1. - smoothstep(.20, .36, pend)); gvR = ((textureGrad(gravillaR, gu, gx, gy).xy * 2. - 1.) * gi) * (1. - mz) + (textureGrad(gravillaR, vP.zx / 4.3, px.zx / 4.3, py.zx / 4.3).yx * 2. - 1.) * mz;
+            c = mix(c, mix(gc, (gc * .6 + dot(gc, vec3(.33)) * .55) * vec3(1.62,1.55,1.40), pie) * mix(.72, 1.1, r2.r*.6 + r3.g*.4), gv * .95); // pie: la piedra blanca suelta del borde
           }
           float orilla = 1. - smoothstep(.15, 1.5, vP.y - nivel + (r2.r-.5)*.8);
           c = mix(c, vec3(.42,.37,.28)*(.7+.5*r1.g), orilla * step(length(vP.xz - vec2(300., 0.)), 3200.) * .8);
