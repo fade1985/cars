@@ -2,7 +2,7 @@
 // `campo`: fuera de poblado, con hitos y paneles de curva, y sin despejar la vegetación más allá de la cuneta.
 const BLOQUE = 0xc9b9a0, bandas = (...l) => l.map(s => [s, s + 2.2, 'bloques']); // bandas de tacos blancos antes de las curvas
 
-const placas = (...l) => ({ placas: l }); // lo que cuelga debajo de una señal: [ancho, alto, texto, fondo, tinta, 'tachada' o 'roja']
+const placas = (...l) => ({ placas: l }); // lo que cuelga debajo de una señal: [ancho, alto, texto, fondo, tinta, 'tachada', 'rayas' o 'roja']
 
 export const SUBIDA = {
   nombre: 'Subida', ruta: 'lomba', campo: true, tramo: [662, 1470], despeje: 5.5, quita: [[645.6, -815.4]],
