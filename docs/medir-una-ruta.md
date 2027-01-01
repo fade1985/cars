@@ -77,6 +77,7 @@ Todo va en metros desde el principio de la vía (`s`) y metros a la derecha (`la
 - **El láser no trae el agua ni los tableros de los puentes** como suelo: ahí se conserva lo tallado a mano.
 - **Un peralte del 12 % puede ser real.** En la plaza de Riego lo es: miles de puntos lo confirman.
 - **Las casas estaban colocadas sobre el eje viejo.** Al mover la vía, alguna queda dentro: se recoloca con la fachada que se ve en el láser.
+- **Google puede dar la posición de la foto corrida unos metros**, igual en todo un tramo: en San Miguel, 4 m al norte. Se nota porque la cámara sale fuera de su carril. Se saca con dos o tres esquinas que ya dé el láser y se le pasa a `pixel.mjs` con `--corrige=x,z`.
 - **Una franja gris en la ortofoto no es hormigón.** En la subida y en el monte era piedra suelta o tierra: el material se mira en Street View.
 - **El láser da la copa, no el tronco.** Si la copa asoma sobre la calzada, el tronco se pone a 1,3 m del asfalto o más.
 - **Street View engaña con las anchuras**, porque su gran angular estira los lados. A ojo sirve para ver formas, no para medir; para situar algo está `pixel.mjs`, que deshace la perspectiva.

@@ -1,6 +1,7 @@
 // De un píxel de Street View al terreno: en qué metro de la ruta, a qué distancia del eje y en qué coordenadas pisa lo que se ve ahí.
 // Uso, desde la raíz: node tools/medir/pixel.mjs lomba "<dirección de Street View>" 628,530 885,478 …
 // La dirección es la que queda en el navegador (…/@lat,lon,…80y,90h,84t/…). Los píxeles, los de una captura a 1200 × 700 (otro tamaño: --vista=ancho,alto), y siempre el pie del objeto.
+// La posición que da Google puede ir corrida unos metros, igual en todo un tramo: se ve porque la cámara sale fuera de su carril. Con --corrige=-.5,3.9 se le suman esos metros (x,z); se sacan de dos o tres esquinas que ya dé el láser.
 import { cargar } from './mundo.mjs';
 
 const args = process.argv.slice(2), vista = args.find(a => a.startsWith('--vista=')), [ancho, alto] = vista ? vista.slice(8).split(',').map(Number) : [1200, 700];
@@ -20,7 +21,7 @@ function enRuta(x, z) { // el metro y el lado, como se anotan en las calles
   for (let s = c.s - 15; s < c.s + 15; s += .1) for (let l = c.lat - 3; l < c.lat + 3; l += .2) { m.anotado(v, s, l, q); const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < mejor) { mejor = d; r = [s, l]; } }
   return r.map(e => e.toFixed(1));
 }
-const [x, z] = utm(lat, lon), h = rumbo * Math.PI / 180, p = (mira - 90) * Math.PI / 180, f = alto / 2 / Math.tan(fov * Math.PI / 360), y = m.altura(x, z) + OJO;
+const corrige = args.find(a => a.startsWith('--corrige='))?.slice(10).split(',').map(Number) ?? [0, 0], [x, z] = utm(lat, lon).map((e, i) => e + corrige[i]), h = rumbo * Math.PI / 180, p = (mira - 90) * Math.PI / 180, f = alto / 2 / Math.tan(fov * Math.PI / 360), y = m.altura(x, z) + OJO;
 console.log(`cámara: metro ${enRuta(x, z).join(', a ')} del eje; mundo ${x.toFixed(1)}, ${z.toFixed(1)}`);
 for (const t of puntos) {
   const [px, py] = t.split(',').map(Number), u = (px - ancho / 2) / f, w = (alto / 2 - py) / f, fr = Math.cos(p) - w * Math.sin(p), sube = Math.sin(p) + w * Math.cos(p), dx = Math.sin(h) * fr + Math.cos(h) * u, dz = -Math.cos(h) * fr + Math.sin(h) * u;

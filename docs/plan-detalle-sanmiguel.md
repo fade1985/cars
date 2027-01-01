@@ -18,7 +18,7 @@ Los edificios son los que hay ahora en el juego; con el láser y las fotos puede
 | [x] | 5. Barrio viejo, entrada | 2700–2850 | 35 | `src/barrio.js` |
 | [x] | 6. Barrio viejo, salida | 2850–3030 | 25 | `src/barrio.js` |
 | [x] | 7. San Miguel, entrada | 4230–4400 | 32 | `src/sanmiguel.js` |
-| [ ] | 8. San Miguel, centro y plaza | 4400–4547 y el fondo de la plaza | 28 | `src/sanmiguel.js` |
+| [x] | 8. San Miguel, centro y plaza | 4400–4547 y el fondo de la plaza | 48 | `src/sanmiguel.js` |
 | [ ] | 9. Subida | 660–1470 | 3 | `src/monte.js` |
 | [ ] | 10. Robledal y Monte | 3030–3185 y 3735–4230 | 1 | `src/monte.js` |
 | [ ] | 11. Repaso de El Puente y Riego | 0–360 y 3185–3735 | — | `src/elpuente.js`, `src/riego.js` |
@@ -48,7 +48,7 @@ El reparto de edificios entre tramos del mismo pueblo es aproximado: algunos no 
 ## Qué hay que decidir con el usuario
 
 - **Antes del tramo 3:** si alguna calle lateral de Barrio de Lomba o de Barrio viejo se podrá conducir. Ahora son decorado.
-- **Antes del tramo 8:** la calle de San Miguel que sale hacia el metro 4470 y vuelve al final de la ruta. Podría ser un atajo, como el de Riego.
+- **Decidido en el tramo 8:** la calle de San Miguel que sale hacia el metro 4470 y vuelve al final de la ruta se queda como decorado.
 
 ## Cómo trabajar
 

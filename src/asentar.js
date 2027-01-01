@@ -61,8 +61,8 @@ export function asentar(mundo, datos) {
   }
   for (const { ancho, puntos, por, suelo, tinte, raso, boca, cola } of D.calles) {
     const l = puntos || por.map(([s, lat]) => { const p = sitio(s, lat); return [p.x, p.z]; });
-    o.sendas.push({ ancho: Math.max(...[ancho].flat()), anchos: l.map((_, i) => Array.isArray(ancho) ? ancho[i] : ancho), suelo, tinte, raso, boca, cola, puntos: l });
-  } // en coordenadas del mundo o, con `por`, en metros de la vía; `ancho`, el mismo en toda la calle o uno por punto
+    o.sendas.push({ ancho: Math.max(...[ancho].flat()), anchos: l.map((_, i) => Array.isArray(ancho) ? ancho[i] ?? ancho.at(-1) : ancho), suelo, tinte, raso, boca, cola, puntos: l });
+  } // en coordenadas del mundo o, con `por`, en metros de la vía; `ancho`, el mismo en toda la calle o uno por punto (si faltan, sigue el último)
   o.abre = D.firmes.map(f => { // las entradas sueltas se abren hacia la carretera, menos por el lado en que sigue otro firme
     const [s0, s1, l0, l1, mat] = f; if (Array.isArray(l0) || Array.isArray(l1) || ['cruce', 'acera', 'hormigon'].includes(mat) || s1 - s0 > 32) return null;
     const hondo = Math.abs(l1 - l0), a = Math.min(Math.abs(l0), Math.abs(l1)); if (a > 3.7 || hondo < 1.5) return null; const R = Math.min(hondo * .75, 2.2), lado = Math.sign(l0 + l1);

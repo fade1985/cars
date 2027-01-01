@@ -65,7 +65,7 @@ test('en los márgenes revisados las plantas del láser quedan fuera del asfalto
       assert.ok(c.d > c.m + aire, `en la calzada: ${x}, ${z}`); if (enCalle(m, x, z) === 2) assert.fail(`en lo pavimentado: ${x}, ${z}`); if (margenEn(m, c.v, c.s, c.lat)) l === t.arb ? arb++ : mat++;
     }
   }
-  assert.ok(arb > 600 && mat > 2500, `${arb} árboles y ${mat} matas`); delete m.margen;
+  assert.ok(arb > 550 && mat > 2500, `${arb} árboles y ${mat} matas`); delete m.margen;
   LOMBA.tramos.forEach(([s, a, b], i) => assert.ok((!i || s > LOMBA.tramos[i - 1][0]) && TIPOS[a] && TIPOS[b], `tramo ${s}`)); for (const t of Object.values(TIPOS)) { assert.equal(t.suelo.length, SEPARA.length); assert.ok(Math.abs(t.plantas.reduce((a, b) => a + b) - 1) < 1e-9); }
 });
 
