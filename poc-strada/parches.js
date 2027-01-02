@@ -65,7 +65,7 @@ export const PARCHES = {
   ],
   'motor.js': [["{name:'Corsa 6S', year:'2025', type:'Twin-turbo flat six', power:518, weight:1510, speed:305, grip:1.08, edge:.994, tint:0}", "{name:'Ford Orion Ghia Si', year:'1991', type:'1.6 de inyección', power:105, weight:1010, speed:186, grip:.9, edge:.83, tint:0}"]],
   'main.js': [
-    ["const saveKey='strada-passo-sera-1'", "const saveKey='sanabria-poc-1'"], ['sky:0,weather:0,', 'sky:1,weather:1,'], ['traffic:true,hands:true,imperial:true', 'traffic:false,hands:true,imperial:false'], ['orb=null,l=1.38', 'orb=null,l=.95'],
+    ["const saveKey='strada-passo-sera-1'", "const saveKey='sanabria-poc-2'"], ['sky:0,weather:0,', 'sky:1,weather:1,'], ['frameLimit:0,', 'frameLimit:2,'], ['traffic:true,hands:true,imperial:true', 'traffic:false,hands:true,imperial:false'], ['orb=null,l=1.38', 'orb=null,l=.95'],
     ['Math.min(5,s.sector)', `Math.min(2,s.sector)`], ["report(.97,'Ready at Lago di Sera')", "report(.97,'Listo')"], ["report(1,'Ready at Lago di Sera')", "report(1,'Listo')"],
   ],
 };

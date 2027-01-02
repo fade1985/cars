@@ -12,18 +12,44 @@ Abre http://localhost:5174. La primera vez baja Strada (unos 90 MB) a `poc-strad
 
 ## De dónde sale el fotorrealismo
 
-Strada usa la misma biblioteca que nosotros, three.js, pero solo como capa de WebGL: no usa sus materiales, sus luces ni sus sombras. Tampoco es cuestión de técnicas sueltas, porque varias ya las tenemos: rayos de sol entre las copas, suavizado entre fotogramas, resplandor, hojas a contraluz y el paisaje reflejado en el coche.
+Strada usa la misma biblioteca que nosotros, three.js, pero solo como capa de WebGL: no usa sus materiales, sus luces ni sus sombras. Tampoco es cuestión de técnicas sueltas, porque varias ya las tenemos: sombra de contacto, rayos de sol entre las copas, suavizado entre fotogramas, resplandor, hojas a contraluz y el paisaje reflejado en el coche.
 
-| | Strada | Nuestro juego |
-|---|---|---|
-| Luz y bruma | Una sola función, igual para todos los materiales, con los colores ajustados a ojo | Materiales y luces de serie de three.js, retocados uno a uno |
-| Ambiente | Bosque tras la lluvia, sol bajo de frente y bruma dorada | Día despejado y seco, con sol alto |
-| Asfalto | Mojado, con charcos que reflejan la escena de verdad | Seco, con textura y grietas; no hay versión mojada |
-| Suelo | Hojarasca, musgo, tierra y roca mezclados con relieve, y oscurecidos junto a troncos y piedras | Texturas de suelo, con terraplenes desnudos a la vista |
-| Sotobosque | Entre 2.000 y 3.600 plantas por cada 80 m, con helechos, zarzas y flores pegados al asfalto | Hierba y matas sueltas |
-| Imagen final | Desenfoque de movimiento, destellos y revelado de película | Resplandor y curva de tonos neutra |
+Para saber qué pesa de verdad, se le quitan las piezas a Strada una a una en el mismo punto (metro 4010). La cifra es cuánto cambia la imagen, en niveles de 0 a 255 de media por punto:
 
-Lo que más se nota, por este orden: el ambiente (sol bajo y bruma), el asfalto mojado con reflejos y el sotobosque que tapa el terraplén.
+| Se quita | Cambio |
+|---|---|
+| Árboles y matas | 52,5 |
+| Luz en el aire (rayos y bruma de sol) y sombra de contacto | 11,8 |
+| El sol bajo (se sube a la altura del nuestro) | 8,2 |
+| Las sombras | 7,6 |
+| La bruma de los materiales | 5,4 |
+| El revelado de película | 3,8 |
+| El agua de la carretera | 1,9 |
+| Las texturas del suelo y la carretera | 1,7 |
+
+![Strada al quitarle cada pieza](quitando.jpg)
+
+Las texturas y el asfalto mojado, por tanto, no son la causa. Lo es cómo se junta todo:
+
+- **Luz.** Sol bajo y de frente, sombras oscuras y aire dorado que tapa el fondo. Nosotros tenemos sol alto, mucho relleno y aire casi limpio: todo se ve igual de nítido y de claro, también lo que está lejos.
+- **Texturas que no destacan.** Las de Strada son apagadas, con una misma gama de color. Las nuestras tienen un 40 % más de grano en proporción a su brillo (0,112 frente a 0,081) y colores más fuertes (saturación 0,48 frente a 0,30): roca gris azulada, musgo naranja y hierba amarilla, cada una por su lado.
+- **Bordes tapados.** Entre 2.000 y 3.600 plantas por cada 80 m, pegadas al asfalto, esconden el paso de la carretera a la tierra y el terraplén. En el nuestro esos cortes se ven desnudos.
+
+Prueba al revés: nuestro juego, con su motor, cambiando solo la luz y apagando las texturas desde la consola. Sin plantas nuevas.
+
+![Nuestro juego acercándose a Strada](acercando.jpg)
+
+## Velocidad
+
+Medido a 3440×1440 en una RTX 3080 Ti con pantalla de 165 Hz, conduciendo por el tramo:
+
+| | Strada, de serie | Strada, sin tope | Nuestro juego |
+|---|---|---|---|
+| Imágenes por segundo | 55 | 164 | 82 |
+| Lo que cuesta dibujar una | 3 ms | 3 ms | 10,9 ms |
+| Resolución a la que dibuja | 2240×938 | 2240×938 | 3440×1440 |
+
+Strada trae un tope de 60 imágenes por segundo, que en esa pantalla se queda en 55. La prueba lo quita (`frameLimit`). Parte de su ventaja es que dibuja con menos puntos (el 42 %) y amplía la imagen.
 
 ## Cómo está hecha
 
