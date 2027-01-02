@@ -6,7 +6,7 @@ const ALCANCE = 600, LADO = 3072, HONDO = 1400, PASO = 40; // sombra: metros a c
 const ANCHO = 360, FINO = 512, BORRON = 1.35; // cielo tapado: metros a cada lado, píxeles, y paso del desenfoque en píxeles
 const TINTE = 'vec3(.42, .46, .39)'; // lo que queda de la luz del cielo con todo tapado: la que pasa entre las hojas llega verdosa
 
-const u = { ljMapa: { value: null }, ljM: { value: new THREE.Matrix4() }, ljSol: { value: new THREE.Vector3(0, 1, 0) }, ljCielo: { value: null }, ljZona: { value: new THREE.Vector4() }, ljHay: { value: new THREE.Vector2() } }; // ljZona: centro (xz), altura de referencia y metros; ljHay: si hay sombra y si hay cielo
+const u = { ljMapa: { value: null }, ljM: { value: new THREE.Matrix4() }, ljSol: { value: new THREE.Vector3(0, 1, 0) }, ljCielo: { value: null }, ljZona: { value: new THREE.Vector4() }, ljHay: { value: new THREE.Vector2() }, ljCorre: { value: new THREE.Vector2() } }; // ljZona: centro (xz), altura de referencia y metros; ljHay: si hay sombra y si hay cielo; ljCorre: lo avanzado desde que se hizo el mapa de cerca, en medios mapas
 export const mapaLejano = { ljMapa: u.ljMapa, ljM: u.ljM, ljHay: u.ljHay }; // para los rayos de sol
 let conSombra = false;
 // Para los materiales del escenario. `metros`: lo que se adelanta el punto hacia el sol para que nada se dé sombra a sí mismo
@@ -24,10 +24,10 @@ float cieloTapado(vec3 p) { // 0, a cielo abierto; 1, bajo una copa cerrada
 }
 #endif
 #ifdef LEJANAS_SOL
-uniform highp sampler2DShadow ljMapa; uniform mat4 ljM;
+uniform highp sampler2DShadow ljMapa; uniform mat4 ljM; uniform vec2 ljCorre;
 // cerca: la sombra de siempre; c: dónde cae el punto en su mapa. Al acercarse al borde, manda la lejana
 float conLejana(float cerca, vec4 c, vec3 p) {
-  vec2 b = abs(c.xy / c.w * 2. - 1.); float w = 1. - smoothstep(.80, .97, max(b.x, b.y)); if (w >= 1. || ljHay.x <= 0.) return cerca;
+  vec2 b = abs(c.xy / c.w * 2. - 1. - ljCorre); float w = 1. - smoothstep(.75, .90, max(b.x, b.y)); if (w >= 1. || ljHay.x <= 0.) return cerca;
   vec3 q = (ljM * vec4(p + ljSol * LEJANAS, 1.)).xyz; vec2 e = abs(q.xy * 2. - 1.); float m = max(e.x, e.y); if (m >= 1.) return cerca;
   float gira = 6.28318 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), lejos = 0.;
   for (int i = 0; i < 4; i++) { float t = float(i) * 2.39996 + gira; lejos += textureLod(ljMapa, vec3(q.xy + vec2(cos(t), sin(t)) * sqrt((float(i) + .5) * .25) * ${(1.5 / LADO).toFixed(7)}, q.z), 0.); }
@@ -82,6 +82,8 @@ export class Lejanas {
     this.borra = pase({ t: { value: null }, d: { value: new THREE.Vector2() } }, 'varying vec2 u; uniform sampler2D t; uniform vec2 d; void main(){ vec2 s = vec2(0.); float n = 0.; for (int i = -4; i <= 4; i++) { float x = float(i), w = exp(-x * x * .13); s += texture2D(t, u + d * x).rg * w; n += w; } gl_FragColor = vec4(s / n, 0., 1.); }');
     this.lienzo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.borra); this.lienzo.frustumCulled = false; this.camPlana = new THREE.Camera();
   }
+  // El mapa de cerca no se rehace en cada fotograma (guardada.js), pero el paso a la sombra lejana sí va con la cámara: si no, daría un salto. x, z: dónde debería estar el centro
+  centrar(sol, x, z) { const p = (this.q ||= new THREE.Vector3()).set(x, sol.target.position.y, z).project(sol.shadow.camera); u.ljCorre.value.set(p.x, p.y); }
   // El árbol lejano, mirando al sol en vez de a la cámara
   #sombraArbol(veg) {
     return this.mArbol ||= new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: null }, sol: u.ljSol }, vertexShader: `attribute float esp; uniform vec3 sol; varying vec2 q; void main(){

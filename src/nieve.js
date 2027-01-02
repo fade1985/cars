@@ -118,16 +118,22 @@ function rodadas() {
 
 // Sombras con penumbra: cuanto más lejos está lo que tapa el sol, más borroso el borde (PCSS). `shadowRadius` dice cuántas veces cabe el mapa de esa luz en `ancho`; en negativo, con sol alto, que abre menos la penumbra.
 // Sustituye a la variante básica de Three, la única que deja leer la profundidad del mapa; la normal no cambia. Devuelve si se ha podido.
+// En el follaje (SOMBRA_HOJA, vegetacion.js) la penumbra es fija y de pocas lecturas: entre tanta hoja no se distingue, y es lo que más se repinta.
 export function sombrasSuaves({ ancho, fondo, muestras = 12 }) {
   const k = 'shadowmap_pars_fragment', viejo = /float depth = textureLod\( shadowMap, shadowCoord\.xy, 0\.0 \)\.r;[\s\S]*?#endif/;
   if (!viejo.test(THREE.ShaderChunk[k])) { const ya = THREE.ShaderChunk[k].includes('float veces = '); if (!ya) console.warn('Sombras suaves: ha cambiado el shader de Three'); return ya; }
   THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace(viejo, /* glsl */`
     float veces = abs(shadowRadius), gira = 6.28318 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), suma = 0., cuenta = 0.;
+    #ifdef SOMBRA_HOJA
+    shadow = 0.; for (int i = 0; i < 5; i++) { float r = sqrt((float(i) + .5) / 5.), t = float(i) * 2.39996 + gira; shadow += step(shadowCoord.z, textureLod(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * (shadowRadius < 0. ? .14 : .28) / ${ancho.toFixed(1)} * veces, 0.).r); }
+    shadow /= 5.;
+    #else
     for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.), t = float(i) * 2.39996 + gira; float z = textureLod(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * ${(.8 / ancho).toFixed(6)} * veces * (shadowRadius < 0. ? .5 : 1.), 0.).r; if (z < shadowCoord.z) { suma += z; cuenta++; } }
     if (cuenta > 0.) {
       float radio = clamp((shadowCoord.z - suma / cuenta) * ${fondo.toFixed(1)} / veces * (shadowRadius < 0. ? .013 : .035), .04, .8) / ${ancho.toFixed(1)} * veces; shadow = 0.;
       for (int i = 0; i < ${muestras}; i++) { float r = sqrt((float(i) + .5) / ${muestras}.), t = float(i) * 2.39996 + gira; shadow += step(shadowCoord.z, textureLod(shadowMap, shadowCoord.xy + vec2(cos(t), sin(t)) * r * radio, 0.).r); }
       shadow /= ${muestras}.;
-    }`);
+    }
+    #endif`);
   return true;
 }

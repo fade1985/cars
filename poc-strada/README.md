@@ -49,7 +49,7 @@ Medido a 3440×1440 en una RTX 3080 Ti con pantalla de 165 Hz, conduciendo por e
 | Lo que cuesta dibujar una | 3 ms | 3 ms | 10,9 ms |
 | Resolución a la que dibuja | 2240×938 | 2240×938 | 3440×1440 |
 
-Strada trae un tope de 60 imágenes por segundo, que en esa pantalla se queda en 55. La prueba lo quita (`frameLimit`). Parte de su ventaja es que dibuja con menos puntos (el 42 %) y amplía la imagen.
+Strada trae un tope de 60 imágenes por segundo, que en esa pantalla se queda en 55. La prueba lo quita (`frameLimit`). El coste está medido esperando a cada imagen antes de pedir la siguiente; con la gráfica a pleno ritmo sale más bajo, así que sirve para comparar, no como cifra exacta. El de nuestro juego es anterior a guardar la sombra del sol (`src/guardada.js`), que lo baja entre un 7 y un 25 % según el sitio. Parte de su ventaja es que dibuja con menos puntos (el 42 %) y amplía la imagen.
 
 ## Cómo está hecha
 

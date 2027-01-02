@@ -32,7 +32,7 @@ function mata(hasta) { // hasta: metros a los que se acaba la hierba sembrada; a
   const g = new THREE.BufferGeometry(); for (const [k, l, w] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(l, w)); g.setIndex(idx);
   const mat = new THREE.MeshLambertMaterial({ map: matas.value, alphaTest: .36, side: THREE.DoubleSide, color: new THREE.Color().setRGB(1.42, 1.48, 1.55) });
   mat.onBeforeCompile = (s) => {
-    conAire(s); s.uniforms.aireOjo = ojo;
+    conAire(s); s.uniforms.aireOjo = ojo; s.fragmentShader = '#define SOMBRA_HOJA\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       uniform vec3 aireOjo; ${AIRE}`).replace('#include <uv_vertex>', `#include <uv_vertex>
       vec3 pie = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; float sy = length(instanceMatrix[1].xyz), sx = length(instanceMatrix[0].xyz);
@@ -198,7 +198,7 @@ function granito(ruido) {
 }
 export const NORMAL = 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;';
 // Las hojas dejan pasar luz: a contraluz brillan, y la cara en sombra se tiñe de verde claro
-export const traslucida = (f) => f.replace('#include <lights_lambert_pars_fragment>', /* glsl */`#include <lights_lambert_pars_fragment>
+export const traslucida = (f) => '#define SOMBRA_HOJA\n' + f.replace('#include <lights_lambert_pars_fragment>', /* glsl */`#include <lights_lambert_pars_fragment>
   void RE_Direct_Hoja(const in IncidentLight luz, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in LambertMaterial m, inout ReflectedLight r) {
     RE_Direct_Lambert(luz, p, n, v, cn, m, r);
     float detras = saturate(-dot(n, luz.direction) * .75 + .25), contra = pow(saturate(-dot(v, luz.direction)), 3.);

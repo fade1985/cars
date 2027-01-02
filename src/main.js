@@ -7,6 +7,7 @@ import { Terreno, crearHorizonte } from './terreno.js';
 import { Vegetacion, Hierba, aire } from './vegetacion.js';
 import { moverNubes, sinNubes } from './nubes.js';
 import { Lejanas, bultos, sinLejanas } from './lejanas.js';
+import { SombraGuardada } from './guardada.js';
 import { Reflejo, sinReflejo } from './reflejo.js';
 import { crearCielo, crearAgua, ponerLuz, SOL, BRUMA } from './cielo.js';
 import { nieve, prepararNieve, crearNieve, nevarGrupo, sombrasSuaves } from './nieve.js';
@@ -64,7 +65,7 @@ async function arrancar() {
     esc.environment = entornos[id];
   }
   sol.castShadow = true; sol.shadow.mapSize.set(MAPA_SOMBRA, MAPA_SOMBRA); sol.shadow.bias = -.0004; sol.shadow.normalBias = .05;
-  Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 10, far: 420 }); esc.add(sol, sol.target);
+  Object.assign(sol.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 10, far: 420 }); esc.add(sol, sol.target); const guardada = new SombraGuardada(gl, sol); guardada.activa = !movil;
   await cargarFirmes(movil); const nz = ruido(); prepararNieve(nz); ponerEstacion('seca');
   const hoja = hojas(), rutas = zonas.flatMap(z => z.mundo.rutas).filter(r => !r.pronto), aMenu = rutas.length > 1 ? 'Cambiar de ruta' : 'Volver al menú';
   let mundo, agua, terreno, veg, hierba, rodales, lejania; // escenario de la zona activa
@@ -221,9 +222,11 @@ async function arrancar() {
     cielo.position.copy(cam.position); tAgua += dt; moverNubes(dt, luz.nubes); agua.material.uniforms.t.value = tAgua;
     const dentro = !vuela && J.camara >= VISTAS.length, S = vuela ? dev.sombra : dentro ? SOMBRA_CERCA : SOMBRA, P = S * 2 / MAPA_SOMBRA * 4, ad = dentro ? Math.min(28, S * .6) : 0; // de más lejos se encarga la sombra lejana
     if (suaves) sol.shadow.radius = SOMBRA / S * (nieve.value ? 1 : -1); if (sol.shadow.camera.right !== S) { Object.assign(sol.shadow.camera, { left: -S, right: S, top: S, bottom: -S, far: 420 * S / SOMBRA }); sol.shadow.camera.updateProjectionMatrix(); } // volando alto, la sombra abarca más
-    sol.target.position.set(Math.round((foco.x - Math.sin(rumboVe) * ad) / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round((foco.z - Math.cos(rumboVe) * ad) / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
+    const sx = foco.x - Math.sin(rumboVe) * ad, sz = foco.z - Math.cos(rumboVe) * ad; if (guardada.toca(sx, sz, S, vuela ? '' : [S, J.ruta.zona.dir, veg.puestas, SOL.x, SOL.y].join(), [coche.raiz, ...carrera.raices])) { // volando se puede estar retocando el sitio
+      sol.target.position.set(Math.round(sx / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round(sz / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
+    }
     lejanas.actualizar(foco, J.ruta.zona.escena, SOL);
-    recortar(rodales, cam, sol, espejo && nieve.value > 0 && !mundo.rios.length); lejania.actualizar(cam.position, vuela); // con reflejo en el lago, también hace falta lo que no se ve de frente
+    recortar(rodales, cam, sol, espejo && nieve.value > 0 && !mundo.rios.length, !guardada.vale); lejanas.centrar(sol, sx, sz); lejania.actualizar(cam.position, vuela); // con reflejo en el lago, también hace falta lo que no se ve de frente
     coche.raiz.updateMatrixWorld(); faro.position.set(0, .8, -2).applyMatrix4(coche.raiz.matrixWorld); faro.target.position.set(0, -.2, -14).applyMatrix4(coche.raiz.matrixWorld);
     if (espejo) { const hueco = agujero.value.z; agujero.value.z = 0; if (!vuela) reflejo.dibujar(esc, pt.set(f.x, f.y + .8, f.z), veg, [coche.raiz, ...carrera.raices, ventisca.malla, ...hierba.libres, ...rodales.flatMap(r => r.vista.mallas)]); espejo.dibujar(esc, cam, mundo, agua, [ventisca.malla], nieve.value > 0); agujero.value.z = hueco; } // el corte de la maqueta no vale para el reflejo
     maq.dibujar(dt, !vuela && J.camara >= VISTAS.length ? coche.raiz.matrixWorld : null, coche.raiz.matrixWorld);
@@ -232,7 +235,7 @@ async function arrancar() {
     dev = (await import('./dev.js')).crearDev({ J, cam, esc, lienzo: gl.domElement, rutas, get mundo() { return mundo; }, elegida: () => menu.ruta, ir: volar, conducir: (r, s) => { dev.cerrar(); conducir(r, s); }, salir: dejarDeVolar });
   }
   carga(1); estado('menu'); requestAnimationFrame(cuadro); { const p = dev?.pedido(); if (p) volar(p.ruta, p.en); }
-  window.__juego = { get luz() { return luz; }, J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq, ponerEstacion, lejanas, reflejo, carrera };
+  window.__juego = { get luz() { return luz; }, J, fis, rutas, get mundo() { return mundo; }, conducir, volar, mover, dibujar, gl, cam, esc, coche, garaje, colocar, maq, ponerEstacion, guardada, lejanas, reflejo, carrera };
 }
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), QUIETO = { giro: 0, gas: 0, freno: 0, mano: false, fino: false, dedo: false };
 

@@ -35,15 +35,15 @@ export class Rodal {
     for (const o of mallas) { o.count = k; o.visible = k > 0; }
     if (k) for (const b of [m, c]) if (b) { b.clearUpdateRanges(); b.addUpdateRange(0, k * b.itemSize); b.needsUpdate = true; }
   }
-  recortar(vista, sombra) { this.#apunta(this.vista, vista, this.desde?.(), this.hasta ? this.hasta() ** 2 : undefined); if (this.oscuro) this.#apunta(this.oscuro, sombra); }
+  recortar(vista, sombra) { this.#apunta(this.vista, vista, this.desde?.(), this.hasta ? this.hasta() ** 2 : undefined); if (this.oscuro && sombra) this.#apunta(this.oscuro, sombra); }
 }
 
 const M = new THREE.Matrix4(), marco = new THREE.Frustum(), lados = [new Float32Array(16), new Float32Array(16)];
 const planos = (f, a) => { for (let i = 0; i < 4; i++) { const { normal: n, constant } = f.planes[i]; a[i * 4] = n.x; a[i * 4 + 1] = n.y; a[i * 4 + 2] = n.z; a[i * 4 + 3] = constant; } return a; };
-// Con la cámara y el sol ya en su sitio. `todo`: sin recortar la vista, para cuando además hay un reflejo
-export function recortar(rodales, cam, sol, todo = false) {
+// Con la cámara y el sol ya en su sitio. `todo`: sin recortar la vista, para cuando además hay un reflejo. `sombra`: si se va a rehacer la del sol (guardada.js); si no, lo que la da se queda como estaba
+export function recortar(rodales, cam, sol, todo = false, sombra = true) {
   cam.updateMatrixWorld(); sol.updateMatrixWorld(); sol.target.updateMatrixWorld(); sol.shadow.updateMatrices(sol); luz.marco = sol.shadow.getFrustum();
-  const v = todo ? null : planos(marco.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), lados[0]), s = planos(luz.marco, lados[1]); for (const r of rodales) r.recortar(v, s);
+  const v = todo ? null : planos(marco.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), lados[0]), s = sombra ? planos(luz.marco, lados[1]) : null; for (const r of rodales) r.recortar(v, s);
 }
 
 // Lo pequeño deja de dibujarse a los metros que diga `userData.hasta` o, si no lo dice y es una pieza suelta, cuando ocupa unos tres píxeles
