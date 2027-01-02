@@ -8,6 +8,6 @@ haz('techo','arriba',(0,.4),[*e_(['canal_i']),'techo_f','techo_t'],resta=Am,nudo
 haz('canal','arriba',(.50,.15),['canal_e','canal_i','canal_p','canal_f','canal_t'],resta=Am,paso=.05,nudo=.10)
 mat_=Polygon([(-.273,.705),(.273,.705),(.273,.836),(-.273,.836)])
 haz('porton','atras',(0,.60),[*e_(['pj']),'pil_c'],e_(['cresta_h','valle_z','hueco_l','hueco_v']),resta=[*Tp,*Tm,mat_],simetrico=True)
-haz('porton_a','atras',(0,1.01),[*e_(['pj']),'pil_c','lun_c'],resta=[*Tp,*Tm],simetrico=True,nudo=.05)
+haz('porton_a','atras',(0,1.01),[*e_(['pj']),'pil_c','lun_c'],resta=[*Tp,*Tm],simetrico=True,nudo=.05,ligado=['pj','pj_'])  # por los lados va muy de canto: la junta la deja solo el costado
 haz('aleron','aleron',(0,-.47),['al_f','al_c'],e_(['al_r']),resta=Lm,simetrico=True,nudo=.05,tol=.0008)
 pickle.dump(PIEZAS,open(D+'pz2.pkl','wb'))

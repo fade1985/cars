@@ -1,5 +1,5 @@
 // El Ford Orion Ghia Si: malla y texturas de Tripo a partir de fotos, llevadas a las medidas del coche y aligeradas por tools/orion.py (public/datos/orion.glb).
-// Las piezas van por nombre de material: chapa, piloto, forro, vidrio, goma y tapacubos; el Civic trae además faro, negro y rotulos.
+// Las piezas van por nombre de material: chapa, piloto, forro, vidrio, goma y tapacubos; el Civic trae además faro, negro, rotulos y cristal, el de delante de los faros y los pilotos.
 // La textura es de plata; los demás colores la tiñen. El interior se hace aquí por código.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -19,12 +19,14 @@ export function crearDeFotos(escena, { dentro = () => {}, plata = PLATA, relieve
   }
   // la chapa lleva barniz encima; las ópticas, cristal
   const barniz = (k, o) => { const { name, map, roughnessMap, metalnessMap, normalMap } = mats[k]; mats[k] = new THREE.MeshPhysicalMaterial({ name, map, roughnessMap, metalnessMap, normalMap, normalMapType: relieve, roughness: 1, metalness: 1, ...o }); };
-  const luz = (k, color) => barniz(k, { clearcoat: 1, clearcoatRoughness: .03, emissive: color, emissiveMap: mats[k].emissiveMap, emissiveIntensity: .1 });
+  const luz = (k, color) => barniz(k, { clearcoat: mats.cristal ? 0 : 1, clearcoatRoughness: .03, emissive: color, emissiveMap: mats[k].emissiveMap, emissiveIntensity: .1 });
   barniz('chapa', { clearcoat: .7, clearcoatRoughness: .06 }); luz('piloto', 0xffffff); if (mats.faro) luz('faro', 0xfff0d0);
   for (const k of ['chapa', 'piloto', 'faro', 'rotulos', 'goma', 'tapacubos']) if (mats[k]?.map) mats[k].map.anisotropy = 8;
   if (mats.vidrio) Object.assign(mats.vidrio, { envMapIntensity: 1.6, depthWrite: false, forceSinglePass: true }); if (mats.rotulos) Object.assign(mats.rotulos, { polygonOffset: true, polygonOffsetFactor: -2 });
 
-  const vestir = (g) => { g.traverse((o) => { if (!o.isMesh) return; const n = o.material.name; o.material = mats[n]; o.castShadow = !['vidrio', 'rotulos', 'forro'].includes(n); o.receiveShadow = n !== 'vidrio'; o.renderOrder = n === 'vidrio' ? 2 : 0; }); return g; };
+  if (mats.cristal) Object.assign(mats.cristal, { envMapIntensity: 1.3, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); // transparente, pero con el reflejo entero
+
+  const vestir = (g) => { g.traverse((o) => { if (!o.isMesh) return; const n = o.material.name; o.material = mats[n]; o.castShadow = !['vidrio', 'cristal', 'rotulos', 'forro'].includes(n); o.receiveShadow = n !== 'vidrio' && n !== 'cristal'; o.renderOrder = n === 'vidrio' || n === 'cristal' ? 2 : 0; }); return g; };
   const piezas = vestir(escena.getObjectByName('caja')), rueda = vestir(escena.getObjectByName('rueda_dd')); rueda.position.set(0, 0, 0);
   // de lejos, los triángulos de la carrocería buena no llegan a un píxel y las molduras centellean: se cambia por una sencilla
   if (movil) { caja.add(soloSombra(piezas.getObjectByName('lejos'))); for (const n of ['carroceria', 'lejos']) piezas.getObjectByName(n).traverse(o => { o.castShadow = false; }); } // y en el móvil esa da también la sombra de cerca
@@ -38,9 +40,9 @@ export function crearDeFotos(escena, { dentro = () => {}, plata = PLATA, relieve
     mats[k].onBeforeCompile = (s, r) => { antes(s, r); s.uniforms.tinte = tinte;
       s.fragmentShader = 'uniform vec3 tinte;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         float mascara = texture2D(metalnessMap, vMetalnessMapUv).r, abierto = smoothstep(.08, .42, mascara), pintado = smoothstep(.55, .92, mascara); diffuseColor.rgb *= mix(vec3(1.), tinte, pintado);`)
-        .replace('#include <normal_fragment_maps>', relieve === THREE.ObjectSpaceNormalMap && mats[k].normalMap ? 'normal = normalize(normal + normalMatrix * (texture2D(normalMap, vNormalMapUv).xyz * 255. - 128.) / 127.);\n#undef USE_NORMALMAP_OBJECTSPACE\n#include <normal_fragment_maps>' : '#include <normal_fragment_maps>') // la textura trae lo que hay que sumar a la normal de la malla
-        .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>${mats[k].normalMap ? '\nclearcoatNormal = normal;' : ''}`) // el barniz, con las mismas normales que la chapa
-        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nmaterial.clearcoat *= ${k === 'chapa' ? 'pintado' : 'abierto'};`)
+        .replace('#include <normal_fragment_maps>', relieve === THREE.ObjectSpaceNormalMap && mats[k].normalMap ? 'normal = normalize(normal + normalMatrix * (vec3(vNormalMapUv.x > 1. ? -1. : 1., 1., 1.) * (texture2D(normalMap, vNormalMapUv).xyz * 255. - 128.) / 127.));\n#undef USE_NORMALMAP_OBJECTSPACE\n#include <normal_fragment_maps>' : '#include <normal_fragment_maps>') // la textura trae lo que hay que sumar a la normal de la malla; con u > 1, la mitad izquierda, que usa la de la derecha del revés
+        .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>${mats[k].normalMap && mats[k].clearcoat ? '\nclearcoatNormal = normal;' : ''}`) // el barniz, con las mismas normales que la chapa
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${mats[k].clearcoat ? `\nmaterial.clearcoat *= ${k === 'chapa' ? 'pintado' : 'abierto'};` : ''}`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(.25, 1., abierto); reflectedLight.indirectSpecular *= mix(.06, 1., abierto);'); };
   }
   for (const k of ['negro', 'forro']) { if (!mats[k]) continue; // marcos de las lunas y forro: con todo el reflejo del cielo se ven beige

@@ -281,7 +281,7 @@ def goma(r=.310, llanta=.207, ancho=.205):  # neumático torneado; hacia +x, la 
 
 def chapa_nueva():  # cambia la chapa de Tripo, llena de bultos, por paneles lisos medidos sobre ella (tools/civic_chapa)
     py = lambda n: subprocess.Popen([sys.executable, str(RAIZ / 'tools/civic_chapa' / n)], cwd=RAIZ)
-    for tanda in (['vistas.py'], ['curvas.py'], ['paneles1.py', 'paneles2.py', 'paneles3.py'], ['montar.py']):
+    for tanda in (['vistas.py'], ['curvas.py'], ['paneles1.py', 'paneles2.py', 'paneles3.py', 'opticas.py'], ['montar.py']):
         if any([p.wait() for p in [py(n) for n in tanda]]): raise SystemExit(f'falla {tanda}')
     for f in (RAIZ / 'tools/cache/civic').glob('pz*.pkl'): f.unlink()  # casi un giga que ya no hace falta
 
