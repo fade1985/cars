@@ -10,6 +10,7 @@ import { deCorteza, matas, ramos } from './firmes.js';
 import { nevable } from './nieve.js';
 import { barajar } from './ligero.js';
 import { Rodal } from './recorte.js';
+import { posar, SUELO_PARS, usarSuelo } from './suelo.js';
 import { crecer, fundir, ojo, detalle, alcance, repartir, acercar } from './ramas.js';
 
 // Hierba de láminas: tres cruzadas por mata, con cuatro dibujos. El viento pasa a rachas y el coche aparta y peina la que tiene cerca
@@ -170,16 +171,17 @@ function especies(k) {
 }
 const manchaPino = (x, z) => Math.sin(x * .0071 + 1.3) + Math.sin(z * .0093 - x * .0031) + Math.sin((x + z) * .0173) * .6; // pinos en rodales
 const especie = (x, z, t) => manchaPino(x, z) + (t - .5) * .9 > 1.25 ? 2 : (t * 13.7) % 1 < .6 ? 0 : 1;
-export const corteza = (pino) => deCorteza(new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }), pino);
+export const corteza = (pino) => posar(deCorteza(new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }), pino), .5);
 const matTronco = {}; // uno para los pinos y otro para los demás; el tono sale de los vértices y la textura solo lo modula
 export const materialTronco = (pino = false) => matTronco[pino] ||= perforable(corteza(pino));
 // Granito de los bolos: grano, manchas de humedad y líquenes, proyectados desde los tres ejes y fijos al mundo
 function granito(ruido) {
   const m = new THREE.MeshStandardMaterial({ color: 0xa89d8c, roughness: 1, envMapIntensity: .4 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.ruido = { value: ruido };
+    s.uniforms.ruido = { value: ruido }; usarSuelo(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR, vRn; varying float vAlto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = (instanceMatrix * vec4(position, 1.)).xyz; vRn = mat3(instanceMatrix) * normal; vAlto = position.y;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+      ${SUELO_PARS}
       uniform sampler2D ruido; varying vec3 vR, vRn; varying float vAlto;
       vec3 tresEjes(vec3 p, vec3 w){ return texture2D(ruido, p.zy).rgb * w.x + texture2D(ruido, p.xz).rgb * w.y + texture2D(ruido, p.xy).rgb * w.z; }`)
       .replace('#include <map_fragment>', /* glsl */`vec3 rn = normalize(vRn), rw = pow(abs(rn), vec3(4.)); rw /= rw.x + rw.y + rw.z;
@@ -188,7 +190,10 @@ function granito(ruido) {
         diffuseColor.rgb *= (.74 + .46 * ra.r + .16 * rb.r) * (.88 + .22 * rb.b) * (1. - .45 * grieta) * mix(vec3(1.), vec3(1.06, 1., .90), ra.g);
         float liquen = smoothstep(.54, .68, ra.g * .4 + rb.g * .6) * smoothstep(-.1, .6, rn.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .37, .22) * (.7 + .6 * rb.b), liquen * .6);
-        diffuseColor.rgb *= mix(vec3(.50, .47, .38), vec3(1.), smoothstep(-.05, .30, vAlto + (rb.g - .5) * .3)); // el pie, manchado de tierra
+        float hay = enCuadro(vR.xz); vec4 sl = sueloEn(vR); // el pie: musgo y, abajo, tierra del color del suelo; lejos del coche, sin mapa, solo más oscuro
+        float verdin = smoothstep(.50, .72, rb.g * .5 + ra.b * .3 + (1. - smoothstep(.1, .8, sl.a)) * .28) * hay; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.060, .072, .022), vec3(.165, .180, .060), rb.b), verdin * .7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, sl.rgb * (.7 + .5 * rb.b), (1. - smoothstep(.0, .34, sl.a + (rb.g - .5) * .30 + (ra.r - .5) * .16)) * hay * .9) * (1. - .35 * hay * exp(-max(sl.a, 0.) * 9.));
+        diffuseColor.rgb *= mix(vec3(.50, .47, .38), vec3(1.), max(hay, smoothstep(-.05, .30, vAlto + (rb.g - .5) * .3)));
         float alt = (rb.r * .06 - grieta * .035) * exp(-length(vViewPosition) * .022); // de lejos el relieve centellearía`)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
         { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), q1 = cross(sy, normal), q2 = cross(normal, sx); float de = dot(sx, q1) * faceDirection;
@@ -311,6 +316,10 @@ export class Vegetacion {
       t.orl.forEach((l, i) => cada(l, this.orla, (k, q) => { matriz(M, l, k); const h = l[k * 6 + 3]; if (i === 3) M.scale(ALZA.setScalar(Math.max(.6, h / .5) / h)); this.orilla[i].poner(M, MATIZ[i](c, q, (q * 5.3) % 1)); }));
       cada(t.roc, 190, (k) => { matriz(M, t.roc, k); this.rocas.poner(M); });
     }
+  }
+  // Dónde se apoyan los troncos y las rocas a menos de d metros: f(x, z, tamaño, si es roca)
+  apoyos(x, z, d, f) {
+    for (let i = Math.floor((x - d) / LADO); i <= Math.floor((x + d) / LADO); i++) for (let j = Math.floor((z - d) / LADO); j <= Math.floor((z + d) / LADO); j++) { const t = this.teselas.get(i * 1000 + j); if (!t) continue; for (const l of [t.arb, t.roc]) for (let k = 0; k < l.length; k += 6) if (Math.abs(l[k] - x) < d && Math.abs(l[k + 2] - z) < d) f(l[k], l[k + 2], l[k + 3], l === t.roc); }
   }
   // Troncos y rocas grandes con los que se puede chocar
   chocar(x, z, r, golpe) {

@@ -13,6 +13,7 @@ import { aligerar, barajar, movil, soloGuia } from './ligero.js';
 import { deFirme, foto } from './firmes.js';
 import { deMuro, deFoto, LADO } from './muros.js';
 import { Piedras, nucleo, aNivel } from './piedras.js';
+import { posar } from './suelo.js';
 import { lienzo, textura, ladrillo, losas, aplacado, lama } from './texturas.js';
 
 const C = new THREE.Color(), rgb = (h) => C.set(h).toArray();
@@ -407,7 +408,7 @@ export function levantar(m) { const o = new Obra(); for (const K of m.calles) cr
 export function crearCalles(m, grupo, hojas, ruido, hechas) {
   if (!m.calles.length) return [];
   const S = (x) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x }), M = (x) => perforable(S(x)), // S, los suelos: nunca tapan el coche
-    P = (x, n, sucio) => perforable(deMuro(S(metros(x, n)), ruido, n, sucio)), F = (t, sucio) => perforable(deFoto(deMuro(S(foto(t, LADO[t])), ruido, LADO[t], sucio), t)), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
+    P = (x, n, sucio) => perforable(posar(deMuro(S(metros(x, n)), ruido, n, sucio), .3, .7)), F = (t, sucio) => perforable(posar(deFoto(deMuro(S(foto(t, LADO[t])), ruido, LADO[t], sucio), t), .3, .7)), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
   const mats = { lisa: M({}), piedra: F('piedra', .8), laja: F('laja', .8), seca: perforable(nucleo(deFoto(S(foto('seca', LADO.seca)), 'seca'))), sillar: F('sillar', .8), ladrillo: P(ladrillo(), 1.6, .8),
     revoco: F('revoco', .6), aplacado: P(aplacado(), 2.4), lama: M({ ...metros(lama(), .4), roughness: .7 }), teja: perforable(deFoto(S({ ...foto('pizarra', ...LADO.pizarra), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), 'pizarra')), vidrio: M({ color: 0x1b2328, roughness: .06, metalness: .1, envMapIntensity: 1.5 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: deFirme(S({}), ruido), acera: S({ ...metros(losas(), 2.4) }), cemento: deFirme(S({}), ruido, 'cemento'), tierra: deFirme(S({ roughness: 1 }), ruido, 'tierra'), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
   mats.menuda = mats.lisa; const o = hechas ? new Replanteo() : new Obra(), matas = []; for (const K of m.calles) crearCalle(m, K, o, grupo, matas, ruido); mallas(hechas || o.lotes(), mats, grupo);

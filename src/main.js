@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { cargarZonas, cargarRelieve } from './mundo.js';
 import { Fisica, COCHE } from './fisica.js';
 import { Terreno, crearHorizonte } from './terreno.js';
+import { Suelo } from './suelo.js';
 import { Vegetacion, Hierba, aire } from './vegetacion.js';
 import { moverNubes, sinNubes } from './nubes.js';
 import { Lejanas, bultos, sinLejanas } from './lejanas.js';
@@ -75,7 +76,7 @@ async function arrancar() {
     for (const d of z.detalle || []) asentar(m, d);
     crearPueblos(m, g); const plantado = crearCalles(m, g, hoja, nz, hechas); await espera();
     const e = { agua: crearAgua(m, nz), terreno: new Terreno(m, g, suelo, nz), veg: new Vegetacion(m, g, gl, hoja, nz, movil ? .6 : 1), hierba: new Hierba(m, g, movil ? .5 : 1) }; e.rodales = [...e.veg.rodales, ...plantado]; g.add(crearHorizonte(m, lejos), e.agua);
-    crearVias(m, g, e.terreno.mat, nz); avance();
+    crearVias(m, g, e.terreno.mat, nz); e.suelo = new Suelo(m, g, e.terreno, e.veg); avance();
     for (const [id, s, t] of z.letreros) { const r = m.rutas.find(r => r.id === id); g.add(letrero(m, r.via, r.ini + s, t)); }
     nevarGrupo(g); g.traverse(o => { if (!e.hierba.libres.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); // nada de esto se mueve: no hace falta recalcular dónde está
     e.lejania = new Lejania(g); e.bultos = bultos(g, plantado); g.visible = false; esc.add(g); z.escena = Object.assign(e, { g });
@@ -104,7 +105,7 @@ async function arrancar() {
     arcos.clear(); arcos.add(arco(mundo, r.via, r.ini + 8, 'Salida'), arco(mundo, r.via, r.fin, 'Meta'));
     J.por = null; colocar(s, lado); maq.reinicia = true; J.salida = 0; J.salidas = 0; J.freno = null; hud.senal(null); coche.actualizar(fis); const ojo = new THREE.Vector3(fis.x, fis.y + 2, fis.z);
     let max = 1; for (;;) { const t0 = performance.now(); let q; do q = terreno.actualizar(ojo, 4) + veg.actualizar(ojo, 0, 4) + hierba.actualizar(ojo, 8); while (q && performance.now() - t0 < 40); max = Math.max(max, q); if (!q) break; carga(Math.min(.98, 1 - q / max)); await espera(); }
-    lejanas.actualizar(ojo, r.zona.escena, SOL, true); if (carrera.corre) await carrera.alinear(r); await maq.precompilar(); return true;
+    r.zona.escena.suelo.actualizar(gl, ojo); lejanas.actualizar(ojo, r.zona.escena, SOL, true); if (carrera.corre) await carrera.alinear(r); await maq.precompilar(); return true;
   }
   async function conducir(r, desde = null) { // con `desde` es una prueba a mitad de ruta y no cuenta para los tiempos
     son.iniciar(); tel?.completa(); if (!await preparar(r, desde ?? r.ini)) return; J.desde = desde; J.camara = TRASERA;
@@ -225,7 +226,7 @@ async function arrancar() {
     const sx = foco.x - Math.sin(rumboVe) * ad, sz = foco.z - Math.cos(rumboVe) * ad; if (guardada.toca(sx, sz, S, vuela ? '' : [S, J.ruta.zona.dir, veg.puestas, SOL.x, SOL.y].join(), [coche.raiz, ...carrera.raices])) { // volando se puede estar retocando el sitio
       sol.target.position.set(Math.round(sx / P) * P, Math.round(vuela ? foco.y : fis.y), Math.round(sz / P) * P); sol.position.copy(sol.target.position).addScaledVector(SOL, 200 * S / SOMBRA);
     }
-    lejanas.actualizar(foco, J.ruta.zona.escena, SOL);
+    J.ruta.zona.escena.suelo.actualizar(gl, foco); lejanas.actualizar(foco, J.ruta.zona.escena, SOL);
     recortar(rodales, cam, sol, espejo && nieve.value > 0 && !mundo.rios.length, !guardada.vale); lejanas.centrar(sol, sx, sz); lejania.actualizar(cam.position, vuela); // con reflejo en el lago, también hace falta lo que no se ve de frente
     coche.raiz.updateMatrixWorld(); faro.position.set(0, .8, -2).applyMatrix4(coche.raiz.matrixWorld); faro.target.position.set(0, -.2, -14).applyMatrix4(coche.raiz.matrixWorld);
     if (espejo) { const hueco = agujero.value.z; agujero.value.z = 0; if (!vuela) reflejo.dibujar(esc, pt.set(f.x, f.y + .8, f.z), veg, [coche.raiz, ...carrera.raices, ventisca.malla, ...hierba.libres, ...rodales.flatMap(r => r.vista.mallas)]); espejo.dibujar(esc, cam, mundo, agua, [ventisca.malla], nieve.value > 0); agujero.value.z = hueco; } // el corte de la maqueta no vale para el reflejo

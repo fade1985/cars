@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { enCalle } from './asentar.js';
 import { usarGravilla, usarCampo } from './firmes.js';
 import { NIEVE_PARS, usarNieve } from './nieve.js';
+import { SUELO_PARS, usarSuelo } from './suelo.js';
 import { movil } from './ligero.js';
 const SEG = 50, NIVELES = [2000, 1000, 500, 250, 125]; // lado de las teselas en metros
 const OBRA = 2; // ms por fotograma para levantar teselas
@@ -10,17 +11,17 @@ const PARTIR = movil ? [.7, .42] : [.95, .55]; // a cuántos lados de distancia 
 
 export class Terreno {
   constructor(mundo, grupo, suelo, ruido) {
-    this.m = mundo; this.g = grupo; this.nodos = new Map(); this.cola = []; this.turno = 0; this.obra = null; // obra: la tesela a medio levantar
+    this.m = mundo; this.g = grupo; this.nodos = new Map(); this.cola = []; this.turno = 0; this.obra = null; this.hechas = 0; // obra: la tesela a medio levantar; hechas: cuántas van, para rehacer el mapa del suelo
     const tr = new Uint8Array(mundo.nm * mundo.nm * 4);
     for (let i = 0; i < mundo.nm * mundo.nm; i++) { tr[i * 4] = mundo.bosque[i]; tr[i * 4 + 1] = mundo.roca[i]; tr[i * 4 + 3] = 255; }
     const mascara = new THREE.DataTexture(tr, mundo.nm, mundo.nm); mascara.magFilter = mascara.minFilter = THREE.LinearFilter; mascara.needsUpdate = true;
     this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35 });
     this.mat.userData.nieve = true;
     this.mat.onBeforeCompile = (s) => {
-      usarNieve(s); usarGravilla(s); usarCampo(s);
+      usarNieve(s); usarSuelo(s); usarGravilla(s); usarCampo(s);
       Object.assign(s.uniforms, { suelo: { value: suelo }, ruido: { value: ruido }, masc: { value: mascara }, nivel: { value: mundo.nivel } }); // el nivel va como uniforme: Three comparte el programa entre zonas
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float nieve; attribute float via; attribute vec3 talud; varying float vVia; varying vec3 vP; varying vec3 vN;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(talud.y, 0., talud.z) * nieve);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += talud.x * nieve; vP = (modelMatrix*vec4(transformed,1.)).xyz; vN = normal; vVia = via;'); // talud: nieve amontonada en la cuneta
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar, roque, gravilla, gravillaR; varying float vVia; varying vec3 vP; varying vec3 vN;' + NIEVE_PARS)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float nivel; uniform sampler2D suelo, ruido, masc, prado, hojar, roque, gravilla, gravillaR; varying float vVia; varying vec3 vP; varying vec3 vN;' + NIEVE_PARS + SUELO_PARS)
         .replace('#include <map_fragment>', /* glsl */`
           vec2 u = (vP.xz + ${mundo.medio.toFixed(1)}) / ${(mundo.medio * 2).toFixed(1)};
           float dist = length(vP - cameraPosition), cer = exp(-dist*.012), med = exp(-dist*.0022);
@@ -71,11 +72,21 @@ export class Terreno {
           }
           float orilla = 1. - smoothstep(.15, 1.5, vP.y - nivel + (r2.r-.5)*.8);
           c = mix(c, vec3(.42,.37,.28)*(.7+.5*r1.g), orilla * step(length(vP.xz - vec2(300., 0.)), 3200.) * .8);
+          // al pie de muros, rocas y troncos (suelo.js) la hierba ralea y se juntan tierra, grava y hojas, a corros; pegado a ellos apenas da la luz
+          vec4 ap = apoyoEn(vP.xz + (r1.rb - .5) * .30); float tapa = 1.; // tapa: la luz que llega
+          if (ap.g > 0.) {
+            float fino = dot(pr, vec3(.33)) * 2.2; vec3 tie = mix(vec3(.150,.108,.068), vec3(.215,.160,.105), r1.b) * (.55 + fino);
+            float calvo = smoothstep(.30, .72, ap.g + (r1.g - .5) * .9 + (r2.r - .5) * .3); c = mix(c, tie, calvo * .78);
+            float cae = smoothstep(.30, .66, ap.a * mix(.55, 1., bos) + (r1.r - .5) * .9); c = mix(c, hj * mix(vec3(.80,.68,.56), vec3(1.12,.94,.74), r1.b), cae * .8);
+            vec2 su = gi * vP.xz / 1.9; vec3 gr = textureGrad(gravilla, su, gi * px.xz / 1.9, gi * py.xz / 1.9).rgb; float gris = dot(gr, vec3(.33));
+            float suelta = smoothstep(.62, .76, ap.b * .55 + (r1.b - .5) * 1.1 + (r2.b - .5) * .5 + (gris - .22) * 2.2) * (1. - smoothstep(.30, .50, pend)); c = mix(c, gr * vec3(.98,.84,.66), suelta * .8);
+            tapa = 1. - .58 * ap.r * ap.r - .14 * ap.g; c *= tapa;
+          }
           float alt = dot(cerca, vec3(.5)) * .10 * exp(-dist*.009) * (1. - clamp(vVia, 0., 1.));   // relieve fino sacado de la propia textura
           diffuseColor.rgb = c;
           float nvCubre = 0.;
           if (nieve > 0.) { // la nieve no agarra en lo empinado y bajo los árboles asoma la hojarasca
-            nvCubre = nieve * (1. - smoothstep(.30, .52, pend + roca*.10 + (r2.r-.5)*.5 + (r1.g-.5)*.25)) * (1. - .75*bh*smoothstep(.50, .62, r1.g*.6 + r2.g*.4)*med);
+            nvCubre = nieve * (1. - smoothstep(.30, .52, pend + roca*.10 + (r2.r-.5)*.5 + (r1.g-.5)*.25)) * (1. - .75*bh*smoothstep(.50, .62, r1.g*.6 + r2.g*.4)*med) * (1. - .8*smoothstep(.55, .95, ap.g + (r1.g-.5)*.5));
             vec3 blanco = NV_BLANCO * (.88 + .16*r2.r + .10*r1.b); diffuseColor.rgb = mix(c*mix(vec3(1.), vec3(.62,.64,.72), nieve), blanco, nvCubre); alt *= 1. - nvCubre;
           }`)
         .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
@@ -123,7 +134,7 @@ export class Terreno {
     const g = new THREE.BufferGeometry(); g.setIndex(this.idx);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('via', new THREE.BufferAttribute(via, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(o.lado / 2, (a + b) / 2, o.lado / 2), Math.hypot(o.lado * .7072, (b - a) / 2 + 2));
-    o.malla = new THREE.Mesh(g, this.mat); o.malla.position.set(o.x, 0, o.z); o.malla.receiveShadow = true; o.malla.visible = false; o.malla.matrixAutoUpdate = false; o.malla.updateMatrix(); this.g.add(o.malla);
+    o.malla = new THREE.Mesh(g, this.mat); o.malla.position.set(o.x, 0, o.z); o.malla.receiveShadow = true; o.malla.visible = false; o.malla.matrixAutoUpdate = false; o.malla.updateMatrix(); this.g.add(o.malla); o.malla.updateMatrixWorld(true); this.hechas++;
   }
   #elegir(o, c) {
     o.uso = this.turno;

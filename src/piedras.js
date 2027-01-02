@@ -6,17 +6,11 @@ import { perforable } from './maqueta.js';
 import { ojo } from './ramas.js';
 import { movil } from './ligero.js';
 import { usarGrano } from './firmes.js';
+import { SUELO_PARS, usarSuelo, tramosDe } from './suelo.js';
 
 const HASTA = movil ? 38 : 75, TROZO = 18; // metros a los que dejan de verse, y largo de muro que se dibuja de una vez
 const HUNDE = .36, HILADA = .2, GRUESO = .41; // lo que baja el muro bajo el suelo, alto medio de una hilada y grueso, de cara a cara
 
-// Por dónde va un cierre: cada tramo, con el suelo en sus dos puntas
-export function tramosDe(m, v, { s0, s1, lat, n, puntos }) {
-  return Array.from({ length: n }, (_, i) => {
-    const a = puntos ? puntos[i] : m.anotado(v, s0 + (s1 - s0) * i / n, lat, {}), b = puntos ? puntos[i + 1] : m.anotado(v, s0 + (s1 - s0) * (i + 1) / n, lat, {});
-    return { a, b, ya: m.altura(a.x, a.z), yb: m.altura(b.x, b.z), L: Math.hypot(b.x - a.x, b.z - a.z), fi: -Math.atan2(b.z - a.z, b.x - a.x) };
-  });
-}
 // Con una reja encima, cada tramo va a nivel para que apoye; sin ella, sigue la cuesta
 export const aNivel = (remate) => !!remate && remate !== 'seto';
 
@@ -69,24 +63,26 @@ export function colocar(m, v, c, r) {
 function material(ruido) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .45 });
   mat.onBeforeCompile = (s) => {
-    s.uniforms.ruido = { value: ruido }; s.uniforms.ojoPiedra = ojo; usarGrano(s);
+    s.uniforms.ruido = { value: ruido }; s.uniforms.ojoPiedra = ojo; usarGrano(s); usarSuelo(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 dato; uniform vec3 ojoPiedra; varying vec3 pP, pN, pAzar; varying vec4 pDato; varying float pFuera;').replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
       vec3 centro = instanceMatrix[3].xyz; transformed *= 1. - .45 * smoothstep(${(HASTA * .72).toFixed(1)}, ${HASTA.toFixed(1)}, distance(centro.xz, ojoPiedra.xz)); // de lejos encogen hasta quedar dentro del núcleo
       vec3 desde = mat3(instanceMatrix) * transformed; pP = centro + desde; pN = mat3(instanceMatrix) * (normal / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)));
       pAzar = fract(centro.zxy * vec3(7.13, 5.37, 9.71)) * 9.; pDato = dato; float rumbo = mod(dato.w, 100.) - 10.; pFuera = abs(dot(desde.xz, vec2(sin(rumbo), cos(rumbo))));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+      ${SUELO_PARS}
       uniform sampler2D ruido, grano; varying vec3 pP, pN, pAzar; varying vec4 pDato; varying float pFuera;
       vec3 tresCaras(vec3 p, vec3 w) { return texture2D(ruido, p.zy).rgb * w.x + texture2D(ruido, p.xz).rgb * w.y + texture2D(ruido, p.xy).rgb * w.z; }`)
       .replace('#include <map_fragment>', /* glsl */`
         vec3 rn = normalize(pN), rw = pow(abs(rn), vec3(5.)); rw /= rw.x + rw.y + rw.z;
         vec3 ra = smoothstep(.25, .75, tresCaras(pP * .42 + pAzar, rw)), rb = smoothstep(.2, .8, tresCaras(pP * 1.9 + pAzar.yzx, rw)), rc = smoothstep(.25, .75, texture2D(ruido, pP.xz * .11).rgb); // ra y rb van con la piedra; rc, con el sitio
-        float alto = pP.y - pDato.z, cielo = step(60., pDato.w), grieta = 1. - smoothstep(0., .07, abs(ra.g - .5 + (rb.r - .5) * .22));
+        float hay = enCuadro(pP.xz); vec4 sl = sueloEn(pP); // lejos del coche no hay mapa del suelo y vale la altura del muro
+        float alto = mix(pP.y - pDato.z, sl.a, hay), cielo = step(60., pDato.w), grieta = 1. - smoothstep(0., .07, abs(ra.g - .5 + (rb.r - .5) * .22));
         vec3 pc = mix(mix(vec3(.170, .158, .140), vec3(.330, .298, .250), pDato.x), vec3(.34, .240, .150), smoothstep(.7, 1., pDato.y) * .6);
         pc *= (.70 + .42 * ra.r + .26 * rb.r) * (.84 + .32 * rb.b) * (1. - .42 * grieta);
         float humedo = 1. - smoothstep(.05, .75, alto + (rc.r - .5) * .7);
         float liquen = smoothstep(.60, .72, ra.b * .35 + rb.g * .45 + rc.g * .2) * smoothstep(.1, .55, alto); pc = mix(pc, mix(vec3(.40, .41, .35), vec3(.37, .29, .11), smoothstep(.72, .9, rb.b * .5 + rc.b * .5)), liquen * .55);
         float musgo = smoothstep(.50, .74, rc.g * .42 + ra.r * .28 + rb.g * .22 + humedo * .24 + max(rn.y, 0.) * .20 - .10 * step(60., pDato.w) - .08); pc = mix(pc, mix(vec3(.050, .062, .018), vec3(.150, .165, .050), rb.g * .7 + rb.b * .3), musgo * .85);
-        float tierra = 1. - smoothstep(-.02, .26, alto + (rb.g - .5) * .2 + (rc.r - .5) * .22); pc = mix(pc, vec3(.215, .140, .080) * (.6 + .7 * rb.b), tierra * .8); // del tono de la hojarasca
+        float tierra = 1. - smoothstep(-.02, .26, alto + (rb.g - .5) * .2 + (rc.r - .5) * .22); pc = mix(pc, mix(vec3(.215, .140, .080), sl.rgb, hay) * (.6 + .7 * rb.b), tierra * .85); // del color del suelo que pisa
         float junta = mix(.32, 1., smoothstep(.07, .185, pFuera)); junta = mix(junta, 1., cielo * smoothstep(-.1, .5, rn.y)); if (pDato.w > 160.) junta = .9; // entre piedra y piedra apenas entra luz
         diffuseColor.rgb = pc * junta;
         float alt = (ra.r * .024 - grieta * .008 + musgo * rb.g * .010) * exp(-length(vViewPosition) * .05);
