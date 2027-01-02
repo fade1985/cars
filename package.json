@@ -9,6 +9,7 @@
     "movil": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
+    "poc": "node poc-strada/preparar.mjs && vite --config poc-strada/vite.config.js",
     "test": "node --test \"pruebas/*.test.js\""
   },
   "dependencies": {
