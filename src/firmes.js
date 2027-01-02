@@ -31,6 +31,7 @@ export function deCorteza(mat, pino) {
 }
 export const colorAsfalto = () => mapas.asfalto.value;
 export const usarCampo = (s) => { for (const n of SUELOS) s.uniforms[n] = mapas[n]; };
+export const usarGrano = (s) => { s.uniforms.grano = mapas.gastadoR; }; // el picado del asfalto viejo, que es el mismo que el del granito
 export const usarGravilla = (s) => { s.uniforms.gravilla = mapas.gravilla; s.uniforms.gravillaR = mapas.gravillaR; };
 
 // firme(): asfalto a dos escalas y giros, para que no se vea la repetición, y a manchas el gastado, con el árido al aire. Llena fmColor, fmRelieve (inclinación en el mundo) y fmRugoso

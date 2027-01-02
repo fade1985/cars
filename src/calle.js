@@ -12,6 +12,7 @@ import { Rodal } from './recorte.js';
 import { aligerar, barajar, movil, soloGuia } from './ligero.js';
 import { deFirme, foto } from './firmes.js';
 import { deMuro, deFoto, LADO } from './muros.js';
+import { Piedras, nucleo, aNivel } from './piedras.js';
 import { lienzo, textura, ladrillo, losas, aplacado, lama } from './texturas.js';
 
 const C = new THREE.Color(), rgb = (h) => C.set(h).toArray();
@@ -230,7 +231,10 @@ function cierre(o, m, v, { s0, s1, lat, alto, tipo, remate, n, puntos }, setos) 
     if (tipo === 'bionda') { o.caja('lisa', 0, .42, 0, L + .06, .32, .07, 0xb4babd); o.caja('lisa', 0, .55, 0, L + .06, .05, .11, 0x9ba2a6); o.caja('lisa', -L / 2, -.3, .08, .1, 1.05, .1, 0x9ba2a6); continue; } // quitamiedos
     if (tipo === 'alambre') { o.caja('lisa', -L / 2, -.35, 0, .08, alto + .35 + (i * .37 % .2), .08, [0x8a7d6a, 0x766a58, 0x9a8e7c][i % 3]); for (const y of [.35, .68, 1]) o.caja('lisa', 0, alto * y - .04, 0, L, .012, .012, 0x8d9194); continue; } // estacas de madera y tres hilos
     if (tipo === 'cinta') { if (i % 3 === 0) o.caja('lisa', -L / 2, ya - y - .3, 0, .035, alto + .4, .035, 0x6b5a48); const P = (k, h, z) => [k * L / 2, (k < 0 ? ya : yb) - y + alto + h, z]; for (const z of [.008, -.008]) { const q = [P(-1, 0, z), P(1, 0, z), P(1, .035, z), P(-1, .035, z)]; o.poli('lisa', z > 0 ? q : q.reverse(), 0xeceae2); } continue; } // pastor eléctrico: varillas y una cinta blanca
-    const h = alto + Math.abs(ya - yb); if (macizo) { o.caja(mat || 'lisa', 0, -.5, 0, L + .06, h + .5, tipo === 'boj' || tipo === 'fotinia' ? 1 : ['chapa', 'cesped', 'porton', 'marron'].includes(tipo) ? .08 : .36, mat ? { ladrillo: 0xd2b684, ocre: 0xd8c09a, cemento: 0x9c968a, bloque: 0xaaa69d, cal: 0xddd6c6, arena: 0xe8d2a4 }[tipo] ?? 0xffffff : liso); if (tipo === 'jersey') o.caja('lisa', 0, -.1, 0, L + .02, .42, .62, liso); if (mat && tipo !== 'seca') o.caja('lisa', 0, h, 0, L + .06, .08, .46, tipo === 'tapia' || tipo === 'ocre' ? 0xe6e2d8 : 0xb2aca0); }
+    const h = alto + Math.abs(ya - yb); if (tipo === 'seca') { // el núcleo; las piedras las pone piedras.js
+      const g = .15, x = L / 2 + .02, llano = aNivel(remate), pa = ya - y, pb = yb - y, ta = llano ? h - .07 : pa + alto - .1, tb = llano ? h - .07 : pb + alto - .1, q = [[-x, pa - .5], [x, pb - .5], [x, tb], [-x, ta]];
+      o.poli(mat, q.map(([u, w]) => [u, w, g])); o.poli(mat, q.map(([u, w]) => [u, w, -g]).reverse()); o.poli(mat, [[-x, ta, g], [x, tb, g], [x, tb, -g], [-x, ta, -g]]); o.poli(mat, [[x, pb - .5, g], [x, pb - .5, -g], [x, tb, -g], [x, tb, g]]); o.poli(mat, [[-x, pa - .5, -g], [-x, pa - .5, g], [-x, ta, g], [-x, ta, -g]]);
+    } else if (macizo) { o.caja(mat || 'lisa', 0, -.5, 0, L + .06, h + .5, tipo === 'boj' || tipo === 'fotinia' ? 1 : ['chapa', 'cesped', 'porton', 'marron'].includes(tipo) ? .08 : .36, mat ? { ladrillo: 0xd2b684, ocre: 0xd8c09a, cemento: 0x9c968a, bloque: 0xaaa69d, cal: 0xddd6c6, arena: 0xe8d2a4 }[tipo] ?? 0xffffff : liso); if (tipo === 'jersey') o.caja('lisa', 0, -.1, 0, L + .02, .42, .62, liso); if (mat) o.caja('lisa', 0, h, 0, L + .06, .08, .46, tipo === 'tapia' || tipo === 'ocre' ? 0xe6e2d8 : 0xb2aca0); }
     if (tipo === 'calado') { for (let y = 0; y < h; y += .3) { o.caja('revoco', 0, y - (y ? 0 : .4), 0, L, y ? .07 : .47, .14, 0xa9a59b); for (let x = -L / 2 + (y / .3 & 1 ? .15 : 0); x < L / 2; x += .3) o.caja('revoco', x, y + .07, 0, .07, .23, .12, 0xa39f95); } o.caja('revoco', 0, h, 0, L, .09, .18, 0xa9a59b); } // celosía de bloques de cemento
     if (remate === 'balaustre') { o.caja('lisa', 0, h + .08, 0, L, .08, .2, 0xe9e5da); o.caja('lisa', 0, h + .78, 0, L, .1, .22, 0xe9e5da); for (let x = -L / 2 + .12; x < L / 2; x += .25) o.torno('lisa', x, h + .16, 0, [[.05, 0], [.075, .16], [.04, .42], [.055, .62]], 0xe9e5da, 6); }
     if (reja) { const y1 = macizo ? h : 0, H = tipo === reja ? alto : 1, grueso = { malla: .02, oxido: .012, laminas: .1, celosia: .07, trama: .07 }[reja] ?? .035, ancha = reja === 'malla' || reja === 'oxido', paso = ancha ? .33 : .16;
@@ -404,10 +408,10 @@ export function crearCalles(m, grupo, hojas, ruido, hechas) {
   if (!m.calles.length) return [];
   const S = (x) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, envMapIntensity: .45, ...x }), M = (x) => perforable(S(x)), // S, los suelos: nunca tapan el coche
     P = (x, n, sucio) => perforable(deMuro(S(metros(x, n)), ruido, n, sucio)), F = (t, sucio) => perforable(deFoto(deMuro(S(foto(t, LADO[t])), ruido, LADO[t], sucio), t)), metros = (x, n) => { for (const t of Object.values(x)) t.repeat.set(1 / n, 1 / n); return x; };
-  const mats = { lisa: M({}), piedra: F('piedra', .8), laja: F('laja', .8), seca: perforable(deFoto(S(foto('seca', LADO.seca)), 'seca')), sillar: F('sillar', .8), ladrillo: P(ladrillo(), 1.6, .8),
+  const mats = { lisa: M({}), piedra: F('piedra', .8), laja: F('laja', .8), seca: perforable(nucleo(deFoto(S(foto('seca', LADO.seca)), 'seca'))), sillar: F('sillar', .8), ladrillo: P(ladrillo(), 1.6, .8),
     revoco: F('revoco', .6), aplacado: P(aplacado(), 2.4), lama: M({ ...metros(lama(), .4), roughness: .7 }), teja: perforable(deFoto(S({ ...foto('pizarra', ...LADO.pizarra), roughness: .75, envMapIntensity: .6, side: THREE.DoubleSide }), 'pizarra')), vidrio: M({ color: 0x1b2328, roughness: .06, metalness: .1, envMapIntensity: 1.5 }), luz: M({ emissive: 0xffe6b0, emissiveIntensity: .35 }), asfalto: deFirme(S({}), ruido), acera: S({ ...metros(losas(), 2.4) }), cemento: deFirme(S({}), ruido, 'cemento'), tierra: deFirme(S({ roughness: 1 }), ruido, 'tierra'), pista: S({ vertexColors: false, color: 0x4f7f5a }) };
   mats.menuda = mats.lisa; const o = hechas ? new Replanteo() : new Obra(), matas = []; for (const K of m.calles) crearCalle(m, K, o, grupo, matas, ruido); mallas(hechas || o.lotes(), mats, grupo);
-  const autos = m.calles.flatMap(K => K.coches.map((c, i) => ({ ...c, tipo: c.tipo ?? (i * 7 + 1) % 3 }))); return [...coches(grupo, autos), ...arboles(grupo, hojas, m.calles.flatMap(K => K.arboles)), ...(matas.length ? setos(grupo, hojas, matas) : [])];
+  const autos = m.calles.flatMap(K => K.coches.map((c, i) => ({ ...c, tipo: c.tipo ?? (i * 7 + 1) % 3 }))); return [new Piedras(grupo, m, ruido), ...coches(grupo, autos), ...arboles(grupo, hojas, m.calles.flatMap(K => K.arboles)), ...(matas.length ? setos(grupo, hojas, matas) : [])];
 }
 function crearCalle(m, K, o, grupo, matas, ruido) {
   const { D, v } = K, r = azar(5), setos = Object.assign([], { rojas: [] });
